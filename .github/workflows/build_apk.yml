@@ -1,10 +1,6 @@
 name: Build MM BAZAAR User APK
 
 on:
-  push:
-    branches: [ main, master ]
-  pull_request:
-    branches: [ main, master ]
   workflow_dispatch:
 
 permissions:
