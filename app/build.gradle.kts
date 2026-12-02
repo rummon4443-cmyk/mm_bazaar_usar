@@ -37,14 +37,6 @@ android {
     }
 }
 
-// APK output file name
-androidComponents {
-    onVariants { variant ->
-        variant.outputs.forEach { output ->
-            output.outputFileName.set("MM_BAZAAR.APK")
-        }
-    }
-}
 
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
