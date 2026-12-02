@@ -1,14 +1,16 @@
 <resources>
-    <color name="gold">#D97706</color>
-    <color name="gold_dark">#B45309</color>
-    <color name="ink">#0B1120</color>
+    <color name="gold">#087F5B</color>
+    <color name="gold_dark">#066649</color>
+    <color name="ink">#073B2E</color>
     <color name="surface">#FFFFFF</color>
-    <color name="surface_sub">#F4F7FB</color>
-    <color name="text_main">#0F172A</color>
-    <color name="text_secondary">#64748B</color>
-    <color name="success">#059669</color>
-    <color name="danger">#DC2626</color>
-    <color name="border">#E8EDF3</color>
-    <color name="notice_bg">#FFF3D6</color>
-    <color name="notice_text">#8A4B08</color>
+    <color name="surface_sub">#F5F8F6</color>
+    <color name="text_main">#172B24</color>
+    <color name="text_secondary">#718078</color>
+    <color name="success">#0D9668</color>
+    <color name="danger">#D64545</color>
+    <color name="border">#E3ECE7</color>
+    <color name="notice_bg">#FFF4D9</color>
+    <color name="notice_text">#815A12</color>
+    <color name="accent_warm">#F2A93B</color>
+    <color name="surface_tint">#E8F4EE</color>
 </resources>

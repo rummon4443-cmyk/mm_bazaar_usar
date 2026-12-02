@@ -1,60 +1,448 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@color/surface_sub">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="58dp" android:gravity="center_vertical" android:paddingHorizontal="16dp" android:background="@color/ink">
-        <ImageView android:layout_width="38dp" android:layout_height="38dp" android:src="@drawable/mm_logo" android:scaleType="centerCrop" android:background="@drawable/bg_card" android:padding="2dp"/>
-        
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="10dp">
-            <TextView android:id="@+id/tvStoreName" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="MM BAZAAR" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="16sp" android:maxLines="1"/>
-            <TextView android:id="@+id/tvStoreTagline" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="আপনার বিশ্বস্ত শপ" android:textColor="#D9D9D9" android:textSize="9sp" android:maxLines="1"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/surface_sub">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="66dp"
+        android:gravity="center_vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="12dp"
+        android:background="@color/ink">
+
+        <ImageView
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:src="@drawable/mm_logo"
+            android:scaleType="centerCrop"
+            android:background="@drawable/bg_card"
+            android:padding="2dp"
+            android:contentDescription="MM Bazaar"/>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingStart="11dp">
+            <TextView
+                android:id="@+id/tvStoreName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="MM BAZAAR"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold"
+                android:letterSpacing="0.04"
+                android:textSize="17sp"
+                android:maxLines="1"/>
+            <TextView
+                android:id="@+id/tvStoreTagline"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="আপনার বিশ্বস্ত শপ"
+                android:textColor="#C6DED3"
+                android:textSize="10sp"
+                android:maxLines="1"/>
         </LinearLayout>
-        <TextView android:id="@+id/tvHeaderChat" android:layout_width="36dp" android:layout_height="40dp" android:gravity="center" android:text="💬" android:textColor="#FFFFFF" android:textSize="18sp" android:contentDescription="কাস্টমার চ্যাট"/>
-        <TextView android:id="@+id/tvHeaderWhatsApp" android:layout_width="36dp" android:layout_height="40dp" android:gravity="center" android:text="🟢" android:textSize="18sp" android:contentDescription="WhatsApp"/>
-        <TextView android:id="@+id/tvHeaderCart" android:layout_width="42dp" android:layout_height="40dp" android:gravity="center" android:text="🛒 0" android:textColor="#FFFFFF" android:textSize="12sp" android:contentDescription="কার্ট"/>
-        <TextView android:id="@+id/btnScrollTop" android:layout_width="38dp" android:layout_height="38dp" android:gravity="center" android:text="↑" android:textSize="22sp" android:textStyle="bold" android:textColor="#FFFFFF" android:background="@drawable/bg_gold_button" android:visibility="gone" android:padding="4dp"/>
-        <TextView android:id="@+id/tvTheme" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="☾" android:textColor="#FFFFFF" android:textSize="20sp" android:padding="8dp"/>
-        <TextView android:id="@+id/tvAccount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="অ্যাকাউন্ট" android:textColor="#FFFFFF" android:textSize="11sp" android:padding="6dp"/>
+
+        <TextView
+            android:id="@+id/tvHeaderChat"
+            android:layout_width="38dp"
+            android:layout_height="42dp"
+            android:gravity="center"
+            android:text="💬"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp"
+            android:contentDescription="কাস্টমার চ্যাট"/>
+        <TextView
+            android:id="@+id/tvHeaderWhatsApp"
+            android:layout_width="36dp"
+            android:layout_height="42dp"
+            android:gravity="center"
+            android:text="🟢"
+            android:textSize="18sp"
+            android:contentDescription="WhatsApp"/>
+        <TextView
+            android:id="@+id/tvHeaderCart"
+            android:layout_width="48dp"
+            android:layout_height="42dp"
+            android:gravity="center"
+            android:text="🛒 0"
+            android:textColor="#FFFFFF"
+            android:textSize="12sp"
+            android:contentDescription="কার্ট"/>
+        <TextView
+            android:id="@+id/btnScrollTop"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:gravity="center"
+            android:text="↑"
+            android:textSize="21sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/bg_gold_button"
+            android:visibility="gone"
+            android:padding="4dp"/>
+        <TextView
+            android:id="@+id/tvTheme"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="☾"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp"
+            android:padding="7dp"/>
+        <TextView
+            android:id="@+id/tvAccount"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="অ্যাকাউন্ট"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
+            android:padding="6dp"/>
     </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:layout_margin="12dp" android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/bg_card" android:paddingStart="10dp" android:paddingEnd="6dp">
-        <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@android:drawable/ic_menu_search" android:contentDescription="সার্চ"/>
-        <EditText android:id="@+id/etSearch" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:paddingHorizontal="10dp" android:hint="পণ্য খুঁজুন..." android:singleLine="true" android:background="@android:color/transparent" android:inputType="text" android:imeOptions="actionSearch"/>
-        <TextView android:id="@+id/tvSearchClear" android:layout_width="36dp" android:layout_height="match_parent" android:gravity="center" android:text="✕" android:textSize="16sp" android:textColor="@color/text_secondary" android:visibility="gone" android:contentDescription="সার্চ মুছুন"/>
-        <TextView android:id="@+id/tvVoiceSearch" android:layout_width="38dp" android:layout_height="match_parent" android:gravity="center" android:text="🎤" android:textSize="18sp" android:contentDescription="ভয়েস সার্চ"/>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="10dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_search"
+        android:paddingStart="13dp"
+        android:paddingEnd="7dp">
+        <ImageView
+            android:layout_width="21dp"
+            android:layout_height="21dp"
+            android:src="@android:drawable/ic_menu_search"
+            android:contentDescription="সার্চ"
+            android:tint="@color/text_secondary"/>
+        <EditText
+            android:id="@+id/etSearch"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:paddingHorizontal="11dp"
+            android:hint="পণ্য খুঁজুন..."
+            android:singleLine="true"
+            android:textColor="@color/text_main"
+            android:textColorHint="@color/text_secondary"
+            android:background="@android:color/transparent"
+            android:inputType="text"
+            android:imeOptions="actionSearch"/>
+        <TextView
+            android:id="@+id/tvSearchClear"
+            android:layout_width="34dp"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:text="✕"
+            android:textSize="16sp"
+            android:textColor="@color/text_secondary"
+            android:visibility="gone"
+            android:contentDescription="সার্চ মুছুন"/>
+        <TextView
+            android:id="@+id/tvVoiceSearch"
+            android:layout_width="40dp"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:text="🎤"
+            android:textSize="18sp"
+            android:contentDescription="ভয়েস সার্চ"/>
     </LinearLayout>
-    <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:scrollbars="none"><LinearLayout android:id="@+id/searchHistoryContainer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingHorizontal="12dp" android:paddingBottom="6dp"/></HorizontalScrollView>
-    <TextView android:id="@+id/tvNotice" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="9dp" android:background="@color/notice_bg" android:textColor="@color/notice_text" android:text="MM BAZAAR — আপনার বিশ্বস্ত অনলাইন শপ" android:gravity="center" android:textSize="12sp"/>
-    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout android:id="@+id/swipeRefresh" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-        <ScrollView android:id="@+id/mainScroll" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
-            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="12dp">
-                <FrameLayout android:id="@+id/bannerFrame" android:layout_width="match_parent" android:layout_height="120dp" android:layout_margin="12dp"><ImageView android:id="@+id/ivBanner" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:background="@drawable/bg_gold_button"/><TextView android:id="@+id/tvBanner" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="MM BAZAAR" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="22sp"/><LinearLayout android:id="@+id/bannerDots" android:layout_width="match_parent" android:layout_height="22dp" android:layout_gravity="bottom|center_horizontal" android:gravity="center" android:orientation="horizontal" android:background="#55000000"/></FrameLayout>
-                <LinearLayout android:id="@+id/flashSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="⚡ ফ্ল্যাশ সেল" android:textColor="@color/gold_dark" android:textStyle="bold" android:textSize="17sp" android:paddingHorizontal="14dp" android:paddingTop="8dp"/>
-                    <TextView android:id="@+id/tvFlashCountdown" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="সময় বাকি: --:--:--" android:textColor="@color/danger" android:textStyle="bold" android:paddingHorizontal="14dp" android:paddingBottom="4dp"/>
-                    <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvFlash" android:layout_width="match_parent" android:layout_height="wrap_content" android:nestedScrollingEnabled="false" android:paddingHorizontal="8dp" android:clipToPadding="false"/>
+
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        android:scrollbars="none">
+        <LinearLayout
+            android:id="@+id/searchHistoryContainer"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:paddingBottom="6dp"/>
+    </HorizontalScrollView>
+
+    <TextView
+        android:id="@+id/tvNotice"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="14dp"
+        android:layout_marginBottom="8dp"
+        android:padding="10dp"
+        android:background="@drawable/bg_card"
+        android:textColor="@color/notice_text"
+        android:text="MM BAZAAR — আপনার বিশ্বস্ত অনলাইন শপ"
+        android:gravity="center"
+        android:textSize="12sp"/>
+
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        android:id="@+id/swipeRefresh"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <ScrollView
+            android:id="@+id/mainScroll"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:clipToPadding="false">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingBottom="16dp">
+
+                <FrameLayout
+                    android:id="@+id/bannerFrame"
+                    android:layout_width="match_parent"
+                    android:layout_height="142dp"
+                    android:layout_marginStart="14dp"
+                    android:layout_marginEnd="14dp"
+                    android:layout_marginTop="5dp"
+                    android:layout_marginBottom="14dp">
+                    <ImageView
+                        android:id="@+id/ivBanner"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:scaleType="centerCrop"
+                        android:background="@drawable/bg_gold_button"/>
+                    <TextView
+                        android:id="@+id/tvBanner"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:text="MM BAZAAR"
+                        android:textColor="#FFFFFF"
+                        android:textStyle="bold"
+                        android:textSize="23sp"/>
+                    <LinearLayout
+                        android:id="@+id/bannerDots"
+                        android:layout_width="match_parent"
+                        android:layout_height="22dp"
+                        android:layout_gravity="bottom|center_horizontal"
+                        android:gravity="center"
+                        android:orientation="horizontal"
+                        android:background="#55000000"/>
+                </FrameLayout>
+
+                <LinearLayout
+                    android:id="@+id/flashSection"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="⚡ ফ্ল্যাশ সেল"
+                        android:textColor="@color/gold_dark"
+                        android:textStyle="bold"
+                        android:textSize="18sp"
+                        android:paddingHorizontal="16dp"
+                        android:paddingTop="8dp"/>
+                    <TextView
+                        android:id="@+id/tvFlashCountdown"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="সময় বাকি: --:--:--"
+                        android:textColor="@color/danger"
+                        android:textStyle="bold"
+                        android:paddingHorizontal="16dp"
+                        android:paddingBottom="6dp"/>
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rvFlash"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:nestedScrollingEnabled="false"
+                        android:paddingHorizontal="9dp"
+                        android:clipToPadding="false"/>
                 </LinearLayout>
-                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="ক্যাটাগরি" android:textColor="@color/text_main" android:textStyle="bold" android:textSize="17sp" android:paddingHorizontal="14dp" android:paddingTop="4dp"/>
-                <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvCategories" android:layout_width="match_parent" android:layout_height="76dp" android:paddingHorizontal="8dp" android:clipToPadding="false" android:overScrollMode="never"/>
-                <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none"><LinearLayout android:id="@+id/offerContainer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingHorizontal="6dp"/></HorizontalScrollView>
-                <LinearLayout android:id="@+id/recentSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
-                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="সম্প্রতি দেখা পণ্য" android:textColor="@color/text_main" android:textStyle="bold" android:textSize="15sp" android:paddingHorizontal="14dp" android:paddingTop="10dp"/>
-                    <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none"><LinearLayout android:id="@+id/recentContainer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingHorizontal="6dp"/></HorizontalScrollView>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="ক্যাটাগরি"
+                    android:textColor="@color/text_main"
+                    android:textStyle="bold"
+                    android:textSize="18sp"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="9dp"
+                    android:paddingBottom="5dp"/>
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvCategories"
+                    android:layout_width="match_parent"
+                    android:layout_height="88dp"
+                    android:paddingHorizontal="9dp"
+                    android:clipToPadding="false"
+                    android:overScrollMode="never"/>
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:scrollbars="none">
+                    <LinearLayout
+                        android:id="@+id/offerContainer"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="8dp"/>
+                </HorizontalScrollView>
+
+                <LinearLayout
+                    android:id="@+id/recentSection"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="সম্প্রতি দেখা পণ্য"
+                        android:textColor="@color/text_main"
+                        android:textStyle="bold"
+                        android:textSize="16sp"
+                        android:paddingHorizontal="16dp"
+                        android:paddingTop="13dp"/>
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:scrollbars="none">
+                        <LinearLayout
+                            android:id="@+id/recentContainer"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="8dp"/>
+                    </HorizontalScrollView>
                 </LinearLayout>
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:paddingHorizontal="14dp" android:paddingTop="10dp" android:paddingBottom="8dp">
-                    <TextView android:id="@+id/tvProductHeading" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="সকল পণ্য" android:textColor="@color/text_main" android:textStyle="bold" android:textSize="17sp"/>
-                    <TextView android:id="@+id/tvProductCount" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="@color/text_secondary" android:textSize="12sp" android:paddingEnd="8dp"/>
-                    <com.google.android.material.button.MaterialButton android:id="@+id/btnFilter" android:layout_width="wrap_content" android:layout_height="36dp" android:text="ফিল্টার" android:textSize="11sp" android:insetTop="0dp" android:insetBottom="0dp" app:cornerRadius="8dp"/>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="14dp"
+                    android:paddingBottom="9dp">
+                    <TextView
+                        android:id="@+id/tvProductHeading"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="সকল পণ্য"
+                        android:textColor="@color/text_main"
+                        android:textStyle="bold"
+                        android:textSize="18sp"/>
+                    <TextView
+                        android:id="@+id/tvProductCount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp"
+                        android:paddingEnd="8dp"/>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnFilter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:text="ফিল্টার"
+                        android:textSize="11sp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        app:cornerRadius="11dp"/>
                 </LinearLayout>
-                <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvProducts" android:layout_width="match_parent" android:layout_height="wrap_content" android:nestedScrollingEnabled="false" android:paddingHorizontal="8dp" android:clipToPadding="false"/>
-                <com.google.android.material.button.MaterialButton android:id="@+id/btnLoadMore" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center_horizontal" android:layout_marginTop="10dp" android:layout_marginBottom="12dp" android:text="আরও পণ্য দেখুন" android:visibility="gone" app:cornerRadius="10dp"/>
-                <TextView android:id="@+id/tvEmpty" android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="30dp" android:gravity="center" android:text="পণ্য পাওয়া যায়নি" android:visibility="gone" android:textColor="@color/text_secondary"/>
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvProducts"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:nestedScrollingEnabled="false"
+                    android:paddingHorizontal="8dp"
+                    android:clipToPadding="false"/>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnLoadMore"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="14dp"
+                    android:layout_marginBottom="12dp"
+                    android:text="আরও পণ্য দেখুন"
+                    android:visibility="gone"
+                    app:cornerRadius="12dp"/>
+                <TextView
+                    android:id="@+id/tvEmpty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:padding="30dp"
+                    android:gravity="center"
+                    android:text="পণ্য পাওয়া যায়নি"
+                    android:visibility="gone"
+                    android:textColor="@color/text_secondary"/>
             </LinearLayout>
         </ScrollView>
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="62dp" android:orientation="horizontal" android:background="@color/surface" android:elevation="12dp" android:gravity="center">
-        <TextView android:id="@+id/navHome" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="⌂\nহোম" android:textColor="@color/gold" android:textStyle="bold" android:textSize="12sp"/>
-        <TextView android:id="@+id/navCatalog" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="▦\nক্যাটালগ" android:textColor="@color/text_secondary" android:textSize="12sp"/>
-        <TextView android:id="@+id/navCart" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="🛒\nকার্ট" android:textColor="@color/text_secondary" android:textSize="12sp"/>
-        <TextView android:id="@+id/navWishlist" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="♡\nপছন্দ" android:textColor="@color/text_secondary" android:textSize="12sp"/>
-        <TextView android:id="@+id/navProfile" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center" android:text="☻\nপ্রোফাইল" android:textColor="@color/text_secondary" android:textSize="12sp"/>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="66dp"
+        android:orientation="horizontal"
+        android:background="@color/surface"
+        android:elevation="14dp"
+        android:gravity="center"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
+        <TextView
+            android:id="@+id/navHome"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="⌂\nহোম"
+            android:textColor="@color/gold"
+            android:textStyle="bold"
+            android:textSize="12sp"/>
+        <TextView
+            android:id="@+id/navCatalog"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="▦\nক্যাটালগ"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp"/>
+        <TextView
+            android:id="@+id/navCart"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="🛒\nকার্ট"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp"/>
+        <TextView
+            android:id="@+id/navWishlist"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="♡\nপছন্দ"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp"/>
+        <TextView
+            android:id="@+id/navProfile"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="☻\nপ্রোফাইল"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp"/>
     </LinearLayout>
 </LinearLayout>

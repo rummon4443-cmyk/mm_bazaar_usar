@@ -1,7 +1,16 @@
 <resources>
     <style name="Theme.MMBazaarUser" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/gold</item><item name="colorSecondary">@color/gold_dark</item>
-        <item name="android:fontFamily">sans</item><item name="android:statusBarColor">@color/ink</item>
-        <item name="android:navigationBarColor">@color/surface</item><item name="android:windowLightNavigationBar">true</item>
+        <item name="colorPrimary">@color/gold</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">@color/accent_warm</item>
+        <item name="colorOnSecondary">#172B24</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/text_main</item>
+        <item name="colorOutline">@color/border</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:statusBarColor">@color/ink</item>
+        <item name="android:navigationBarColor">@color/surface</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
     </style>
 </resources>
