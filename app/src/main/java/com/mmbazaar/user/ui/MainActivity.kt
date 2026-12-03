@@ -141,7 +141,6 @@ class MainActivity : AppCompatActivity() {
         b.btnScrollTop.setOnClickListener { b.mainScroll.smoothScrollTo(0, 0) }
         b.mainScroll.setOnScrollChangeListener { _, _, y, _, _ -> b.btnScrollTop.visibility = if (y > 320) View.VISIBLE else View.GONE }
         renderSearchHistory()
-        b.tvAccount.setOnClickListener { showProfile() }
         b.tvStoreName.setOnClickListener { categoryFilter = "all"; b.tvProductHeading.text = "সকল পণ্য"; applyFilter() }
         b.tvHeaderChat.setOnClickListener { openChat() }
         b.tvHeaderWhatsApp.setOnClickListener { openStoreWhatsApp() }
