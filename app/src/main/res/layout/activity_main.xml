@@ -7,32 +7,31 @@
     android:background="@color/surface_sub"
     android:clipToPadding="false">
 
-    <!-- Premium header -->
+    <!-- Refined brand header -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="60dp"
+        android:layout_height="68dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="12dp"
         android:paddingEnd="8dp"
         android:background="@color/ink"
-        android:elevation="4dp">
+        android:elevation="5dp">
 
         <ImageView
-            android:layout_width="34dp"
-            android:layout_height="34dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
             android:src="@drawable/mm_logo"
-            android:scaleType="centerCrop"
-            android:background="@drawable/bg_card"
-            android:padding="2dp"
-            android:contentDescription="MM Bazaar" />
+            android:scaleType="fitCenter"
+            android:contentDescription="MM Bazaar-এর আসল লোগো" />
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:orientation="vertical"
-            android:paddingStart="10dp">
+            android:paddingStart="9dp"
+            android:paddingEnd="4dp">
 
             <TextView
                 android:id="@+id/tvStoreName"
@@ -41,9 +40,10 @@
                 android:text="MM BAZAAR"
                 android:textColor="#FFFFFF"
                 android:textStyle="bold"
-                android:letterSpacing="0.04"
+                android:letterSpacing="0.035"
                 android:textSize="15sp"
-                android:maxLines="1" />
+                android:maxLines="1"
+                android:ellipsize="end" />
 
             <TextView
                 android:id="@+id/tvStoreTagline"
@@ -52,63 +52,80 @@
                 android:text="আপনার বিশ্বস্ত শপ"
                 android:textColor="#C6DED3"
                 android:textSize="10sp"
-                android:maxLines="1" />
+                android:maxLines="1"
+                android:ellipsize="end" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/tvHeaderChat"
-            android:layout_width="26dp"
-            android:layout_height="38dp"
+            android:layout_width="36dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="2dp"
             android:gravity="center"
             android:text="💬"
-            android:textColor="#FFFFFF"
             android:textSize="18sp"
-            android:contentDescription="কাস্টমার চ্যাট" android:background="?attr/selectableItemBackgroundBorderless"
-            />
+            android:contentDescription="কাস্টমার চ্যাট"
+            android:background="@drawable/bg_header_action"
+            android:clickable="true"
+            android:focusable="true" />
 
         <TextView
             android:id="@+id/tvHeaderWhatsApp"
-            android:layout_width="26dp"
-            android:layout_height="38dp"
+            android:layout_width="36dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="4dp"
             android:gravity="center"
-            android:text="🟢"
-            android:textSize="17sp"
-            android:contentDescription="WhatsApp" android:background="?attr/selectableItemBackgroundBorderless"
-            />
+            android:text="☎"
+            android:textColor="#54D68A"
+            android:textStyle="bold"
+            android:textSize="20sp"
+            android:contentDescription="WhatsApp"
+            android:background="@drawable/bg_header_action"
+            android:clickable="true"
+            android:focusable="true" />
 
         <TextView
             android:id="@+id/tvHeaderCart"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="46dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="4dp"
             android:gravity="center"
             android:text="🛒 0"
             android:textColor="#FFFFFF"
-            android:textSize="11sp"
-            android:contentDescription="কার্ট" android:background="?attr/selectableItemBackgroundBorderless"
-            />
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:contentDescription="কার্ট"
+            android:background="@drawable/bg_header_action"
+            android:clickable="true"
+            android:focusable="true" />
 
         <TextView
             android:id="@+id/tvTheme"
-            android:layout_width="26dp"
-            android:layout_height="38dp"
+            android:layout_width="34dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="4dp"
             android:gravity="center"
             android:text="☾"
             android:textColor="#FFFFFF"
             android:textSize="19sp"
-            android:padding="4dp" android:background="?attr/selectableItemBackgroundBorderless"
-            />
+            android:contentDescription="থিম পরিবর্তন"
+            android:background="@drawable/bg_header_action"
+            android:clickable="true"
+            android:focusable="true" />
 
         <TextView
             android:id="@+id/tvAccount"
-            android:layout_width="42dp"
-            android:layout_height="38dp"
+            android:layout_width="38dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="4dp"
             android:gravity="center"
-            android:text="অ্যাকাউন্ট"
+            android:text="👤"
             android:textColor="#FFFFFF"
-            android:textSize="10sp"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp" android:background="?attr/selectableItemBackgroundBorderless"
-            />
+            android:textSize="18sp"
+            android:contentDescription="অ্যাকাউন্ট"
+            android:background="@drawable/bg_header_action"
+            android:clickable="true"
+            android:focusable="true" />
     </LinearLayout>
 
     <!-- Search -->
