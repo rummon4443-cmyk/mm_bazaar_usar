@@ -297,7 +297,7 @@ class MainActivity : AppCompatActivity() {
             b.tvStoreTagline.text = settings.optString("tagline").ifBlank { settings.optString("store_tagline").ifBlank { "আপনার বিশ্বস্ত শপ" } }
             val bannersOn=toggles.optBoolean("f_s_banners",true) && banners.isNotEmpty()
             b.ivBanner.visibility=if(bannersOn) View.VISIBLE else View.GONE
-            b.tvBanner.visibility=if(bannersOn) View.VISIBLE else View.GONE
+            b.tvBanner.visibility=View.GONE
             b.bannerDots.visibility=if(bannersOn && banners.size > 1) View.VISIBLE else View.GONE
             b.tvBanner.text=banners.firstOrNull()?.optString("title")?.ifBlank { settings.optString("store_name","MM BAZAAR") } ?: settings.optString("store_name","MM BAZAAR")
             if(bannersOn) {
