@@ -557,7 +557,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun showCategoryPage() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(18, 12, 18, 8) }
-        val categorySearch = EditText(this).apply { hint = "ক্যাটাগরির ভেতর সার্চ..."; setSingleLine(true); inputType = InputType.TYPE_CLASS_TEXT }
+        val categorySearch = EditText(this).apply {
+            hint = "ক্যাটাগরির ভেতর সার্চ..."
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT
+            styleFormField(this)
+        }
         box.addView(categorySearch)
         val selector = Spinner(this)
         selector.adapter = spinnerAdapter(listOf("সব ক্যাটাগরি") + categories.map { it.optString("name") })
@@ -566,12 +571,16 @@ class MainActivity : AppCompatActivity() {
         box.addView(label("ক্যাটাগরি নির্বাচন করুন")); box.addView(selector)
 
         val minField = EditText(this).apply {
-            hint = "সর্বনিম্ন দাম (৳)"; inputType = InputType.TYPE_CLASS_NUMBER
+            hint = "সর্বনিম্ন দাম (৳)"
+            inputType = InputType.TYPE_CLASS_NUMBER
             setText(if (minPrice > 0) minPrice.toInt().toString() else "")
+            styleFormField(this)
         }
         val maxField = EditText(this).apply {
-            hint = "সর্বোচ্চ দাম (৳)"; inputType = InputType.TYPE_CLASS_NUMBER
+            hint = "সর্বোচ্চ দাম (৳)"
+            inputType = InputType.TYPE_CLASS_NUMBER
             setText(if (maxPrice < Double.MAX_VALUE) maxPrice.toInt().toString() else "")
+            styleFormField(this)
         }
         box.addView(label("দামের সীমা")); box.addView(minField); box.addView(maxField)
         val stockOnly = CheckBox(this).apply { text = "শুধু স্টকে থাকা পণ্য"; isChecked = onlyInStock }
@@ -710,19 +719,42 @@ class MainActivity : AppCompatActivity() {
         val box=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(20,14,20,12) }
         val galleryUrls = (listOf(p.optString("image_url")) + stringArray(p.optJSONArray("image_gallery")) + stringArray(p.optJSONArray("imageGallery"))).filter { it.isNotBlank() }.distinct()
         var selectedImage = galleryUrls.firstOrNull().orEmpty()
-        val image=ImageView(this).apply { layoutParams=LinearLayout.LayoutParams(-1,220); scaleType=ImageView.ScaleType.FIT_CENTER; load(selectedImage); setOnClickListener { showImageZoom(selectedImage, galleryUrls) } }
+        val image=ImageView(this).apply {
+            layoutParams=LinearLayout.LayoutParams(-1,220)
+            scaleType=ImageView.ScaleType.FIT_CENTER
+            contentDescription = "পণ্যের ছবি"
+            setBackgroundColor(getColor(R.color.image_placeholder))
+            load(selectedImage)
+            setOnClickListener { showImageZoom(selectedImage, galleryUrls) }
+        }
         val galleryStrip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        galleryUrls.forEach { url -> val thumb = ImageView(this).apply { layoutParams = LinearLayout.LayoutParams(66,66).apply { setMargins(4,8,4,8) }; scaleType = ImageView.ScaleType.CENTER_CROP; load(url); setOnClickListener { selectedImage = url; image.load(url); } }; galleryStrip.addView(thumb) }
+        galleryUrls.forEach { url -> val thumb = ImageView(this).apply { layoutParams = LinearLayout.LayoutParams(68,68).apply { setMargins(4,8,4,8) }
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "পণ্যের ছবির থাম্বনেইল"
+            background = getDrawable(R.drawable.bg_card_ripple)
+            load(url)
+            setOnClickListener { selectedImage = url; image.load(url); } }; galleryStrip.addView(thumb) }
         val title=TextView(this).apply { text=p.optString("title"); textSize=20f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(getColor(R.color.text_main)); setPadding(0,14,0,6) }
         val price=TextView(this).apply { text="৳ ${money(p.optDouble("price"))}"; textSize=22f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(getColor(R.color.gold_dark)) }
-        val desc=TextView(this).apply { text=p.optString("description","বিবরণ নেই"); textSize=14f; setTextColor(getColor(R.color.text_secondary)); setPadding(0,8,0,8) }
+        val desc=TextView(this).apply {
+            text=p.optString("description","বিবরণ নেই")
+            textSize=14f
+            setTextColor(getColor(R.color.text_secondary))
+            setPadding(0,10,0,12)
+            setLineSpacing(3f, 1f)
+        }
         box.addView(image); if (galleryUrls.size > 1) box.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(galleryStrip) }); box.addView(title); box.addView(price)
         val share = Button(this).apply { text = "পণ্য শেয়ার করুন"; setOnClickListener { shareProduct(p) } }; box.addView(share)
         val sizes=stringArray(p.optJSONArray("sizes")); val colors=stringArray(p.optJSONArray("colors"))
         val sizeSpin=Spinner(this); val colorSpin=Spinner(this)
         if(sizes.isNotEmpty() && toggles.optBoolean("f_p_size",true)) { box.addView(label("সাইজ নির্বাচন করুন")); sizeSpin.adapter=spinnerAdapter(sizes); box.addView(sizeSpin) }
         if(colors.isNotEmpty() && toggles.optBoolean("f_p_color",true)) { box.addView(label("কালার নির্বাচন করুন")); colorSpin.adapter=spinnerAdapter(colors); box.addView(colorSpin) }
-        val stock=TextView(this).apply { setPadding(0,8,0,8) }; box.addView(stock)
+        val stock=TextView(this).apply {
+            setPadding(12,9,12,9)
+            textSize = 13f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            background = getDrawable(R.drawable.bg_card)
+        }; box.addView(stock)
         fun refreshStock() { val sz=if(sizeSpin.parent!=null && sizes.isNotEmpty() && toggles.optBoolean("f_p_size",true)) sizeSpin.selectedItem?.toString().orEmpty() else ""; val co=if(colorSpin.parent!=null && colors.isNotEmpty() && toggles.optBoolean("f_p_color",true)) colorSpin.selectedItem?.toString().orEmpty() else ""; val n=availableStock(p,sz,co); stock.text=if(n>0) "এই ভ্যারিয়েন্টে স্টক: $n" else "এই ভ্যারিয়েন্টের স্টক শেষ"; stock.setTextColor(getColor(if(n>0) R.color.success else R.color.danger)) }
         sizeSpin.onItemSelectedListener=spinnerListener { refreshStock() }; colorSpin.onItemSelectedListener=spinnerListener { refreshStock() }; refreshStock(); box.addView(desc)
         val reviews=TextView(this).apply { text="রিভিউ লোড হচ্ছে…"; setPadding(0,8,0,4); textSize=13f }
@@ -984,9 +1016,45 @@ class MainActivity : AppCompatActivity() {
                             val item = items.optJSONObject(index) ?: JSONObject()
                             "${item.optString("title", "পণ্য")} × ${item.optInt("qty", 1)}"
                         }
-                        val card = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(14, 12, 14, 12); background = getDrawable(R.drawable.bg_card); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 10 } }
-                        card.addView(TextView(this@MainActivity).apply { text = "#${orderId.take(8)}   •   $status"; textSize = 14f; setTextColor(getColor(R.color.text_main)); setTypeface(null, android.graphics.Typeface.BOLD) })
-                        card.addView(TextView(this@MainActivity).apply { text = "তারিখ: ${order.optString("created_at")}\nমোট: ৳${money(order.optDouble("total_amount"))}"; textSize = 12f; setTextColor(getColor(R.color.text_secondary)); setPadding(0, 5, 0, 5) })
+                        val card = LinearLayout(this@MainActivity).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(16, 14, 16, 14)
+                            background = getDrawable(R.drawable.bg_card_ripple)
+                            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 }
+                        }
+                        val statusLabel = when (status.lowercase()) {
+                            "pending" -> "অপেক্ষমাণ"
+                            "confirmed" -> "নিশ্চিত"
+                            "processing" -> "প্রস্তুত হচ্ছে"
+                            "shipped" -> "পথে আছে"
+                            "delivered" -> "ডেলিভারি সম্পন্ন"
+                            "cancelled" -> "বাতিল"
+                            else -> status
+                        }
+                        card.addView(TextView(this@MainActivity).apply {
+                            text = "#${orderId.take(8)}"
+                            textSize = 15f
+                            setTextColor(getColor(R.color.text_main))
+                            setTypeface(null, android.graphics.Typeface.BOLD)
+                        })
+                        card.addView(TextView(this@MainActivity).apply {
+                            text = statusLabel
+                            textSize = 12f
+                            setTypeface(null, android.graphics.Typeface.BOLD)
+                            setTextColor(getColor(when (status.lowercase()) {
+                                "delivered", "confirmed" -> R.color.success
+                                "cancelled" -> R.color.danger
+                                else -> R.color.gold_dark
+                            }))
+                            setPadding(0, 5, 0, 2)
+                        })
+                        card.addView(TextView(this@MainActivity).apply {
+                            text = "তারিখ: ${order.optString("created_at")}\nমোট: ৳${money(order.optDouble("total_amount"))}"
+                            textSize = 13f
+                            setTextColor(getColor(R.color.text_secondary))
+                            setPadding(0, 5, 0, 7)
+                            setLineSpacing(2f, 1f)
+                        })
                         if (itemSummary.isNotBlank()) card.addView(TextView(this@MainActivity).apply { text = "আইটেম: $itemSummary"; textSize = 12f; setTextColor(getColor(R.color.text_secondary)) })
                         val courier = order.optJSONObject("courier_info")
                         val tracking = courier?.optString("trackingId").orEmpty()
