@@ -1166,17 +1166,17 @@ class MainActivity : AppCompatActivity() {
     private fun callHelpline(){ val phone=settings.optString("phone","01937175424").filter{it.isDigit()}; runCatching { startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:$phone"))) }.onFailure { toast("ফোন অ্যাপ খোলা যায়নি") } }
     private fun showPolicy(key:String,title:String){ AlertDialog.Builder(this).setTitle(title).setMessage(settings.optString(key).ifBlank{"তথ্য পাওয়া যায়নি"}).setPositiveButton("বন্ধ",null).show() }
 
-    private fun editProfile(){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)};val name=EditText(this).apply{hint="নাম";setText(userData.optString("name"))};val phone=EditText(this).apply{hint="মোবাইল";inputType=InputType.TYPE_CLASS_PHONE;setText(userData.optString("phone"))};val address=EditText(this).apply{hint="ঠিকানা";minLines=2;setText(userData.optString("address"))};box.addView(name);box.addView(phone);box.addView(address);val d=AlertDialog.Builder(this).setTitle("প্রোফাইল আপডেট").setView(box).setPositiveButton("সংরক্ষণ",null).setNegativeButton("বাতিল",null).create();d.setOnShowListener{d.getButton(-1).setOnClickListener{val ph=phone.text.toString().filter{it.isDigit()};if(!Regex("^01[3-9][0-9]{8}$").matches(ph)){toast("সঠিক ১১ ডিজিটের ফোন দিন");return@setOnClickListener};lifecycleScope.launch{runCatching{api.update("users","id=eq.${api.userId}",JSONObject().put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim()));userData.put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim());d.dismiss();toast("প্রোফাইল আপডেট হয়েছে")}.onFailure{toast("আপডেট হয়নি: ${it.message}")}}}};d.show()}
+    private fun editProfile(){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)};val name=EditText(this).apply{hint="নাম";setText(userData.optString("name"));styleFormField(this)};val phone=EditText(this).apply{hint="মোবাইল";inputType=InputType.TYPE_CLASS_PHONE;setText(userData.optString("phone"));styleFormField(this)};val address=EditText(this).apply{hint="ঠিকানা";minLines=2;setText(userData.optString("address"));styleFormField(this)};box.addView(name);box.addView(phone);box.addView(address);val d=AlertDialog.Builder(this).setTitle("প্রোফাইল আপডেট").setView(box).setPositiveButton("সংরক্ষণ",null).setNegativeButton("বাতিল",null).create();d.setOnShowListener{d.getButton(-1).setOnClickListener{val ph=phone.text.toString().filter{it.isDigit()};if(!Regex("^01[3-9][0-9]{8}$").matches(ph)){toast("সঠিক ১১ ডিজিটের ফোন দিন");return@setOnClickListener};lifecycleScope.launch{runCatching{api.update("users","id=eq.${api.userId}",JSONObject().put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim()));userData.put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim());d.dismiss();toast("প্রোফাইল আপডেট হয়েছে")}.onFailure{toast("আপডেট হয়নি: ${it.message}")}}}};d.show()}
     private fun showAuth() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(20, 8, 20, 0)
         }
         var signupMode = false
-        val name = EditText(this).apply { hint = "নাম (নতুন অ্যাকাউন্ট)"; visibility = View.GONE }
-        val phone = EditText(this).apply { hint = "মোবাইল (নতুন অ্যাকাউন্ট)"; inputType = InputType.TYPE_CLASS_PHONE; visibility = View.GONE }
-        val email = EditText(this).apply { hint = "ইমেইল"; inputType = 33 }
-        val pass = EditText(this).apply { hint = "পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"; inputType = 129 }
+        val name = EditText(this).apply { hint = "নাম (নতুন অ্যাকাউন্ট)"; visibility = View.GONE; styleFormField(this) }
+        val phone = EditText(this).apply { hint = "মোবাইল (নতুন অ্যাকাউন্ট)"; inputType = InputType.TYPE_CLASS_PHONE; visibility = View.GONE; styleFormField(this) }
+        val email = EditText(this).apply { hint = "ইমেইল"; inputType = 33; styleFormField(this) }
+        val pass = EditText(this).apply { hint = "পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"; inputType = 129; styleFormField(this) }
         val forgot = TextView(this).apply {
             text = "পাসওয়ার্ড ভুলে গেছেন?"
             setTextColor(getColor(R.color.gold_dark))
@@ -1217,7 +1217,7 @@ class MainActivity : AppCompatActivity() {
         if(api.userId==null){showAuth();return}
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)}
         val rating=RatingBar(this).apply{numStars=5;stepSize=1f;rating=5f}
-        val text=EditText(this).apply{hint="আপনার মন্তব্য লিখুন";minLines=3;gravity=Gravity.TOP}
+        val text=EditText(this).apply{hint="আপনার মন্তব্য লিখুন";minLines=3;gravity=Gravity.TOP;styleFormField(this)}
         box.addView(label("আপনার রেটিং"));box.addView(rating);box.addView(text)
         val dialog=AlertDialog.Builder(this).setTitle("রিভিউ লিখুন").setView(box).setPositiveButton("জমা দিন",null).setNegativeButton("বাতিল",null).create()
         dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
@@ -1330,6 +1330,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun stringArray(a:JSONArray?):List<String> = if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.isNotBlank()}
     private fun spinnerAdapter(items:List<String>)=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,items)
+    private fun styleFormField(field: EditText) {
+        field.textSize = 14f
+        field.setTextColor(getColor(R.color.text_main))
+        field.setHintTextColor(getColor(R.color.text_secondary))
+        field.setPadding(14, 12, 14, 12)
+        field.minHeight = (48 * resources.displayMetrics.density).toInt()
+        field.backgroundTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.border))
+    }
+
     private fun label(s:String)=TextView(this).apply{text=s;textSize=13f;setTextColor(getColor(R.color.text_secondary));setPadding(0,8,0,2)}
     private fun money(n:Double)=String.format(Locale.US,"%,.0f",n)
     private fun nowIso()=SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(Date())
