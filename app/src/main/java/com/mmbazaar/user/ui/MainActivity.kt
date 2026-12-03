@@ -969,7 +969,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val rows = if (api.userId != null) {
-                    api.selectAll("orders", "select=*&user_id=eq.${api.userId}&order=created_at.desc")
+                    api.selectAll("rpc/get_my_orders_safe", "select=*")
                 } else {
                     JSONArray().apply { guestOrderIds.forEach { id -> guestOrderTokens[id]?.takeIf { it.isNotBlank() }?.let { token -> val result = JSONArray(api.rpc("get_guest_orders_with_token", JSONObject().put("p_order_id", id).put("p_access_token", token))); for (j in 0 until result.length()) put(result.getJSONObject(j)) } } }
                 }
@@ -1025,24 +1025,53 @@ class MainActivity : AppCompatActivity() {
         }
     }
     private fun trackByPhone() {
-        val input = EditText(this).apply {
+        val phoneInput = EditText(this).apply {
             hint = "01XXXXXXXXX"
             inputType = InputType.TYPE_CLASS_PHONE
         }
+        val codeInput = EditText(this).apply {
+            hint = "অর্ডার আইডির প্রথম ৮ অক্ষর"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            setSingleLine(true)
+        }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(28, 8, 28, 0)
+            addView(TextView(this@MainActivity).apply {
+                text = "মোবাইল নম্বর"
+                textSize = 13f
+                setTextColor(getColor(R.color.text_secondary))
+            })
+            addView(phoneInput)
+            addView(TextView(this@MainActivity).apply {
+                text = "অর্ডার আইডির প্রথম ৮ অক্ষর"
+                textSize = 13f
+                setTextColor(getColor(R.color.text_secondary))
+                setPadding(0, 12, 0, 0)
+            })
+            addView(codeInput)
+        }
         val dialog = AlertDialog.Builder(this).setTitle("অর্ডার ট্র্যাক করুন")
-            .setMessage("অর্ডারের সময় ব্যবহৃত ১১ ডিজিটের মোবাইল নম্বর দিন")
-            .setView(input).setPositiveButton("খুঁজুন", null).setNegativeButton("বাতিল", null).create()
+            .setView(form).setPositiveButton("খুঁজুন", null).setNegativeButton("বাতিল", null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val phone = input.text.toString().filter { it.isDigit() }
+                val phone = phoneInput.text.toString().filter { it.isDigit() }
+                val orderCode = codeInput.text.toString().filter { it.isLetterOrDigit() }.lowercase(Locale.US)
                 if (!Regex("^01[3-9][0-9]{8}$").matches(phone)) {
                     toast("সঠিক ১১ ডিজিটের নম্বর দিন")
+                    return@setOnClickListener
+                }
+                if (orderCode.length < 8) {
+                    toast("অর্ডার আইডির কমপক্ষে ৮ অক্ষর দিন")
                     return@setOnClickListener
                 }
                 dialog.dismiss()
                 lifecycleScope.launch {
                     runCatching {
-                        val rows = JSONArray(api.rpc("track_orders_by_phone", JSONObject().put("p_phone", phone)))
+                        val rows = JSONArray(api.rpc(
+                            "track_order_by_phone_and_code",
+                            JSONObject().put("p_phone", phone).put("p_order_code", orderCode)
+                        ))
                         val content = LinearLayout(this@MainActivity).apply {
                             orientation = LinearLayout.VERTICAL
                             setPadding(14, 8, 14, 8)
@@ -1054,44 +1083,41 @@ class MainActivity : AppCompatActivity() {
                                 setPadding(12, 24, 12, 24)
                             })
                         } else {
-                            for (i in 0 until rows.length()) {
-                                val order = rows.getJSONObject(i)
-                                val items = order.optJSONArray("items")
-                                val summary = if (items == null) "" else (0 until items.length()).joinToString(", ") { index ->
-                                    val item = items.optJSONObject(index) ?: JSONObject()
-                                    "${item.optString("title", "পণ্য")} × ${item.optInt("qty", 1)}"
-                                }
-                                val card = LinearLayout(this@MainActivity).apply {
-                                    orientation = LinearLayout.VERTICAL
-                                    setPadding(12, 10, 12, 10)
-                                    background = getDrawable(R.drawable.bg_card)
-                                    layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 10 }
-                                }
-                                card.addView(TextView(this@MainActivity).apply {
-                                    text = "#${order.optString("id").take(8)}  •  ${order.optString("status")}" 
-                                    setTextColor(getColor(R.color.text_main))
-                                    textSize = 14f
-                                })
-                                card.addView(TextView(this@MainActivity).apply {
-                                    text = "তারিখ: ${order.optString("created_at")}\nমোট: ৳${money(order.optDouble("total_amount"))}"
-                                    setTextColor(getColor(R.color.text_secondary))
-                                    textSize = 12f
-                                    setPadding(0, 5, 0, 5)
-                                })
-                                if (summary.isNotBlank()) card.addView(TextView(this@MainActivity).apply {
-                                    text = "আইটেম: $summary"
-                                    setTextColor(getColor(R.color.text_secondary))
-                                    textSize = 12f
-                                })
-                                val courier = order.optJSONObject("courier_info")
-                                val tracking = courier?.optString("trackingId").orEmpty()
-                                if (tracking.isNotBlank()) card.addView(TextView(this@MainActivity).apply {
-                                    text = "ট্র্যাকিং: ${courier?.optString("service").orEmpty()} - $tracking"
-                                    setTextColor(getColor(R.color.success))
-                                    setPadding(0, 6, 0, 0)
-                                })
-                                content.addView(card)
+                            val order = rows.getJSONObject(0)
+                            val items = order.optJSONArray("items")
+                            val summary = if (items == null) "" else (0 until items.length()).joinToString(", ") { index ->
+                                val item = items.optJSONObject(index) ?: JSONObject()
+                                "${item.optString("title", "পণ্য")} × ${item.optInt("qty", 1)}"
                             }
+                            val card = LinearLayout(this@MainActivity).apply {
+                                orientation = LinearLayout.VERTICAL
+                                setPadding(12, 10, 12, 10)
+                                background = getDrawable(R.drawable.bg_card)
+                            }
+                            card.addView(TextView(this@MainActivity).apply {
+                                text = "#${order.optString("id").take(8)}  •  ${order.optString("status")}"
+                                setTextColor(getColor(R.color.text_main))
+                                textSize = 14f
+                            })
+                            card.addView(TextView(this@MainActivity).apply {
+                                text = "তারিখ: ${order.optString("created_at")}\nমোট: ৳${money(order.optDouble("total_amount"))}"
+                                setTextColor(getColor(R.color.text_secondary))
+                                textSize = 12f
+                                setPadding(0, 5, 0, 5)
+                            })
+                            if (summary.isNotBlank()) card.addView(TextView(this@MainActivity).apply {
+                                text = "আইটেম: $summary"
+                                setTextColor(getColor(R.color.text_secondary))
+                                textSize = 12f
+                            })
+                            val courier = order.optJSONObject("courier_info")
+                            val tracking = courier?.optString("trackingId").orEmpty()
+                            if (tracking.isNotBlank()) card.addView(TextView(this@MainActivity).apply {
+                                text = "ট্র্যাকিং: ${courier?.optString("service").orEmpty()} - $tracking"
+                                setTextColor(getColor(R.color.success))
+                                setPadding(0, 6, 0, 0)
+                            })
+                            content.addView(card)
                         }
                         AlertDialog.Builder(this@MainActivity).setTitle("অর্ডারের তথ্য")
                             .setView(ScrollView(this@MainActivity).apply { addView(content) })
@@ -1102,7 +1128,6 @@ class MainActivity : AppCompatActivity() {
         }
         dialog.show()
     }
-
 
     private fun showProfile(){
         if(api.userId==null){
