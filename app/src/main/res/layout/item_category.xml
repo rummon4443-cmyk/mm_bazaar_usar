@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="86dp"
-    android:layout_height="88dp"
+    android:layout_width="88dp"
+    android:layout_height="96dp"
     android:layout_margin="4dp"
     android:orientation="vertical"
     android:gravity="center"
@@ -11,8 +11,8 @@
 
     <ImageView
         android:id="@+id/ivCategory"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        android:layout_width="46dp"
+        android:layout_height="46dp"
         android:scaleType="centerCrop"
         android:contentDescription="ক্যাটাগরির ছবি"
         android:visibility="gone"/>
@@ -28,5 +28,5 @@
         android:textColor="@color/text_main"
         android:textStyle="bold"
         android:textSize="10sp"
-        android:paddingTop="6dp"/>
+        android:paddingTop="7dp"/>
 </LinearLayout>
