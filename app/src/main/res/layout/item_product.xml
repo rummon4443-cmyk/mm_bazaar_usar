@@ -6,7 +6,7 @@
     android:orientation="vertical"
     android:layout_margin="5dp"
     android:padding="7dp"
-    android:background="@drawable/bg_card"
+    android:background="@drawable/bg_card_ripple"
     android:elevation="1dp">
 
     <FrameLayout
