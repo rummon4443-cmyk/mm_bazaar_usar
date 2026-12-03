@@ -212,7 +212,7 @@ class MainActivity : AppCompatActivity() {
         if (!::b.isInitialized) return
         val count = cart.values.sumOf { it.qty }
         b.tvHeaderCart.text = "🛒 $count"
-        b.navWishlist.text = "♡\nপছন্দ (${wishlist.size})"
+        b.navWishlist.text = "পছন্দ (${wishlist.size})"
     }
 
     private fun openStoreWhatsApp() {
