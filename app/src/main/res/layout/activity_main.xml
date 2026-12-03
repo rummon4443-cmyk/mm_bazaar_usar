@@ -10,17 +10,17 @@
     <!-- Premium header -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="70dp"
+        android:layout_height="60dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="16dp"
-        android:paddingEnd="10dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="8dp"
         android:background="@color/ink"
         android:elevation="4dp">
 
         <ImageView
-            android:layout_width="42dp"
-            android:layout_height="42dp"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
             android:src="@drawable/mm_logo"
             android:scaleType="centerCrop"
             android:background="@drawable/bg_card"
@@ -57,8 +57,8 @@
 
         <TextView
             android:id="@+id/tvHeaderChat"
-            android:layout_width="34dp"
-            android:layout_height="42dp"
+            android:layout_width="30dp"
+            android:layout_height="40dp"
             android:gravity="center"
             android:text="💬"
             android:textColor="#FFFFFF"
@@ -67,8 +67,8 @@
 
         <TextView
             android:id="@+id/tvHeaderWhatsApp"
-            android:layout_width="32dp"
-            android:layout_height="42dp"
+            android:layout_width="30dp"
+            android:layout_height="40dp"
             android:gravity="center"
             android:text="🟢"
             android:textSize="17sp"
@@ -85,21 +85,8 @@
             android:contentDescription="কার্ট" />
 
         <TextView
-            android:id="@+id/btnScrollTop"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:gravity="center"
-            android:text="↑"
-            android:textSize="21sp"
-            android:textStyle="bold"
-            android:textColor="#FFFFFF"
-            android:background="@drawable/bg_gold_button"
-            android:visibility="gone"
-            android:padding="4dp" />
-
-        <TextView
             android:id="@+id/tvTheme"
-            android:layout_width="34dp"
+            android:layout_width="30dp"
             android:layout_height="42dp"
             android:gravity="center"
             android:text="☾"
@@ -109,7 +96,7 @@
 
         <TextView
             android:id="@+id/tvAccount"
-            android:layout_width="wrap_content"
+            android:layout_width="48dp"
             android:layout_height="42dp"
             android:gravity="center"
             android:text="অ্যাকাউন্ট"
@@ -173,6 +160,18 @@
             android:text="🎤"
             android:textSize="18sp"
             android:contentDescription="ভয়েস সার্চ" />
+
+        <TextView
+            android:id="@+id/btnScrollTop"
+            android:layout_width="32dp"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:text="↑"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:textColor="@color/gold_dark"
+            android:visibility="gone"
+            android:contentDescription="উপরে যান" />
     </LinearLayout>
 
     <!-- Search history -->
@@ -251,11 +250,7 @@
                         android:id="@+id/tvBanner"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
-                        android:gravity="center"
-                        android:text="MM BAZAAR"
-                        android:textColor="#FFFFFF"
-                        android:textStyle="bold"
-                        android:textSize="23sp" />
+                        android:visibility="gone" />
 
                     <LinearLayout
                         android:id="@+id/bannerDots"
@@ -451,13 +446,15 @@
     <!-- Bottom navigation -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="68dp"
+        android:layout_height="64dp"
         android:orientation="horizontal"
         android:background="@color/surface"
-        android:elevation="12dp"
+        android:elevation="10dp"
         android:gravity="center"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp">
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:paddingTop="5dp"
+        android:paddingBottom="5dp">
 
         <TextView
             android:id="@+id/navHome"
@@ -465,10 +462,12 @@
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="⌂\nহোম"
+            android:text="হোম"
             android:textColor="@color/gold"
             android:textStyle="bold"
-            android:textSize="12sp" />
+            android:textSize="10sp"
+            android:drawableTop="@drawable/ic_nav_home"
+            android:drawablePadding="2dp" />
 
         <TextView
             android:id="@+id/navCatalog"
@@ -476,9 +475,11 @@
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="▦\nক্যাটালগ"
+            android:text="ক্যাটালগ"
             android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            android:textSize="10sp"
+            android:drawableTop="@drawable/ic_nav_catalog"
+            android:drawablePadding="2dp" />
 
         <TextView
             android:id="@+id/navCart"
@@ -486,9 +487,11 @@
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="🛒\nকার্ট"
+            android:text="কার্ট"
             android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            android:textSize="10sp"
+            android:drawableTop="@drawable/ic_nav_cart"
+            android:drawablePadding="2dp" />
 
         <TextView
             android:id="@+id/navWishlist"
@@ -496,9 +499,11 @@
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="♡\nপছন্দ"
+            android:text="পছন্দ"
             android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            android:textSize="10sp"
+            android:drawableTop="@drawable/ic_nav_wishlist"
+            android:drawablePadding="2dp" />
 
         <TextView
             android:id="@+id/navProfile"
@@ -506,9 +511,11 @@
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="☻\nপ্রোফাইল"
+            android:text="প্রোফাইল"
             android:textColor="@color/text_secondary"
-            android:textSize="12sp" />
+            android:textSize="10sp"
+            android:drawableTop="@drawable/ic_nav_profile"
+            android:drawablePadding="2dp" />
     </LinearLayout>
 
 </LinearLayout>
