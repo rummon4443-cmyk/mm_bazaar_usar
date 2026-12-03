@@ -969,7 +969,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             try {
                 val rows = if (api.userId != null) {
-                    api.select("orders", "select=*&user_id=eq.${api.userId}&order=created_at.desc")
+                    api.selectAll("orders", "select=*&user_id=eq.${api.userId}&order=created_at.desc")
                 } else {
                     JSONArray().apply { guestOrderIds.forEach { id -> guestOrderTokens[id]?.takeIf { it.isNotBlank() }?.let { token -> val result = JSONArray(api.rpc("get_guest_orders_with_token", JSONObject().put("p_order_id", id).put("p_access_token", token))); for (j in 0 until result.length()) put(result.getJSONObject(j)) } } }
                 }
