@@ -59,8 +59,6 @@ class MainActivity : AppCompatActivity() {
     private var maxPrice = Double.MAX_VALUE
     private var onlyInStock = false
     private var sortMode = "newest"
-    private var filteredProducts: List<JSONObject> = emptyList()
-    private var productDisplayLimit = 20
     private val productPageSize = 20
     private val guestOrderIds = mutableListOf<String>()
     private val guestOrderTokens = mutableMapOf<String, String>()
@@ -148,7 +146,6 @@ class MainActivity : AppCompatActivity() {
         b.tvTheme.setOnClickListener { val dark = !prefs.getBoolean("dark_mode", false); prefs.edit().putBoolean("dark_mode", dark).apply(); recreate() }
         b.navHome.setOnClickListener { categoryFilter = "all"; b.tvProductHeading.text = "সকল পণ্য"; applyFilter() }
         b.btnFilter.setOnClickListener { showFilters() }
-        b.btnLoadMore.setOnClickListener { showNextProductPage() }
         b.tvProductHeading.setOnClickListener { showCategoryPage() }
         b.navCatalog.setOnClickListener { showCategoryPage() }
         b.navWishlist.setOnClickListener { if(toggles.optBoolean("f_s_wishlist",true)) showWishlist() else toast("পছন্দের তালিকা Admin থেকে বন্ধ রাখা হয়েছে") }
@@ -513,7 +510,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun String.normalizeNfc(): String = java.text.Normalizer.normalize(this, java.text.Normalizer.Form.NFC)
 
-    private fun applyFilter(resetPage: Boolean = true) {
+    private fun applyFilter() {
         val q=b.etSearch.text?.toString()?.trim().orEmpty()
         val tokens=smartSearchTokens(q)
         val list=products.filter { p ->
@@ -525,22 +522,10 @@ class MainActivity : AppCompatActivity() {
                 price>=minPrice && price<=maxPrice && (!onlyInStock || availableStock(p,"","")>0)
         }.toMutableList()
         when(sortMode){"price_asc"->list.sortBy{it.optDouble("price")};"price_desc"->list.sortByDescending{it.optDouble("price")};else->list.sortByDescending{it.optString("created_at")}}
-        filteredProducts = list
-        if (resetPage) productDisplayLimit = productPageSize
-        productAdapter.replace(filteredProducts.take(productDisplayLimit))
+        productAdapter.replace(list)
         b.tvProductCount.text="${list.size} টি পণ্য"
         b.tvEmpty.text = "কোনো পণ্য পাওয়া যায়নি"
         b.tvEmpty.visibility=if(list.isEmpty()) View.VISIBLE else View.GONE
-        b.btnLoadMore.visibility=if(filteredProducts.size>productDisplayLimit) View.VISIBLE else View.GONE
-        b.btnLoadMore.text="আরও পণ্য দেখুন (${(filteredProducts.size-productDisplayLimit).coerceAtLeast(0)} বাকি)"
-    }
-
-    private fun showNextProductPage() {
-        if (productDisplayLimit >= filteredProducts.size) { b.btnLoadMore.visibility=View.GONE; return }
-        productDisplayLimit = (productDisplayLimit + productPageSize).coerceAtMost(filteredProducts.size)
-        productAdapter.replace(filteredProducts.take(productDisplayLimit))
-        b.btnLoadMore.visibility=if(productDisplayLimit<filteredProducts.size) View.VISIBLE else View.GONE
-        b.btnLoadMore.text="আরও পণ্য দেখুন (${(filteredProducts.size-productDisplayLimit).coerceAtLeast(0)} বাকি)"
     }
 
     private fun showFilters() {
@@ -702,10 +687,7 @@ class MainActivity : AppCompatActivity() {
     private fun showWishlist() {
         if (!toggles.optBoolean("f_s_wishlist", true)) { toast("পছন্দের তালিকা Admin থেকে বন্ধ রাখা হয়েছে"); return }
         val rows = products.filter { wishlist.contains(it.optString("id")) }
-        filteredProducts = rows
-        productDisplayLimit = rows.size
         productAdapter.replace(rows)
-        b.btnLoadMore.visibility = View.GONE
         b.tvProductHeading.text = "পছন্দের তালিকা"
         b.tvProductCount.text = "${wishlist.size} টি পণ্য"
         b.tvEmpty.text = "আপনার পছন্দের তালিকা খালি"
