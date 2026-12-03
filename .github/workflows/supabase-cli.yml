@@ -1,0 +1,34 @@
+name: Supabase CLI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/supabase-cli.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  supabase-cli:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_ID: xayxwilczioscmldqxxj
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: latest
+
+      - name: Verify Supabase CLI
+        run: supabase --version
+
+      - name: Verify Supabase authentication
+        run: supabase projects list
+
+      - name: Confirm target project
+        run: echo "Configured Supabase project: $SUPABASE_PROJECT_ID"
