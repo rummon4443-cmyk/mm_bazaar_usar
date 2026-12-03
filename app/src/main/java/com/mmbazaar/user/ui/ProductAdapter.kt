@@ -123,13 +123,13 @@ class ProductAdapter(
 
         holder.b.btnAdd.isEnabled = stockAvailable
         holder.b.btnBuyNow.isEnabled = stockAvailable
-        holder.b.btnAdd.text = if (stockAvailable) "🛒 যোগ করুন" else "স্টক নেই"
+        holder.b.btnAdd.text = if (stockAvailable) "কার্টে যোগ" else "স্টক নেই"
         holder.b.btnAdd.contentDescription = if (stockAvailable) {
             "$title কার্টে যোগ করুন"
         } else {
             "$title বর্তমানে স্টকে নেই"
         }
-        holder.b.btnBuyNow.text = "⚡ এখনই কিনুন"
+        holder.b.btnBuyNow.text = "এখনই কিনুন"
         holder.b.btnBuyNow.contentDescription = "$title এখনই কিনুন"
 
         // Resolve the current adapter position at click time. A holder can move
