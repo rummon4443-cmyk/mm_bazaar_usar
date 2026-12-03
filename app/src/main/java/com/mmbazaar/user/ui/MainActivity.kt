@@ -1025,15 +1025,17 @@ class MainActivity : AppCompatActivity() {
         val phoneInput = EditText(this).apply {
             hint = "01XXXXXXXXX"
             inputType = InputType.TYPE_CLASS_PHONE
+            styleFormField(this)
         }
         val codeInput = EditText(this).apply {
             hint = "অর্ডার আইডির প্রথম ৮ অক্ষর"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
             setSingleLine(true)
+            styleFormField(this)
         }
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(28, 8, 28, 0)
+            setPadding(20, 12, 20, 8)
             addView(TextView(this@MainActivity).apply {
                 text = "মোবাইল নম্বর"
                 textSize = 13f
@@ -1094,7 +1096,8 @@ class MainActivity : AppCompatActivity() {
                             card.addView(TextView(this@MainActivity).apply {
                                 text = "#${order.optString("id").take(8)}  •  ${order.optString("status")}"
                                 setTextColor(getColor(R.color.text_main))
-                                textSize = 14f
+                                textSize = 15f
+                                setTypeface(null, android.graphics.Typeface.BOLD)
                             })
                             card.addView(TextView(this@MainActivity).apply {
                                 text = "তারিখ: ${order.optString("created_at")}\nমোট: ৳${money(order.optDouble("total_amount"))}"
