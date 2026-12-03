@@ -201,7 +201,7 @@
         android:padding="10dp"
         android:background="@drawable/bg_card"
         android:textColor="@color/notice_text"
-        android:text="MM BAZAAR — আপনার বিশ্বস্ত অনলাইন শপ"
+        android:visibility="gone"
         android:gravity="center"
         android:textSize="12sp" />
 
