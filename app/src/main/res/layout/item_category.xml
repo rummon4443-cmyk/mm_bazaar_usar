@@ -6,7 +6,7 @@
     android:orientation="vertical"
     android:gravity="center"
     android:padding="8dp"
-    android:background="@drawable/bg_card"
+    android:background="@drawable/bg_card_ripple"
     android:elevation="1dp">
 
     <ImageView
