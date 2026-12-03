@@ -25,7 +25,7 @@ class CategoryAdapter(
         val id = category.optString("id")
         val name = category.optString("name", "সব")
         val iconUrl = category.optString("icon_url")
-        holder.b.tvCategory.text = if (iconUrl.isBlank()) (if (id == "all") "⚡ $name" else "${emojiFor(name)} $name") else name
+        holder.b.tvCategory.text = name
         if (iconUrl.isNotBlank()) {
             holder.b.ivCategory.visibility = View.VISIBLE
             holder.b.ivCategory.load(iconUrl) {
@@ -40,28 +40,6 @@ class CategoryAdapter(
         holder.b.root.setOnClickListener { onSelect(id, name) }
     }
 
-    private fun emojiFor(name: String): String {
-        val value = name.lowercase()
-        return when {
-            listOf("shoe", "sandal", "footwear", "জুতা").any { value.contains(it) } -> "👟"
-            listOf("home", "living", "furniture", "ঘর").any { value.contains(it) } -> "🏠"
-            listOf("glass", "sunglass", "eye", "চশমা").any { value.contains(it) } -> "🕶️"
-            listOf("perfume", "fragrance", "attar", "সুগন্ধি").any { value.contains(it) } -> "🧴"
-            listOf("stationery", "pen", "book", "খাতা").any { value.contains(it) } -> "✏️"
-            listOf("skin", "care", "beauty", "cream", "ত্বক", "বিউটি").any { value.contains(it) } -> "✨"
-            listOf("men", "fashion", "shirt", "pant", "জামা", "ফ্যাশন").any { value.contains(it) } -> "👔"
-            listOf("watch", "smart", "clock", "ঘড়ি", "ঘড়ি").any { value.contains(it) } -> "⌚"
-            listOf("kitchen", "cook", "utensil", "রান্না").any { value.contains(it) } -> "🍳"
-            listOf("electronic", "gadget", "mobile", "ইলেকট্রনিক্স", "মোবাইল").any { value.contains(it) } -> "📱"
-            listOf("food", "grocery", "খাবার").any { value.contains(it) } -> "🍎"
-            listOf("toy", "kid", "baby", "খেলনা").any { value.contains(it) } -> "🧸"
-            listOf("bag", "purse", "ব্যাগ").any { value.contains(it) } -> "👜"
-            listOf("jewel", "gold", "গয়না", "গয়না").any { value.contains(it) } -> "💎"
-            listOf("health", "fitness", "ব্যায়াম", "ব্যায়াম").any { value.contains(it) } -> "💪"
-            listOf("women", "lady", "girl", "মহিলা").any { value.contains(it) } -> "👗"
-            else -> "📦"
-        }
-    }
 
     fun replace(list: List<JSONObject>) {
         rows.clear()
