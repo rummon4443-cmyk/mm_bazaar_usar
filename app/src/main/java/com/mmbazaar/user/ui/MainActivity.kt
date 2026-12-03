@@ -285,8 +285,9 @@ class MainActivity : AppCompatActivity() {
             b.flashSection.visibility = if (flash.isNotEmpty() && toggles.optBoolean("f_s_flash_sale", true)) View.VISIBLE else View.GONE
             flashAdapter.replace(flash)
             updateFlashCountdown()
-            b.tvNotice.visibility=if(toggles.optBoolean("f_s_marquee_notice",true)) View.VISIBLE else View.GONE
-            b.tvNotice.text=if(settings.optBoolean("maintenance",false)) "দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে" else settings.optString("marquee", "MM BAZAAR — আপনার বিশ্বস্ত অনলাইন শপ")
+            val noticeText = if(settings.optBoolean("maintenance",false)) "দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে" else settings.optString("marquee").trim()
+            b.tvNotice.text = noticeText
+            b.tvNotice.visibility = if(toggles.optBoolean("f_s_marquee_notice",true) && noticeText.isNotBlank()) View.VISIBLE else View.GONE
             b.tvNotice.isSingleLine = true
             b.tvNotice.ellipsize = TextUtils.TruncateAt.MARQUEE
             b.tvNotice.marqueeRepeatLimit = -1
