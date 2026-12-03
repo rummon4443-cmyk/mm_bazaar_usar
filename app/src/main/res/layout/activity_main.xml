@@ -63,7 +63,8 @@
             android:text="💬"
             android:textColor="#FFFFFF"
             android:textSize="18sp"
-            android:contentDescription="কাস্টমার চ্যাট" />
+            android:contentDescription="কাস্টমার চ্যাট" android:background="?attr/selectableItemBackgroundBorderless"
+            />
 
         <TextView
             android:id="@+id/tvHeaderWhatsApp"
@@ -72,7 +73,8 @@
             android:gravity="center"
             android:text="🟢"
             android:textSize="17sp"
-            android:contentDescription="WhatsApp" />
+            android:contentDescription="WhatsApp" android:background="?attr/selectableItemBackgroundBorderless"
+            />
 
         <TextView
             android:id="@+id/tvHeaderCart"
@@ -82,7 +84,8 @@
             android:text="🛒 0"
             android:textColor="#FFFFFF"
             android:textSize="11sp"
-            android:contentDescription="কার্ট" />
+            android:contentDescription="কার্ট" android:background="?attr/selectableItemBackgroundBorderless"
+            />
 
         <TextView
             android:id="@+id/tvTheme"
@@ -92,7 +95,8 @@
             android:text="☾"
             android:textColor="#FFFFFF"
             android:textSize="19sp"
-            android:padding="4dp" />
+            android:padding="4dp" android:background="?attr/selectableItemBackgroundBorderless"
+            />
 
         <TextView
             android:id="@+id/tvAccount"
@@ -103,7 +107,8 @@
             android:textColor="#FFFFFF"
             android:textSize="10sp"
             android:paddingStart="4dp"
-            android:paddingEnd="4dp" />
+            android:paddingEnd="4dp" android:background="?attr/selectableItemBackgroundBorderless"
+            />
     </LinearLayout>
 
     <!-- Search -->
@@ -467,7 +472,8 @@
             android:textStyle="bold"
             android:textSize="10sp"
             android:drawableTop="@drawable/ic_nav_home"
-            android:drawablePadding="2dp" />
+            android:drawablePadding="2dp" android:background="?attr/selectableItemBackgroundBorderless"
+            />
 
         <TextView
             android:id="@+id/navCatalog"
@@ -479,7 +485,8 @@
             android:textColor="@color/text_secondary"
             android:textSize="10sp"
             android:drawableTop="@drawable/ic_nav_catalog"
-            android:drawablePadding="2dp" />
+            android:drawablePadding="2dp" android:background="?attr/selectableItemBackgroundBorderless"
+            />
 
         <TextView
             android:id="@+id/navCart"
@@ -491,7 +498,8 @@
             android:textColor="@color/text_secondary"
             android:textSize="10sp"
             android:drawableTop="@drawable/ic_nav_cart"
-            android:drawablePadding="2dp" />
+            android:drawablePadding="2dp" android:background="?attr/selectableItemBackgroundBorderless"
+            />
 
         <TextView
             android:id="@+id/navWishlist"
@@ -503,7 +511,8 @@
             android:textColor="@color/text_secondary"
             android:textSize="10sp"
             android:drawableTop="@drawable/ic_nav_wishlist"
-            android:drawablePadding="2dp" />
+            android:drawablePadding="2dp" android:background="?attr/selectableItemBackgroundBorderless"
+            />
 
         <TextView
             android:id="@+id/navProfile"
@@ -515,7 +524,8 @@
             android:textColor="@color/text_secondary"
             android:textSize="10sp"
             android:drawableTop="@drawable/ic_nav_profile"
-            android:drawablePadding="2dp" />
+            android:drawablePadding="2dp" android:background="?attr/selectableItemBackgroundBorderless"
+            />
     </LinearLayout>
 
 </LinearLayout>
