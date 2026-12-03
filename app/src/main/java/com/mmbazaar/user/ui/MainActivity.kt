@@ -707,14 +707,14 @@ class MainActivity : AppCompatActivity() {
     private fun showProduct(p:JSONObject) {
         val recent = runCatching { JSONArray(prefs.getString("recent_products", "[]")) }.getOrElse { JSONArray() }
         val ids = (0 until recent.length()).map { recent.optString(it) }.filter { it != p.optString("id") }.toMutableList(); ids.add(0, p.optString("id")); val saved = JSONArray(); ids.take(10).forEach { saved.put(it) }; prefs.edit().putString("recent_products", saved.toString()).apply(); renderRecentlyViewed()
-        val box=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(22,12,22,8) }
+        val box=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(20,14,20,12) }
         val galleryUrls = (listOf(p.optString("image_url")) + stringArray(p.optJSONArray("image_gallery")) + stringArray(p.optJSONArray("imageGallery"))).filter { it.isNotBlank() }.distinct()
         var selectedImage = galleryUrls.firstOrNull().orEmpty()
-        val image=ImageView(this).apply { layoutParams=LinearLayout.LayoutParams(-1,210); scaleType=ImageView.ScaleType.FIT_CENTER; load(selectedImage); setOnClickListener { showImageZoom(selectedImage, galleryUrls) } }
+        val image=ImageView(this).apply { layoutParams=LinearLayout.LayoutParams(-1,220); scaleType=ImageView.ScaleType.FIT_CENTER; load(selectedImage); setOnClickListener { showImageZoom(selectedImage, galleryUrls) } }
         val galleryStrip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         galleryUrls.forEach { url -> val thumb = ImageView(this).apply { layoutParams = LinearLayout.LayoutParams(66,66).apply { setMargins(4,8,4,8) }; scaleType = ImageView.ScaleType.CENTER_CROP; load(url); setOnClickListener { selectedImage = url; image.load(url); } }; galleryStrip.addView(thumb) }
-        val title=TextView(this).apply { text=p.optString("title"); textSize=19f; setTextColor(getColor(R.color.text_main)); setPadding(0,10,0,4) }
-        val price=TextView(this).apply { text="৳ ${money(p.optDouble("price"))}"; textSize=20f; setTextColor(getColor(R.color.gold_dark)) }
+        val title=TextView(this).apply { text=p.optString("title"); textSize=20f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(getColor(R.color.text_main)); setPadding(0,14,0,6) }
+        val price=TextView(this).apply { text="৳ ${money(p.optDouble("price"))}"; textSize=22f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(getColor(R.color.gold_dark)) }
         val desc=TextView(this).apply { text=p.optString("description","বিবরণ নেই"); textSize=14f; setTextColor(getColor(R.color.text_secondary)); setPadding(0,8,0,8) }
         box.addView(image); if (galleryUrls.size > 1) box.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(galleryStrip) }); box.addView(title); box.addView(price)
         val share = Button(this).apply { text = "পণ্য শেয়ার করুন"; setOnClickListener { shareProduct(p) } }; box.addView(share)
@@ -771,8 +771,8 @@ class MainActivity : AppCompatActivity() {
             }
             cart.values.toList().forEach { line ->
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(8,8,8,8); background = getDrawable(R.drawable.bg_card) }
-                val image = ImageView(this).apply { layoutParams = LinearLayout.LayoutParams(64,64); scaleType = ImageView.ScaleType.CENTER_CROP; load(line.product.optString("image_url")) }
-                val info = TextView(this).apply { text = "${line.product.optString("title")}\n${if(line.size.isNotBlank()) "সাইজ: ${line.size}  " else ""}${if(line.color.isNotBlank()) "কালার: ${line.color}" else ""}\n৳${money(line.product.optDouble("price")*line.qty)}"; layoutParams = LinearLayout.LayoutParams(0,-2,1f); setPadding(8,0,4,0); setTextColor(getColor(R.color.text_main)); textSize = 12f }
+                val image = ImageView(this).apply { layoutParams = LinearLayout.LayoutParams(72,72).apply { setMargins(4,4,4,4) }; scaleType = ImageView.ScaleType.CENTER_CROP; load(line.product.optString("image_url")) }
+                val info = TextView(this).apply { text = "${line.product.optString("title")}\n${if(line.size.isNotBlank()) "সাইজ: ${line.size}  " else ""}${if(line.color.isNotBlank()) "কালার: ${line.color}" else ""}\n৳${money(line.product.optDouble("price")*line.qty)}"; layoutParams = LinearLayout.LayoutParams(0,-2,1f); setPadding(8,0,4,0); setTextColor(getColor(R.color.text_main)); textSize = 13f; setLineSpacing(2f, 1f) }
                 val controls = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER }
                 val plus = Button(this).apply { text="+"; minWidth=38; setOnClickListener { if(line.qty<availableStock(line.product,line.size,line.color)){line.qty++;saveLocal();redraw()}else toast("স্টক সীমা অতিক্রম করা যাবে না") } }
                 val count = TextView(this).apply { text=line.qty.toString(); gravity=Gravity.CENTER; setTextColor(getColor(R.color.text_main)); setPadding(4,2,4,2) }
@@ -867,8 +867,8 @@ class MainActivity : AppCompatActivity() {
         if (settings.optBoolean("maintenance", false)) { toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে"); return }
         if(cart.isEmpty())return
         if(!toggles.optBoolean("f_s_guest_checkout",true)&&api.userId==null){showAuth();return}
-        val form=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,4)}
-        fun field(h:String,type:Int=InputType.TYPE_CLASS_TEXT):EditText=EditText(this).apply{hint=h;inputType=type;form.addView(this)}
+        val form=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,12,20,12)}
+        fun field(h:String,type:Int=InputType.TYPE_CLASS_TEXT):EditText=EditText(this).apply{hint=h;inputType=type;setTextColor(getColor(R.color.text_main));setHintTextColor(getColor(R.color.text_secondary));textSize=14f;setPadding(14,12,14,12);backgroundTintList=android.content.res.ColorStateList.valueOf(getColor(R.color.border));form.addView(this, LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,4,0,8)})}
         val name=field("আপনার নাম");val phone=field("মোবাইল নম্বর (01XXXXXXXXX)",InputType.TYPE_CLASS_PHONE);val address=field("সম্পূর্ণ ঠিকানা");val notes=field("অর্ডার নোট (ঐচ্ছিক)");val coupon=field("কুপন কোড (ঐচ্ছিক)").apply{setText(appliedCoupon)}
         val applyCouponButton=Button(this).apply{text="কুপন প্রয়োগ করুন"};form.addView(applyCouponButton)
         if(api.userId!=null){name.setText(userData.optString("name"));phone.setText(userData.optString("phone"));address.setText(userData.optString("address"))}
