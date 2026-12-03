@@ -1061,8 +1061,8 @@ class MainActivity : AppCompatActivity() {
                     toast("সঠিক ১১ ডিজিটের নম্বর দিন")
                     return@setOnClickListener
                 }
-                if (orderCode.length < 8) {
-                    toast("অর্ডার আইডির কমপক্ষে ৮ অক্ষর দিন")
+                if (orderCode.length < 12) {
+                    toast("নিরাপত্তার জন্য অর্ডার আইডির কমপক্ষে ১২ অক্ষর দিন")
                     return@setOnClickListener
                 }
                 dialog.dismiss()
