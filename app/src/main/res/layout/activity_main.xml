@@ -4,17 +4,19 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@color/surface_sub">
+    android:background="@color/surface_sub"
+    android:clipToPadding="false">
 
     <!-- Premium header -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="68dp"
+        android:layout_height="70dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="8dp"
-        android:background="@color/ink">
+        android:paddingStart="16dp"
+        android:paddingEnd="10dp"
+        android:background="@color/ink"
+        android:elevation="4dp">
 
         <ImageView
             android:layout_width="42dp"
@@ -121,10 +123,10 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="50dp"
-        android:layout_marginStart="14dp"
-        android:layout_marginEnd="14dp"
-        android:layout_marginTop="11dp"
-        android:layout_marginBottom="9dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="10dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:background="@drawable/bg_search"
@@ -229,9 +231,9 @@
                 <FrameLayout
                     android:id="@+id/bannerFrame"
                     android:layout_width="match_parent"
-                    android:layout_height="166dp"
-                    android:layout_marginStart="14dp"
-                    android:layout_marginEnd="14dp"
+                    android:layout_height="172dp"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
                     android:layout_marginTop="5dp"
                     android:layout_marginBottom="15dp"
                     android:background="@drawable/bg_card"
@@ -449,10 +451,10 @@
     <!-- Bottom navigation -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="66dp"
+        android:layout_height="68dp"
         android:orientation="horizontal"
         android:background="@color/surface"
-        android:elevation="14dp"
+        android:elevation="12dp"
         android:gravity="center"
         android:paddingTop="4dp"
         android:paddingBottom="4dp">
