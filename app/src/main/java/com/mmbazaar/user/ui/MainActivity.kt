@@ -802,8 +802,20 @@ class MainActivity : AppCompatActivity() {
                 })
             }
             cart.values.toList().forEach { line ->
-                val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(8,8,8,8); background = getDrawable(R.drawable.bg_card) }
-                val image = ImageView(this).apply { layoutParams = LinearLayout.LayoutParams(72,72).apply { setMargins(4,4,4,4) }; scaleType = ImageView.ScaleType.CENTER_CROP; load(line.product.optString("image_url")) }
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(10,10,10,10)
+                    background = getDrawable(R.drawable.bg_card_ripple)
+                    contentDescription = "কার্টের পণ্য: ${line.product.optString("title")}"
+                }
+                val image = ImageView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(76,76).apply { setMargins(4,4,4,4) }
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    contentDescription = "কার্ট পণ্যের ছবি"
+                    setBackgroundColor(getColor(R.color.image_placeholder))
+                    load(line.product.optString("image_url"))
+                }
                 val info = TextView(this).apply { text = "${line.product.optString("title")}\n${if(line.size.isNotBlank()) "সাইজ: ${line.size}  " else ""}${if(line.color.isNotBlank()) "কালার: ${line.color}" else ""}\n৳${money(line.product.optDouble("price")*line.qty)}"; layoutParams = LinearLayout.LayoutParams(0,-2,1f); setPadding(8,0,4,0); setTextColor(getColor(R.color.text_main)); textSize = 13f; setLineSpacing(2f, 1f) }
                 val controls = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER }
                 val plus = Button(this).apply { text="+"; minWidth=40; minHeight=36; textSize=16f; backgroundTintList=android.content.res.ColorStateList.valueOf(getColor(R.color.surface_tint)); setTextColor(getColor(R.color.gold_dark)); setOnClickListener { if(line.qty<availableStock(line.product,line.size,line.color)){line.qty++;saveLocal();redraw()}else toast("স্টক সীমা অতিক্রম করা যাবে না") } }
@@ -900,7 +912,12 @@ class MainActivity : AppCompatActivity() {
         if(cart.isEmpty())return
         if(!toggles.optBoolean("f_s_guest_checkout",true)&&api.userId==null){showAuth();return}
         val form=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,12,20,12)}
-        fun field(h:String,type:Int=InputType.TYPE_CLASS_TEXT):EditText=EditText(this).apply{hint=h;inputType=type;setTextColor(getColor(R.color.text_main));setHintTextColor(getColor(R.color.text_secondary));textSize=14f;setPadding(14,12,14,12);backgroundTintList=android.content.res.ColorStateList.valueOf(getColor(R.color.border));form.addView(this, LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,4,0,8)})}
+        fun field(h:String,type:Int=InputType.TYPE_CLASS_TEXT):EditText=EditText(this).apply {
+            hint=h
+            inputType=type
+            styleFormField(this)
+            form.addView(this, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,5,0,9) })
+        }
         val name=field("আপনার নাম");val phone=field("মোবাইল নম্বর (01XXXXXXXXX)",InputType.TYPE_CLASS_PHONE);val address=field("সম্পূর্ণ ঠিকানা");val notes=field("অর্ডার নোট (ঐচ্ছিক)");val coupon=field("কুপন কোড (ঐচ্ছিক)").apply{setText(appliedCoupon)}
         val applyCouponButton=Button(this).apply{text="কুপন প্রয়োগ করুন"};form.addView(applyCouponButton)
         if(api.userId!=null){name.setText(userData.optString("name"));phone.setText(userData.optString("phone"));address.setText(userData.optString("address"))}
@@ -911,11 +928,22 @@ class MainActivity : AppCompatActivity() {
         if (settings.optBoolean("nagad_on", true) && settings.optString("nagad").isNotBlank()) payMethods.add("nagad" to "নগদ")
         if (payMethods.isEmpty()) { toast("Admin থেকে কোনো বৈধ পেমেন্ট পদ্ধতি চালু নেই"); return }
         val pay=Spinner(this);pay.adapter=spinnerAdapter(payMethods.map{it.second});form.addView(label("পেমেন্ট পদ্ধতি"));form.addView(pay)
-        val paymentNumber = TextView(this).apply { setPadding(0, 6, 0, 2); setTextColor(getColor(R.color.text_main)); visibility = View.GONE }
+        val paymentNumber = TextView(this).apply {
+            setPadding(12, 10, 12, 10)
+            setTextColor(getColor(R.color.text_main))
+            background = getDrawable(R.drawable.bg_card)
+            visibility = View.GONE
+        }
         val copyPaymentNumber = Button(this).apply { text = "পেমেন্ট নম্বর কপি করুন"; visibility = View.GONE }
         form.addView(paymentNumber); form.addView(copyPaymentNumber)
         val trx=field("বিকাশ/নগদ TrxID (অনলাইন পেমেন্টে)")
-        val summary=TextView(this).apply{setPadding(0,8,0,8);setTextColor(getColor(R.color.gold_dark))};form.addView(summary)
+        val summary=TextView(this).apply {
+            setPadding(14,12,14,12)
+            setTextColor(getColor(R.color.gold_dark))
+            textSize = 14f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            background = getDrawable(R.drawable.bg_card)
+        };form.addView(summary)
         val waAvailable=toggles.optBoolean("f_s_wa_checkout",true)&&settings.optString("whatsapp",settings.optString("phone")).filter{it.isDigit()}.length>=10
         if(waAvailable)form.addView(TextView(this).apply{text="WhatsApp-এ অর্ডার পাঠানো যাবে";setTextColor(getColor(R.color.success));setPadding(0,4,0,4)})
         fun updateSummary(){
