@@ -440,16 +440,6 @@
                     android:paddingHorizontal="8dp"
                     android:clipToPadding="false" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnLoadMore"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_horizontal"
-                    android:layout_marginTop="14dp"
-                    android:layout_marginBottom="12dp"
-                    android:text="আরও পণ্য দেখুন"
-                    android:visibility="gone"
-                    app:cornerRadius="12dp" />
 
                 <TextView
                     android:id="@+id/tvEmpty"
