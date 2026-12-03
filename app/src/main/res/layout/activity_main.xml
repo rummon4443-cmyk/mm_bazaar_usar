@@ -113,19 +113,6 @@
             android:clickable="true"
             android:focusable="true" />
 
-        <TextView
-            android:id="@+id/tvAccount"
-            android:layout_width="38dp"
-            android:layout_height="40dp"
-            android:layout_marginStart="4dp"
-            android:gravity="center"
-            android:text="👤"
-            android:textColor="#FFFFFF"
-            android:textSize="18sp"
-            android:contentDescription="অ্যাকাউন্ট"
-            android:background="@drawable/bg_header_action"
-            android:clickable="true"
-            android:focusable="true" />
     </LinearLayout>
 
     <!-- Search -->
