@@ -31,4 +31,4 @@ jobs:
         run: supabase projects list
 
       - name: Confirm target project
-        run: echo "Configured Supabase project: $SUPABASE_PROJECT_ID"
+        run: 'echo "Configured Supabase project: $SUPABASE_PROJECT_ID"'
