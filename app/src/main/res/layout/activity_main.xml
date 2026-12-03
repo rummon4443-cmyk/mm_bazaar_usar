@@ -316,7 +316,7 @@
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rvCategories"
                     android:layout_width="match_parent"
-                    android:layout_height="94dp"
+                    android:layout_height="108dp"
                     android:paddingHorizontal="9dp"
                     android:clipToPadding="false"
                     android:overScrollMode="never" />
