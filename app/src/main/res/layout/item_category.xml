@@ -1,19 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="82dp"
-    android:layout_height="80dp"
+    android:layout_width="86dp"
+    android:layout_height="88dp"
     android:layout_margin="4dp"
     android:orientation="vertical"
     android:gravity="center"
-    android:padding="7dp"
-    android:background="@drawable/bg_card">
+    android:padding="8dp"
+    android:background="@drawable/bg_card"
+    android:elevation="1dp">
+
     <ImageView
         android:id="@+id/ivCategory"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:scaleType="centerCrop"
         android:contentDescription="ক্যাটাগরির ছবি"
         android:visibility="gone"/>
+
     <TextView
         android:id="@+id/tvCategory"
         android:layout_width="match_parent"
@@ -25,5 +28,5 @@
         android:textColor="@color/text_main"
         android:textStyle="bold"
         android:textSize="10sp"
-        android:paddingTop="4dp"/>
+        android:paddingTop="6dp"/>
 </LinearLayout>
