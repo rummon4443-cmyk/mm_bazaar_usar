@@ -5,12 +5,14 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:layout_margin="5dp"
-    android:padding="9dp"
-    android:background="@drawable/bg_card">
+    android:padding="8dp"
+    android:background="@drawable/bg_card"
+    android:elevation="2dp">
 
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="164dp">
+        android:layout_height="156dp"
+        android:background="@color/image_placeholder">
 
         <ImageView
             android:id="@+id/ivProduct"
@@ -21,16 +23,16 @@
 
         <TextView
             android:id="@+id/tvWish"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
             android:layout_gravity="top|end"
             android:layout_margin="7dp"
             android:gravity="center"
             android:text="♡"
-            android:textSize="23sp"
+            android:textSize="22sp"
             android:textColor="@color/danger"
             android:background="@drawable/bg_card"
-            android:elevation="2dp" />
+            android:elevation="3dp" />
 
         <TextView
             android:id="@+id/tvFlash"
@@ -59,7 +61,7 @@
             android:textSize="10sp"
             android:textStyle="bold"
             android:textColor="#FFFFFF"
-            android:background="#C62828"
+            android:background="#D64545"
             android:visibility="gone" />
     </FrameLayout>
 
@@ -69,9 +71,10 @@
         android:layout_height="wrap_content"
         android:textColor="@color/text_secondary"
         android:textSize="10sp"
+        android:letterSpacing="0.02"
         android:maxLines="1"
         android:ellipsize="end"
-        android:paddingTop="7dp" />
+        android:paddingTop="8dp" />
 
     <TextView
         android:id="@+id/tvTitle"
@@ -83,13 +86,14 @@
         android:text="পণ্যের নাম"
         android:textColor="@color/text_main"
         android:textSize="13sp"
+        android:lineSpacingExtra="1dp"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/tvRating"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingBottom="3dp"
+        android:paddingBottom="4dp"
         android:textColor="@color/accent_warm"
         android:textSize="10sp"
         android:visibility="gone" />
@@ -98,7 +102,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:minHeight="27dp">
+        android:minHeight="28dp">
 
         <TextView
             android:id="@+id/tvPrice"
@@ -115,7 +119,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
             android:textColor="@color/text_secondary"
-            android:textSize="11sp"
+            android:textSize="10sp"
             android:visibility="gone" />
 
         <TextView
@@ -143,33 +147,40 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:layout_marginTop="9dp">
+        android:layout_marginTop="8dp">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAdd"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="39dp"
             android:layout_weight="1"
             android:layout_marginEnd="3dp"
             android:text="🛒 যোগ করুন"
             android:textSize="10sp"
+            android:textStyle="bold"
             android:minWidth="0dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            app:cornerRadius="12dp" />
+            app:cornerRadius="11dp"
+            app:backgroundTint="@color/gold" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnBuyNow"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="39dp"
             android:layout_weight="1"
             android:layout_marginStart="3dp"
             android:text="⚡ এখনই কিনুন"
             android:textSize="10sp"
+            android:textStyle="bold"
             android:minWidth="0dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            app:cornerRadius="12dp"
+            app:cornerRadius="11dp"
+            app:strokeColor="@color/gold"
+            app:strokeWidth="1dp"
+            app:backgroundTint="@color/surface"
+            android:textColor="@color/gold_dark"
             style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
     </LinearLayout>
 </LinearLayout>
