@@ -774,9 +774,9 @@ class MainActivity : AppCompatActivity() {
                 val image = ImageView(this).apply { layoutParams = LinearLayout.LayoutParams(72,72).apply { setMargins(4,4,4,4) }; scaleType = ImageView.ScaleType.CENTER_CROP; load(line.product.optString("image_url")) }
                 val info = TextView(this).apply { text = "${line.product.optString("title")}\n${if(line.size.isNotBlank()) "সাইজ: ${line.size}  " else ""}${if(line.color.isNotBlank()) "কালার: ${line.color}" else ""}\n৳${money(line.product.optDouble("price")*line.qty)}"; layoutParams = LinearLayout.LayoutParams(0,-2,1f); setPadding(8,0,4,0); setTextColor(getColor(R.color.text_main)); textSize = 13f; setLineSpacing(2f, 1f) }
                 val controls = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER }
-                val plus = Button(this).apply { text="+"; minWidth=38; setOnClickListener { if(line.qty<availableStock(line.product,line.size,line.color)){line.qty++;saveLocal();redraw()}else toast("স্টক সীমা অতিক্রম করা যাবে না") } }
+                val plus = Button(this).apply { text="+"; minWidth=40; minHeight=36; textSize=16f; backgroundTintList=android.content.res.ColorStateList.valueOf(getColor(R.color.surface_tint)); setTextColor(getColor(R.color.gold_dark)); setOnClickListener { if(line.qty<availableStock(line.product,line.size,line.color)){line.qty++;saveLocal();redraw()}else toast("স্টক সীমা অতিক্রম করা যাবে না") } }
                 val count = TextView(this).apply { text=line.qty.toString(); gravity=Gravity.CENTER; setTextColor(getColor(R.color.text_main)); setPadding(4,2,4,2) }
-                val minus = Button(this).apply { text="−"; minWidth=38; setOnClickListener { line.qty--; if(line.qty<=0)cart.remove(cartKey(line.product.optString("id"),line.size,line.color));saveLocal();redraw() } }
+                val minus = Button(this).apply { text="−"; minWidth=40; minHeight=36; textSize=16f; backgroundTintList=android.content.res.ColorStateList.valueOf(getColor(R.color.surface_tint)); setTextColor(getColor(R.color.gold_dark)); setOnClickListener { line.qty--; if(line.qty<=0)cart.remove(cartKey(line.product.optString("id"),line.size,line.color));saveLocal();redraw() } }
                 controls.addView(plus); controls.addView(count); controls.addView(minus)
                 val del = TextView(this).apply { text = "✕"; setTextColor(getColor(R.color.danger)); setPadding(10,12,8,12); setOnClickListener { cart.remove(cartKey(line.product.optString("id"),line.size,line.color)); saveLocal(); redraw() } }
                 row.addView(image); row.addView(info); row.addView(controls); row.addView(del)
@@ -802,12 +802,12 @@ class MainActivity : AppCompatActivity() {
             updateCheckoutAvailability()
         }
         box.addView(rowsContainer)
-        val couponInput = EditText(this).apply { hint = "কুপন কোড"; setSingleLine(true); inputType = InputType.TYPE_CLASS_TEXT; setText(appliedCoupon) }
+        val couponInput = EditText(this).apply { hint = "কুপন কোড"; setSingleLine(true); inputType = InputType.TYPE_CLASS_TEXT; setText(appliedCoupon); styleFormField(this) }
         val couponStatus = TextView(this).apply { setPadding(0,4,0,8); setTextColor(getColor(R.color.success)) }
         val discountBadge = TextView(this).apply { text="কুপন ছাড়"; setPadding(12,7,12,7); setTextColor(getColor(R.color.success)); background=getDrawable(R.drawable.bg_card); visibility=View.GONE }
         val couponRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val apply = Button(this).apply { text = if(appliedCoupon.isBlank()) "কুপন প্রয়োগ" else "কুপন আপডেট" }
-        val remove = Button(this).apply { text = "বাদ দিন"; visibility = if(appliedCoupon.isBlank()) View.GONE else View.VISIBLE }
+        val apply = Button(this).apply { text = if(appliedCoupon.isBlank()) "কুপন প্রয়োগ" else "কুপন আপডেট"; minHeight=48; backgroundTintList=android.content.res.ColorStateList.valueOf(getColor(R.color.gold)); setTextColor(getColor(R.color.surface)) }
+        val remove = Button(this).apply { text = "বাদ দিন"; minHeight=48; backgroundTintList=android.content.res.ColorStateList.valueOf(getColor(R.color.surface_tint)); setTextColor(getColor(R.color.text_main)); visibility = if(appliedCoupon.isBlank()) View.GONE else View.VISIBLE }
         couponRow.addView(couponInput, LinearLayout.LayoutParams(0,-2,1f)); couponRow.addView(apply); couponRow.addView(remove)
         box.addView(label("কুপন / ডিসকাউন্ট")); box.addView(couponRow); box.addView(couponStatus); box.addView(discountBadge)
         val zone = Spinner(this).apply { adapter = spinnerAdapter(listOf("ঢাকার ভিতরে", "ঢাকার বাইরে")); setSelection(if(currentZone=="in")0 else 1) }
