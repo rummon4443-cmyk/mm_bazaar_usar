@@ -44,8 +44,9 @@ class Supabase(context: Context) {
             }
         }.getOrDefault(access)
     }
-    private fun request(path: String, method: String = "GET", body: String? = null, prefer: String? = null): Request {
+    private fun request(path: String, method: String = "GET", body: String? = null, prefer: String? = null, range: String? = null): Request {
         val b = Request.Builder().url(path).addHeader("apikey", KEY).addHeader("Authorization", "Bearer ${token ?: KEY}")
+        if (range != null) b.addHeader("Range", range)
         if (prefer != null) b.addHeader("Prefer", prefer)
         return when (method) {
             "POST" -> b.post((body ?: "{}").toRequestBody(media)).build()
@@ -65,7 +66,19 @@ class Supabase(context: Context) {
             raw
         }
     }
-    suspend fun select(table: String, query: String = "select=*"): JSONArray = JSONArray(execute(request("$URL/rest/v1/$table?$query")))
+    suspend fun select(table: String, query: String = "select=*", range: String? = null): JSONArray = JSONArray(execute(request("$URL/rest/v1/$table?$query", range = range)))
+    suspend fun selectAll(table: String, query: String = "select=*"): JSONArray {
+        val pageSize = 500
+        val all = JSONArray()
+        var offset = 0
+        while (true) {
+            val page = select(table, query, "$offset-${offset + pageSize - 1}")
+            for (i in 0 until page.length()) all.put(page.getJSONObject(i))
+            if (page.length() < pageSize) break
+            offset += pageSize
+        }
+        return all
+    }
     suspend fun insert(table: String, payload: JSONObject): JSONArray = JSONArray(execute(request("$URL/rest/v1/$table", "POST", payload.toString(), "return=representation")))
     suspend fun upsert(table: String, payload: JSONObject): JSONArray = JSONArray(execute(request("$URL/rest/v1/$table", "POST", payload.toString(), "resolution=merge-duplicates,return=representation")))
     suspend fun update(table: String, query: String, payload: JSONObject): String = execute(request("$URL/rest/v1/$table?$query", "PATCH", payload.toString(), "return=representation"))
