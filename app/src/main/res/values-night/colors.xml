@@ -13,4 +13,7 @@
     <color name="notice_text">#F8D990</color>
     <color name="accent_warm">#F4BD59</color>
     <color name="surface_tint">#193A2D</color>
+    <color name="surface_elevated">#173027</color>
+    <color name="image_placeholder">#20382D</color>
+    <color name="muted_green">#244B39</color>
 </resources>
