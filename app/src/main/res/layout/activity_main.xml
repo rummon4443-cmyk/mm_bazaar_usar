@@ -10,7 +10,7 @@
     <!-- Refined brand header -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="68dp"
+        android:layout_height="72dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="12dp"
@@ -19,11 +19,14 @@
         android:elevation="5dp">
 
         <ImageView
-            android:layout_width="42dp"
-            android:layout_height="42dp"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_marginEnd="2dp"
             android:src="@drawable/mm_logo"
             android:scaleType="fitCenter"
-            android:contentDescription="MM Bazaar-এর আসল লোগো" />
+            android:background="@drawable/bg_brand_logo"
+            android:clipToOutline="true"
+            android:contentDescription="MM Bazaar-এর আসল ব্র্যান্ড লোগো" />
 
         <LinearLayout
             android:layout_width="0dp"
