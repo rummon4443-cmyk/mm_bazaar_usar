@@ -85,6 +85,7 @@ class MainActivity : AppCompatActivity() {
     private val searchHandler = Handler(Looper.getMainLooper())
     private val flashHandler = Handler(Looper.getMainLooper())
     private var pendingSearchSave: Runnable? = null
+    private var searchRequestVersion = 0
     private val smartSearchSynonyms = listOf(
         listOf("ঘড়ি", "ঘড়ি", "watch", "watches", "smartwatch", "clock", "timepiece"),
         listOf("জুতা", "স্যান্ডেল", "স্নিকার", "shoe", "shoes", "sandal", "sandals", "sneaker", "footwear", "boot", "loafer"),
@@ -513,19 +514,40 @@ class MainActivity : AppCompatActivity() {
     private fun applyFilter() {
         val q=b.etSearch.text?.toString()?.trim().orEmpty()
         val tokens=smartSearchTokens(q)
-        val list=products.filter { p ->
-            val cat=categories.firstOrNull { it.optString("id")==p.optString("category_id") }?.optString("name").orEmpty()
-            val price=p.optDouble("price")
-            val haystack=listOf(p.optString("title"),p.optString("brand"),p.optString("description"),cat,p.optString("price")).joinToString(" ").lowercase(Locale.ROOT).normalizeNfc()
-            (categoryFilter=="all" || p.optString("category_id")==categoryFilter) &&
-                (tokens.isEmpty() || tokens.any { haystack.contains(it) }) &&
-                price>=minPrice && price<=maxPrice && (!onlyInStock || availableStock(p,"","")>0)
-        }.toMutableList()
-        when(sortMode){"price_asc"->list.sortBy{it.optDouble("price")};"price_desc"->list.sortByDescending{it.optDouble("price")};else->list.sortByDescending{it.optString("created_at")}}
-        productAdapter.replace(list)
-        b.tvProductCount.text="${list.size} টি পণ্য"
-        b.tvEmpty.text = "কোনো পণ্য পাওয়া যায়নি"
-        b.tvEmpty.visibility=if(list.isEmpty()) View.VISIBLE else View.GONE
+        val requestVersion = ++searchRequestVersion
+        lifecycleScope.launch {
+            val rankedIds = if (q.isNotBlank()) runCatching {
+                val args = JSONObject()
+                    .put("p_query", q)
+                    .put("p_limit", 500)
+                    .put("p_offset", 0)
+                    .put("p_category_id", if (categoryFilter == "all") JSONObject.NULL else categoryFilter)
+                    .put("p_min_price", if (minPrice > 0) minPrice else JSONObject.NULL)
+                    .put("p_max_price", if (maxPrice < Double.MAX_VALUE) maxPrice else JSONObject.NULL)
+                    .put("p_in_stock_only", onlyInStock)
+                val rows = JSONArray(api.rpc("mmb_search_products", args))
+                (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.optString("product_id")?.takeIf(String::isNotBlank) }
+            }.getOrNull() else null
+            if (requestVersion != searchRequestVersion || isFinishing) return@launch
+            val byId = products.associateBy { it.optString("id") }
+            val ranked = rankedIds?.mapNotNull { byId[it] }
+            val source = ranked ?: products.filter { p ->
+                val cat=categories.firstOrNull { it.optString("id")==p.optString("category_id") }?.optString("name").orEmpty()
+                val haystack=listOf(p.optString("title"),p.optString("brand"),p.optString("description"),cat,p.optString("price")).joinToString(" ").lowercase(Locale.ROOT).normalizeNfc()
+                tokens.isEmpty() || tokens.any { haystack.contains(it) }
+            }
+            val list=source.filter { p ->
+                val price=p.optDouble("price")
+                (categoryFilter=="all" || p.optString("category_id")==categoryFilter) &&
+                    price>=minPrice && price<=maxPrice && (!onlyInStock || availableStock(p,"","")>0)
+            }.toMutableList()
+            if (ranked == null) when(sortMode){"price_asc"->list.sortBy{it.optDouble("price")};"price_desc"->list.sortByDescending{it.optDouble("price")};else->list.sortByDescending{it.optString("created_at")}}
+            else when(sortMode){"price_asc"->list.sortBy{it.optDouble("price")};"price_desc"->list.sortByDescending{it.optDouble("price")}}
+            productAdapter.replace(list)
+            b.tvProductCount.text="${list.size} টি পণ্য"
+            b.tvEmpty.text = "কোনো পণ্য পাওয়া যায়নি"
+            b.tvEmpty.visibility=if(list.isEmpty()) View.VISIBLE else View.GONE
+        }
     }
 
     private fun showFilters() {
