@@ -22,10 +22,8 @@
             android:layout_width="52dp"
             android:layout_height="52dp"
             android:layout_marginEnd="2dp"
-            android:src="@drawable/mm_logo"
+            android:src="@mipmap/ic_launcher"
             android:scaleType="fitCenter"
-            android:background="@drawable/bg_brand_logo"
-            android:clipToOutline="true"
             android:contentDescription="MM Bazaar-এর আসল ব্র্যান্ড লোগো" />
 
         <LinearLayout
