@@ -1238,7 +1238,7 @@ class MainActivity : AppCompatActivity() {
             val name=userData.optString("name",api.email?:"আমার অ্যাকাউন্ট")
             AlertDialog.Builder(this@MainActivity).setTitle(name)
                 .setMessage("ইমেইল: ${api.email}\nমোবাইল: ${userData.optString("phone")}\nঠিকানা: ${userData.optString("address")}\n\nLoyalty Points: ${userData.optInt("loyalty_points")}")
-                .setItems(arrayOf("প্রোফাইল সম্পাদনা","আমার অর্ডার","অর্ডার ট্র্যাক করুন","কাস্টমার চ্যাট","রিটার্ন পলিসি","প্রাইভেসি পলিসি","আমাদের সম্পর্কে","ফেসবুক পেজ","ইউটিউব চ্যানেল","হটলাইন কল","লগআউট")){_,which->when(which){0->editProfile();1->showOrders();2->trackByPhone();3->openChat();4->showPolicy("policy_return","রিটার্ন পলিসি");5->showPolicy("policy_privacy","প্রাইভেসি পলিসি");6->showPolicy("policy_about","আমাদের সম্পর্কে");7->openExternal("https://www.facebook.com/profile.php?id=61596001466743");8->openExternal("https://www.youtube.com/@mm-bazaar");9->callHelpline();10->lifecycleScope.launch{runCatching{api.signOut();userData=JSONObject();toast("লগআউট হয়েছে")}.onFailure{toast(it.message?:"লগআউট ব্যর্থ")}}}}
+                .setItems(arrayOf("প্রোফাইল সম্পাদনা","আমার অর্ডার","অর্ডার ট্র্যাক করুন","কাস্টমার চ্যাট","রিটার্ন পলিসি","প্রাইভেসি পলিসি","আমাদের সম্পর্কে","ফেসবুক পেজ","ইউটিউব চ্যানেল","টিকটক","গুগল বিজনেস প্রোফাইল","হটলাইন কল","লগআউট")){_,which->when(which){0->editProfile();1->showOrders();2->trackByPhone();3->openChat();4->showPolicy("policy_return","রিটার্ন পলিসি");5->showPolicy("policy_privacy","প্রাইভেসি পলিসি");6->showPolicy("policy_about","আমাদের সম্পর্কে");7->openExternal("https://www.facebook.com/profile.php?id=61596001466743");8->openExternal("https://www.youtube.com/@mm-bazaar");9->openExternal("https://www.tiktok.com/@mmbazaar2026");10->openExternal("https://share.google/5HJY8f60n2tOjSrXX");11->callHelpline();12->lifecycleScope.launch{runCatching{api.signOut();userData=JSONObject();toast("লগআউট হয়েছে")}.onFailure{toast(it.message?:"লগআউট ব্যর্থ")}}}}
                 .setNegativeButton("বন্ধ",null).show()
         }
     }
@@ -1248,7 +1248,7 @@ class MainActivity : AppCompatActivity() {
             items.add("লগইন / রেজিস্ট্রেশন")
             items.add("আমার সমস্ত অর্ডার")
         }
-        items.addAll(listOf("অর্ডার ট্র্যাক করুন","রিটার্ন পলিসি","প্রাইভেসি পলিসি","আমাদের সম্পর্কে","ফেসবুক পেজ","ইউটিউব চ্যানেল","হটলাইন কল"))
+        items.addAll(listOf("অর্ডার ট্র্যাক করুন","রিটার্ন পলিসি","প্রাইভেসি পলিসি","আমাদের সম্পর্কে","ফেসবুক পেজ","ইউটিউব চ্যানেল","টিকটক","গুগল বিজনেস প্রোফাইল","হটলাইন কল"))
         AlertDialog.Builder(this).setTitle("প্রোফাইল").setItems(items.toTypedArray()){_,which->
             val selected = items[which]
             when(selected){
@@ -1260,6 +1260,8 @@ class MainActivity : AppCompatActivity() {
                 "আমাদের সম্পর্কে" -> showPolicy("policy_about","আমাদের সম্পর্কে")
                 "ফেসবুক পেজ" -> openExternal("https://www.facebook.com/profile.php?id=61596001466743")
                 "ইউটিউব চ্যানেল" -> openExternal("https://www.youtube.com/@mm-bazaar")
+                "টিকটক" -> openExternal("https://www.tiktok.com/@mmbazaar2026")
+                "গুগল বিজনেস প্রোফাইল" -> openExternal("https://share.google/5HJY8f60n2tOjSrXX")
                 "হটলাইন কল" -> callHelpline()
             }
         }.show()
