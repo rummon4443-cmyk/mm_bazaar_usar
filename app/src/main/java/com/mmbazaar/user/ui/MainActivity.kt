@@ -588,121 +588,71 @@ class MainActivity : AppCompatActivity() {
     private fun filterCategory(id:String,name:String) { categoryFilter=id; b.tvProductHeading.text=if(id=="all") "সকল পণ্য" else name; applyFilter() }
 
     private fun showCategoryPage() {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(18, 12, 18, 8) }
-        val categorySearch = EditText(this).apply {
-            hint = "ক্যাটাগরির ভেতর সার্চ..."
-            setSingleLine(true)
-            inputType = InputType.TYPE_CLASS_TEXT
-            styleFormField(this)
-        }
-        box.addView(categorySearch)
-        val selector = Spinner(this)
-        selector.adapter = spinnerAdapter(listOf("সব ক্যাটাগরি") + categories.map { it.optString("name") })
-        val currentIndex = if (categoryFilter == "all") 0 else categories.indexOfFirst { it.optString("id") == categoryFilter }.let { if (it < 0) 0 else it + 1 }
-        selector.setSelection(currentIndex)
-        box.addView(label("ক্যাটাগরি নির্বাচন করুন")); box.addView(selector)
-
-        val minField = EditText(this).apply {
-            hint = "সর্বনিম্ন দাম (৳)"
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setText(if (minPrice > 0) minPrice.toInt().toString() else "")
-            styleFormField(this)
-        }
-        val maxField = EditText(this).apply {
-            hint = "সর্বোচ্চ দাম (৳)"
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setText(if (maxPrice < Double.MAX_VALUE) maxPrice.toInt().toString() else "")
-            styleFormField(this)
-        }
-        box.addView(label("দামের সীমা")); box.addView(minField); box.addView(maxField)
-        val stockOnly = CheckBox(this).apply { text = "শুধু স্টকে থাকা পণ্য"; isChecked = onlyInStock }
-        box.addView(stockOnly)
-        val sort = Spinner(this).apply {
-            adapter = spinnerAdapter(listOf("নতুন আগে", "দাম কম থেকে বেশি", "দাম বেশি থেকে কম"))
-            setSelection(when (sortMode) { "price_asc" -> 1; "price_desc" -> 2; else -> 0 })
-        }
-        box.addView(label("পণ্য সাজান")); box.addView(sort)
-
-        val count = TextView(this).apply { setPadding(0, 12, 0, 4); setTextColor(getColor(R.color.text_secondary)) }
-        var previewRows: List<JSONObject> = emptyList()
-        var previewLimit = productPageSize
-        val previewMore = android.widget.Button(this).apply { text = "আরও পণ্য দেখুন"; visibility = View.GONE }
-        val list = RecyclerView(this).apply {
-            layoutManager = GridLayoutManager(this@MainActivity, 2)
-            isNestedScrollingEnabled = false
-        }
-        val adapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish,
-            { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
-        list.adapter = adapter
-
-        fun refreshPreview() {
-            val id = if (selector.selectedItemPosition == 0) "all" else categories.getOrNull(selector.selectedItemPosition - 1)?.optString("id").orEmpty()
-            val minValue = minField.text.toString().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
-            val maxValue = maxField.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: Double.MAX_VALUE
-            val query = b.etSearch.text?.toString()?.trim()?.lowercase().orEmpty()
-            val localQuery = categorySearch.text?.toString()?.trim()?.lowercase().orEmpty()
-            val rows = products.filter { product ->
-                val categoryName = categories.firstOrNull { it.optString("id") == product.optString("category_id") }?.optString("name").orEmpty()
-                val searchable = listOf(product.optString("title"), product.optString("brand"), product.optString("description"), categoryName)
-                val matchesQuery = (query.isBlank() || searchable.any { it.lowercase().contains(query) }) && (localQuery.isBlank() || searchable.any { it.lowercase().contains(localQuery) })
-                (id == "all" || product.optString("category_id") == id) && matchesQuery &&
-                    product.optDouble("price") >= minValue && product.optDouble("price") <= maxValue &&
-                    (!stockOnly.isChecked || availableStock(product, "", "") > 0)
+        fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(getColor(R.color.surface_sub)) }
+        val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(10), dp(16), dp(10)); setBackgroundColor(getColor(R.color.surface)) }
+        val back = TextView(this).apply { text = "‹"; textSize = 34f; gravity = Gravity.CENTER; setTextColor(getColor(R.color.text_main)); layoutParams = LinearLayout.LayoutParams(dp(42), dp(46)) }
+        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
+        titles.addView(TextView(this).apply { text = "ক্যাটালগ"; textSize = 20f; setTypeface(typeface, 1); setTextColor(getColor(R.color.text_main)) })
+        titles.addView(TextView(this).apply { text = "আপনার পছন্দের পণ্য খুঁজে নিন"; textSize = 11f; setTextColor(getColor(R.color.text_secondary)) })
+        toolbar.addView(back); toolbar.addView(titles)
+        toolbar.addView(TextView(this).apply { text = "🛒 " + cart.values.sumOf { it.qty }; textSize = 13f; setTextColor(getColor(R.color.gold_dark)); setPadding(dp(10), dp(10), dp(10), dp(10)); setOnClickListener { showCart() } })
+        page.addView(toolbar)
+        val search = EditText(this).apply { hint = "পণ্য, ব্র্যান্ড বা ক্যাটাগরি খুঁজুন"; isSingleLine = true; textSize = 14f; setPadding(dp(14), 0, dp(14), 0); setTextColor(getColor(R.color.text_main)); background = android.graphics.drawable.GradientDrawable().apply { setColor(getColor(R.color.surface)); cornerRadius = dp(14).toFloat(); setStroke(dp(1), getColor(R.color.border)) } }
+        val searchBox = LinearLayout(this).apply { setPadding(dp(16), dp(10), dp(16), dp(8)); addView(search, LinearLayout.LayoutParams(-1, dp(48))); setBackgroundColor(getColor(R.color.surface)) }
+        page.addView(searchBox)
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(28)) }
+        scroll.addView(body); page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        fun title(text: String) = TextView(this).apply { this.text = text; textSize = 17f; setTypeface(typeface, 1); setTextColor(getColor(R.color.text_main)) }
+        body.addView(title("ক্যাটাগরি অনুযায়ী কেনাকাটা"))
+        body.addView(TextView(this).apply { text = "জনপ্রিয় বিভাগ থেকে দ্রুত পণ্য বেছে নিন"; textSize = 12f; setTextColor(getColor(R.color.text_secondary)); setPadding(0, dp(4), 0, dp(12)) })
+        val categoryScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val categoryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }; categoryScroll.addView(categoryRow); body.addView(categoryScroll)
+        var selected = categoryFilter
+        val count = TextView(this).apply { textSize = 12f; setTextColor(getColor(R.color.text_secondary)); setPadding(0, dp(10), 0, dp(6)) }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(20), 0, dp(8)) }
+        header.addView(title("সব পণ্য"), LinearLayout.LayoutParams(0, -2, 1f))
+        val filter = TextView(this).apply { text = "☷  ফিল্টার / সাজান"; textSize = 12f; setTextColor(getColor(R.color.gold_dark)); setPadding(dp(12), dp(9), dp(12), dp(9)); background = android.graphics.drawable.GradientDrawable().apply { setColor(getColor(R.color.surface)); cornerRadius = dp(12).toFloat(); setStroke(dp(1), getColor(R.color.border)) } }
+        header.addView(filter); body.addView(header); body.addView(count)
+        val grid = WrapContentRecyclerView(this).apply { layoutManager = GridLayoutManager(this@MainActivity, 2); isNestedScrollingEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER }
+        val catalogProductAdapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
+        grid.adapter = catalogProductAdapter; body.addView(grid)
+        val more = android.widget.Button(this).apply { text = "আরও পণ্য দেখুন"; setTextColor(getColor(android.R.color.white)); backgroundTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.gold)) }; body.addView(more)
+        var query = ""; var rows: List<JSONObject> = emptyList(); var shown = productPageSize
+        fun refresh() {
+            categoryRow.removeAllViews()
+            val choices = listOf(JSONObject().put("id", "all").put("name", "সব পণ্য")) + categories
+            choices.forEach { cat ->
+                val id = cat.optString("id"); val active = selected == id
+                val chip = TextView(this).apply { text = cat.optString("name"); textSize = 12f; setTypeface(typeface, 1); setTextColor(getColor(if (active) android.R.color.white else R.color.text_main)); setPadding(dp(15), dp(10), dp(15), dp(10)); background = android.graphics.drawable.GradientDrawable().apply { setColor(getColor(if (active) R.color.gold else R.color.surface)); cornerRadius = dp(22).toFloat(); if (!active) setStroke(dp(1), getColor(R.color.border)) }; setOnClickListener { selected = id; refresh() } }
+                val lp = LinearLayout.LayoutParams(-2, -2); lp.marginEnd = dp(8); categoryRow.addView(chip, lp)
+            }
+            rows = products.filter { p ->
+                val catName = categories.firstOrNull { it.optString("id") == p.optString("category_id") }?.optString("name").orEmpty()
+                val hay = listOf(p.optString("title"), p.optString("brand"), p.optString("description"), catName).joinToString(" ").lowercase(Locale.ROOT)
+                (selected == "all" || p.optString("category_id") == selected) && (query.isBlank() || hay.contains(query.lowercase(Locale.ROOT))) && p.optDouble("price") >= minPrice && p.optDouble("price") <= maxPrice && (!onlyInStock || availableStock(p, "", "") > 0)
             }.toMutableList()
-            when (sort.selectedItemPosition) {
-                1 -> rows.sortBy { it.optDouble("price") }
-                2 -> rows.sortByDescending { it.optDouble("price") }
-                else -> rows.sortByDescending { it.optString("created_at") }
-            }
-            previewRows = rows
-            previewLimit = productPageSize
-            adapter.replace(previewRows.take(previewLimit))
-            count.text = "${rows.size} টি পণ্য পাওয়া গেছে"
-            previewMore.visibility = if (previewRows.size > previewLimit) View.VISIBLE else View.GONE
-            previewMore.text = "আরও পণ্য দেখুন (${(previewRows.size-previewLimit).coerceAtLeast(0)} বাকি)"
+            when (sortMode) { "price_asc" -> rows = rows.sortedBy { it.optDouble("price") }; "price_desc" -> rows = rows.sortedByDescending { it.optDouble("price") }; else -> rows = rows.sortedByDescending { it.optString("created_at") } }
+            shown = productPageSize; catalogProductAdapter.replace(rows.take(shown)); count.text = rows.size.toString() + " টি পণ্য পাওয়া গেছে"
+            more.visibility = if (rows.size > shown) View.VISIBLE else View.GONE; more.text = "আরও পণ্য দেখুন  (" + (rows.size - shown).coerceAtLeast(0) + " বাকি)"
         }
-        previewMore.setOnClickListener {
-            previewLimit = (previewLimit + productPageSize).coerceAtMost(previewRows.size)
-            adapter.replace(previewRows.take(previewLimit))
-            previewMore.visibility = if (previewLimit < previewRows.size) View.VISIBLE else View.GONE
-            previewMore.text = "আরও পণ্য দেখুন (${(previewRows.size-previewLimit).coerceAtLeast(0)} বাকি)"
+        search.addTextChangedListener(object : android.text.TextWatcher { override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}; override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { query = s?.toString().orEmpty(); refresh() }; override fun afterTextChanged(s: android.text.Editable?) {} })
+        more.setOnClickListener { shown = (shown + productPageSize).coerceAtMost(rows.size); catalogProductAdapter.replace(rows.take(shown)); more.visibility = if (shown < rows.size) View.VISIBLE else View.GONE; more.text = "আরও পণ্য দেখুন  (" + (rows.size - shown).coerceAtLeast(0) + " বাকি)" }
+        filter.setOnClickListener {
+            val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
+            val min = EditText(this).apply { hint = "সর্বনিম্ন দাম (৳)"; inputType = InputType.TYPE_CLASS_NUMBER; setText(if (minPrice > 0) minPrice.toInt().toString() else "") }
+            val max = EditText(this).apply { hint = "সর্বোচ্চ দাম (৳)"; inputType = InputType.TYPE_CLASS_NUMBER; setText(if (maxPrice < Double.MAX_VALUE) maxPrice.toInt().toString() else "") }
+            val stock = CheckBox(this).apply { text = "শুধু স্টকে থাকা পণ্য"; isChecked = onlyInStock }
+            val sort = Spinner(this).apply { adapter = spinnerAdapter(listOf("নতুন আগে", "দাম কম থেকে বেশি", "দাম বেশি থেকে কম")); setSelection(when (sortMode) { "price_asc" -> 1; "price_desc" -> 2; else -> 0 }) }
+            panel.addView(min); panel.addView(max); panel.addView(stock); panel.addView(label("পণ্য সাজান")); panel.addView(sort)
+            AlertDialog.Builder(this).setTitle("ফিল্টার ও সাজান").setView(panel).setPositiveButton("প্রয়োগ করুন") { _, _ -> minPrice = min.text.toString().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0; maxPrice = max.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: Double.MAX_VALUE; onlyInStock = stock.isChecked; sortMode = when (sort.selectedItemPosition) { 1 -> "price_asc"; 2 -> "price_desc"; else -> "newest" }; refresh() }.setNeutralButton("রিসেট") { _, _ -> minPrice = 0.0; maxPrice = Double.MAX_VALUE; onlyInStock = false; sortMode = "newest"; refresh() }.setNegativeButton("বন্ধ", null).show()
         }
-        categorySearch.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refreshPreview() }
-            override fun afterTextChanged(s: android.text.Editable?) {}
-        })
-        selector.onItemSelectedListener = spinnerListener { refreshPreview() }
-        sort.onItemSelectedListener = spinnerListener { refreshPreview() }
-        stockOnly.setOnCheckedChangeListener { _, _ -> refreshPreview() }
-        box.addView(count)
-        box.addView(list, LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * .34f).toInt()))
-        box.addView(previewMore, LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT))
-        refreshPreview()
-
-        val dialog = AlertDialog.Builder(this).setTitle("ক্যাটালগ / ক্যাটাগরি")
-            .setView(ScrollView(this).apply { addView(box) })
-            .setPositiveButton("ফিল্টার প্রয়োগ করুন", null)
-            .setNeutralButton("রিসেট", null)
-            .setNegativeButton("বন্ধ", null).create()
-        dialog.setOnShowListener {
-            dialog.window?.setLayout(-1, -1)
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                categoryFilter = if (selector.selectedItemPosition == 0) "all" else categories.getOrNull(selector.selectedItemPosition - 1)?.optString("id") ?: "all"
-                minPrice = minField.text.toString().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
-                maxPrice = maxField.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: Double.MAX_VALUE
-                onlyInStock = stockOnly.isChecked
-                sortMode = when (sort.selectedItemPosition) { 1 -> "price_asc"; 2 -> "price_desc"; else -> "newest" }
-                b.tvProductHeading.text = if (categoryFilter == "all") "সকল পণ্য" else categories.firstOrNull { it.optString("id") == categoryFilter }?.optString("name") ?: "পণ্য"
-                applyFilter(); dialog.dismiss()
-            }
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                selector.setSelection(0); minField.text.clear(); maxField.text.clear(); stockOnly.isChecked = false; sort.setSelection(0)
-                minPrice = 0.0; maxPrice = Double.MAX_VALUE; onlyInStock = false; sortMode = "newest"
-                categoryFilter = "all"; refreshPreview(); b.tvProductHeading.text = "সকল পণ্য"; applyFilter()
-            }
-        }
-        dialog.show()
+        refresh()
+        val dialog = AlertDialog.Builder(this).setView(page).create()
+        back.setOnClickListener { dialog.dismiss() }
+        dialog.setOnShowListener { dialog.window?.setLayout(-1, -1) }
+        dialog.show(); dialog.window?.setLayout(-1, -1)
     }
     private fun hasVariantStock(p:JSONObject)=p.optJSONObject("variant_stock")!=null
     private fun availableStock(p:JSONObject,size:String,color:String):Int {
