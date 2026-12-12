@@ -598,10 +598,10 @@ class MainActivity : AppCompatActivity() {
         toolbar.addView(back); toolbar.addView(titles)
         toolbar.addView(TextView(this).apply { text = "🛒 " + cart.values.sumOf { it.qty }; textSize = 13f; setTextColor(getColor(R.color.gold_dark)); setPadding(dp(10), dp(10), dp(10), dp(10)); setOnClickListener { showCart() } })
         page.addView(toolbar)
-        val search = EditText(this).apply { hint = "পণ্য, ব্র্যান্ড বা ক্যাটাগরি খুঁজুন"; singleLine = true; textSize = 14f; setPadding(dp(14), 0, dp(14), 0); setTextColor(getColor(R.color.text_main)); background = android.graphics.drawable.GradientDrawable().apply { setColor(getColor(R.color.surface)); cornerRadius = dp(14).toFloat(); setStroke(dp(1), getColor(R.color.border)) } }
+        val search = EditText(this).apply { hint = "পণ্য, ব্র্যান্ড বা ক্যাটাগরি খুঁজুন"; isSingleLine = true; textSize = 14f; setPadding(dp(14), 0, dp(14), 0); setTextColor(getColor(R.color.text_main)); background = android.graphics.drawable.GradientDrawable().apply { setColor(getColor(R.color.surface)); cornerRadius = dp(14).toFloat(); setStroke(dp(1), getColor(R.color.border)) } }
         val searchBox = LinearLayout(this).apply { setPadding(dp(16), dp(10), dp(16), dp(8)); addView(search, LinearLayout.LayoutParams(-1, dp(48))); setBackgroundColor(getColor(R.color.surface)) }
         page.addView(searchBox)
-        val scroll = ScrollView(this).apply { fillViewport = true }
+        val scroll = ScrollView(this).apply { isFillViewport = true }
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(28)) }
         scroll.addView(body); page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         fun title(text: String) = TextView(this).apply { this.text = text; textSize = 17f; setTypeface(typeface, 1); setTextColor(getColor(R.color.text_main)) }
@@ -616,8 +616,8 @@ class MainActivity : AppCompatActivity() {
         val filter = TextView(this).apply { text = "☷  ফিল্টার / সাজান"; textSize = 12f; setTextColor(getColor(R.color.gold_dark)); setPadding(dp(12), dp(9), dp(12), dp(9)); background = android.graphics.drawable.GradientDrawable().apply { setColor(getColor(R.color.surface)); cornerRadius = dp(12).toFloat(); setStroke(dp(1), getColor(R.color.border)) } }
         header.addView(filter); body.addView(header); body.addView(count)
         val grid = WrapContentRecyclerView(this).apply { layoutManager = GridLayoutManager(this@MainActivity, 2); isNestedScrollingEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER }
-        val adapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
-        grid.adapter = adapter; body.addView(grid)
+        val catalogProductAdapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
+        grid.adapter = catalogProductAdapter; body.addView(grid)
         val more = android.widget.Button(this).apply { text = "আরও পণ্য দেখুন"; setTextColor(getColor(android.R.color.white)); backgroundTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.gold)) }; body.addView(more)
         var query = ""; var rows: List<JSONObject> = emptyList(); var shown = productPageSize
         fun refresh() {
@@ -634,7 +634,7 @@ class MainActivity : AppCompatActivity() {
                 (selected == "all" || p.optString("category_id") == selected) && (query.isBlank() || hay.contains(query.lowercase(Locale.ROOT))) && p.optDouble("price") >= minPrice && p.optDouble("price") <= maxPrice && (!onlyInStock || availableStock(p, "", "") > 0)
             }.toMutableList()
             when (sortMode) { "price_asc" -> rows = rows.sortedBy { it.optDouble("price") }; "price_desc" -> rows = rows.sortedByDescending { it.optDouble("price") }; else -> rows = rows.sortedByDescending { it.optString("created_at") } }
-            shown = productPageSize; adapter.replace(rows.take(shown)); count.text = rows.size.toString() + " টি পণ্য পাওয়া গেছে"
+            shown = productPageSize; catalogProductAdapter.replace(rows.take(shown)); count.text = rows.size.toString() + " টি পণ্য পাওয়া গেছে"
             more.visibility = if (rows.size > shown) View.VISIBLE else View.GONE; more.text = "আরও পণ্য দেখুন  (" + (rows.size - shown).coerceAtLeast(0) + " বাকি)"
         }
         search.addTextChangedListener(object : android.text.TextWatcher { override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}; override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { query = s?.toString().orEmpty(); refresh() }; override fun afterTextChanged(s: android.text.Editable?) {} })
