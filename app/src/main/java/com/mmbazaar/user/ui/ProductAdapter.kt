@@ -55,7 +55,8 @@ class ProductAdapter(
         } else {
             stock
         }
-        val stockAvailable = stock > 0 || variantAvailable
+        val hasConfiguredVariants = variantStock != null && variantStock.length() > 0
+        val stockAvailable = if (hasConfiguredVariants) variantAvailable else stock > 0
         val rating = product.optDouble("avg_rating", product.optDouble("avgRating", 0.0))
         val reviewCount = product.optInt("review_count", product.optInt("reviewCount", 0))
         val flashSale = product.optBoolean(
