@@ -722,6 +722,12 @@ class MainActivity : AppCompatActivity() {
     }
     private fun addLine(p:JSONObject,size:String,color:String,qty:Int=1) {
         if (settings.optBoolean("maintenance", false)) { toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে"); return }
+        val configuredVariants = p.optJSONObject("variant_stock")
+        if (configuredVariants != null && configuredVariants.length() > 0 &&
+            size.isBlank() && color.isBlank() && !configuredVariants.has("|")) {
+            toast("এই পণ্যটি কিনতে আগে সাইজ বা রঙ নির্বাচন করুন")
+            return
+        }
         val left=availableStock(p,size,color); val key=cartKey(p.optString("id"),size,color); val old=cart[key]?.qty ?: 0
         if(left<=old) { toast("এই ভ্যারিয়েন্টের পর্যাপ্ত স্টক নেই"); return }
         val line=cart[key]; if(line==null) cart[key]=CartLine(p,qty,size,color) else line.qty=(line.qty+qty).coerceAtMost(left)
