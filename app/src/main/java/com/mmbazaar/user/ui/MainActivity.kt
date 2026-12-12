@@ -638,7 +638,7 @@ class MainActivity : AppCompatActivity() {
             more.visibility = if (rows.size > shown) View.VISIBLE else View.GONE; more.text = "আরও পণ্য দেখুন  (" + (rows.size - shown).coerceAtLeast(0) + " বাকি)"
         }
         search.addTextChangedListener(object : android.text.TextWatcher { override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}; override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { query = s?.toString().orEmpty(); refresh() }; override fun afterTextChanged(s: android.text.Editable?) {} })
-        more.setOnClickListener { shown = (shown + productPageSize).coerceAtMost(rows.size); adapter.replace(rows.take(shown)); more.visibility = if (shown < rows.size) View.VISIBLE else View.GONE; more.text = "আরও পণ্য দেখুন  (" + (rows.size - shown).coerceAtLeast(0) + " বাকি)" }
+        more.setOnClickListener { shown = (shown + productPageSize).coerceAtMost(rows.size); catalogProductAdapter.replace(rows.take(shown)); more.visibility = if (shown < rows.size) View.VISIBLE else View.GONE; more.text = "আরও পণ্য দেখুন  (" + (rows.size - shown).coerceAtLeast(0) + " বাকি)" }
         filter.setOnClickListener {
             val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
             val min = EditText(this).apply { hint = "সর্বনিম্ন দাম (৳)"; inputType = InputType.TYPE_CLASS_NUMBER; setText(if (minPrice > 0) minPrice.toInt().toString() else "") }
