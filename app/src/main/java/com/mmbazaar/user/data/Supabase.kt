@@ -215,9 +215,9 @@ class Supabase(context: Context) {
 
     /** Revoke the server refresh session before clearing the local encrypted session. */
     suspend fun signOut() = withContext(Dispatchers.IO) {
-        try {
-            val access = session.getString("access")
-            if (!access.isNullOrBlank()) {
+        val access = session.getString("access")
+        if (!access.isNullOrBlank()) {
+            runCatching {
                 http.newCall(
                     Request.Builder()
                         .url("$URL/auth/v1/logout")
@@ -225,11 +225,10 @@ class Supabase(context: Context) {
                         .addHeader("Authorization", "Bearer $access")
                         .post("{}".toRequestBody(media))
                         .build()
-                ).execute().use { /* Always clear local credentials, even if revocation fails. */ }
+                ).execute().use { /* The local session is cleared regardless of server response. */ }
             }
-        } finally {
-            session.clear()
         }
+        session.clear()
     }
 
     fun authHeaderPresent() = !token.isNullOrBlank()
