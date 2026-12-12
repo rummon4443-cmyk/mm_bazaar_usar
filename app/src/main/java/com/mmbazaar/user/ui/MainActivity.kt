@@ -706,9 +706,19 @@ class MainActivity : AppCompatActivity() {
     }
     private fun hasVariantStock(p:JSONObject)=p.optJSONObject("variant_stock")!=null
     private fun availableStock(p:JSONObject,size:String,color:String):Int {
-        val total=p.optInt("stock",0).coerceAtLeast(0); val vs=p.optJSONObject("variant_stock") ?: return total
-        listOf("$size|$color","$size|","|$color","|").forEach { key -> if(vs.has(key)) return vs.optInt(key,total).coerceAtLeast(0) }
-        return total
+        val total=p.optInt("stock",0).coerceAtLeast(0)
+        val vs=p.optJSONObject("variant_stock") ?: return total
+        if (vs.length() == 0) return total
+        if (size.isBlank() && color.isBlank()) {
+            var available = 0
+            val keys = vs.keys()
+            while (keys.hasNext()) available += vs.optInt(keys.next(), 0).coerceAtLeast(0)
+            return available
+        }
+        listOf("$size|$color","$size|","|$color","|").forEach { key ->
+            if (vs.has(key)) return vs.optInt(key,0).coerceAtLeast(0)
+        }
+        return 0
     }
     private fun addLine(p:JSONObject,size:String,color:String,qty:Int=1) {
         if (settings.optBoolean("maintenance", false)) { toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে"); return }
