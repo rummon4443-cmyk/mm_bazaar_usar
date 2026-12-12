@@ -23,6 +23,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -78,6 +79,7 @@ class MainActivity : AppCompatActivity() {
     private var storeReloadPending = false
     private var homeFilteredProducts: List<JSONObject> = emptyList()
     private var homeShownCount = 20
+    private var lastBackPressedAt = 0L
     private var initialDeepLinkHandled = false
     private var maintenanceDialog: AlertDialog? = null
     private val bannerSlideHandler = Handler(Looper.getMainLooper())
@@ -118,6 +120,22 @@ class MainActivity : AppCompatActivity() {
         val dark = getSharedPreferences("mmb_user_local", MODE_PRIVATE).getBoolean("dark_mode", false); AppCompatDelegate.setDefaultNightMode(if (dark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater); setContentView(b.root)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (b.mainScroll.scrollY > 0) {
+                    b.mainScroll.smoothScrollTo(0, 0)
+                    return
+                }
+                if (now - lastBackPressedAt <= 2000L) {
+                    isEnabled = false
+                    finish()
+                } else {
+                    lastBackPressedAt = now
+                    toast("অ্যাপ বন্ধ করতে আবার Back চাপুন")
+                }
+            }
+        })
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val initialLeft = b.root.paddingLeft
         val initialTop = b.root.paddingTop
@@ -430,7 +448,7 @@ class MainActivity : AppCompatActivity() {
                 if (userData.optBoolean("is_blocked", false)) {
                     api.signOut()
                     userData = JSONObject()
-                    b.tvHeaderChat.text = "💬"
+                    b.tvHeaderChat.text = ""
                     toast("আপনার অ্যাকাউন্টটি Admin থেকে ব্লক করা হয়েছে")
                 } else refreshChatBadge()
             }
@@ -1407,7 +1425,7 @@ class MainActivity : AppCompatActivity() {
             runCatching {
                 val rows = api.select("chats", "select=unread_for_user&id=eq.$uid&limit=1")
                 val unread = rows.length() > 0 && rows.optJSONObject(0)?.optBoolean("unread_for_user", false) == true
-                b.tvHeaderChat.text = if (unread) "💬 1" else "💬"
+                b.tvHeaderChat.text = if (unread) "1" else ""
                 b.tvHeaderChat.contentDescription = if (unread) "কাস্টমার চ্যাট, নতুন মেসেজ আছে" else "কাস্টমার চ্যাট"
             }
         }
@@ -1451,12 +1469,20 @@ class MainActivity : AppCompatActivity() {
     private fun stringArray(a:JSONArray?):List<String> = if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.isNotBlank()}
     private fun spinnerAdapter(items:List<String>)=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,items)
     private fun styleFormField(field: EditText) {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
         field.textSize = 14f
         field.setTextColor(getColor(R.color.text_main))
         field.setHintTextColor(getColor(R.color.text_secondary))
-        field.setPadding(14, 12, 14, 12)
-        field.minHeight = (48 * resources.displayMetrics.density).toInt()
-        field.backgroundTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.border))
+        field.setPadding(dp(14), dp(12), dp(14), dp(12))
+        field.minHeight = dp(52)
+        field.background = getDrawable(R.drawable.bg_form_field)
+        field.backgroundTintList = null
+        field.includeFontPadding = false
+        field.setSelectAllOnFocus(false)
+        field.isSaveEnabled = true
+        field.setSingleLine(field.inputType != (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE))
+        field.contentDescription = field.hint
     }
 
     private fun label(s:String)=TextView(this).apply{text=s;textSize=13f;setTextColor(getColor(R.color.text_secondary));setPadding(0,8,0,2)}
