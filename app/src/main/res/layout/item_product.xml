@@ -162,6 +162,9 @@
             android:insetTop="0dp"
             android:insetBottom="0dp"
             app:cornerRadius="10dp"
+            app:icon="@drawable/ic_product_add"
+            app:iconGravity="textStart"
+            app:iconPadding="3dp"
             app:backgroundTint="@color/gold" />
 
         <com.google.android.material.button.MaterialButton
@@ -177,6 +180,9 @@
             android:insetTop="0dp"
             android:insetBottom="0dp"
             app:cornerRadius="10dp"
+            app:icon="@drawable/ic_product_buy"
+            app:iconGravity="textStart"
+            app:iconPadding="3dp"
             app:strokeColor="@color/gold"
             app:strokeWidth="1dp"
             app:backgroundTint="@color/surface"
