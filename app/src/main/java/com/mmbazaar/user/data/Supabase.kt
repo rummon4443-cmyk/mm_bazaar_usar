@@ -17,105 +17,220 @@ class Supabase(context: Context) {
         const val URL = "https://xayxwilczioscmldqxxj.supabase.co"
         const val KEY = "sb_publishable_piXc0n81QxyGhd-N2VPpvg_47MLQX41"
     }
-    private val prefs = context.getSharedPreferences("mmb_user_session", Context.MODE_PRIVATE)
-    private val http = OkHttpClient.Builder().connectTimeout(25, TimeUnit.SECONDS).readTimeout(35, TimeUnit.SECONDS).build()
-    private val media = "application/json; charset=utf-8".toMediaType()
-    val userId: String? get() = prefs.getString("uid", null)
-    val email: String? get() = prefs.getString("email", null)
-    val token: String? get() = prefs.getString("access", null)
 
+    private val session = SecureSessionStore(context)
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(25, TimeUnit.SECONDS)
+        .readTimeout(35, TimeUnit.SECONDS)
+        .callTimeout(45, TimeUnit.SECONDS)
+        .build()
+    private val media = "application/json; charset=utf-8".toMediaType()
+
+    val userId: String? get() = session.getString("uid")
+    val email: String? get() = session.getString("email")
+    val token: String? get() = session.getString("access")
+
+    /**
+     * Refresh-token rotation is serialized. Without this lock, parallel requests can
+     * submit the same one-time refresh token and one request can invalidate the other.
+     */
+    @Synchronized
     private fun currentToken(): String {
         val access = token ?: return KEY
-        val expires = prefs.getLong("expires_at", 0L)
+        val expires = session.getLong("expires_at")
         if (System.currentTimeMillis() / 1000L < expires - 90L) return access
-        val refresh = prefs.getString("refresh", null) ?: return access
+        val refresh = session.getString("refresh") ?: return access
+
         return runCatching {
             val body = JSONObject().put("refresh_token", refresh).toString()
-            http.newCall(Request.Builder().url("$URL/auth/v1/token?grant_type=refresh_token")
-                .addHeader("apikey", KEY).addHeader("Content-Type", "application/json")
-                .post(body.toRequestBody(media)).build()).execute().use { response ->
+            http.newCall(
+                Request.Builder()
+                    .url("$URL/auth/v1/token?grant_type=refresh_token")
+                    .addHeader("apikey", KEY)
+                    .addHeader("Content-Type", "application/json")
+                    .post(body.toRequestBody(media))
+                    .build()
+            ).execute().use { response ->
                 val raw = response.body?.string().orEmpty()
                 if (!response.isSuccessful) return@runCatching access
                 val obj = JSONObject(raw)
-                val newAccess = obj.optString("access_token", access)
-                prefs.edit().putString("access", newAccess).putString("refresh", obj.optString("refresh_token", refresh))
-                    .putLong("expires_at", System.currentTimeMillis() / 1000L + obj.optLong("expires_in", 3600L)).apply()
+                val newAccess = obj.optString("access_token").ifBlank { access }
+                val newRefresh = obj.optString("refresh_token").ifBlank { refresh }
+                session.putSession(
+                    mapOf(
+                        "access" to newAccess,
+                        "refresh" to newRefresh,
+                        "expires_at" to (System.currentTimeMillis() / 1000L + obj.optLong("expires_in", 3600L)).toString()
+                    )
+                )
                 newAccess
             }
         }.getOrDefault(access)
     }
-    private fun request(path: String, method: String = "GET", body: String? = null, prefer: String? = null, range: String? = null): Request {
-        val b = Request.Builder().url(path).addHeader("apikey", KEY).addHeader("Authorization", "Bearer ${token ?: KEY}")
-        if (range != null) b.addHeader("Range", range)
-        if (prefer != null) b.addHeader("Prefer", prefer)
+
+    private fun request(
+        path: String,
+        method: String = "GET",
+        body: String? = null,
+        prefer: String? = null,
+        range: String? = null
+    ): Request {
+        val builder = Request.Builder()
+            .url(path)
+            .addHeader("apikey", KEY)
+            .addHeader("Authorization", "Bearer ${token ?: KEY}")
+        if (range != null) builder.addHeader("Range", range)
+        if (prefer != null) builder.addHeader("Prefer", prefer)
         return when (method) {
-            "POST" -> b.post((body ?: "{}").toRequestBody(media)).build()
-            "PATCH" -> b.patch((body ?: "{}").toRequestBody(media)).build()
-            "DELETE" -> b.delete().build()
-            else -> b.get().build()
+            "POST" -> builder.post((body ?: "{}").toRequestBody(media)).build()
+            "PATCH" -> builder.patch((body ?: "{}").toRequestBody(media)).build()
+            "DELETE" -> builder.delete().build()
+            else -> builder.get().build()
         }
     }
-    private suspend fun execute(req: Request): String = withContext(Dispatchers.IO) {
-        val authorized = req.newBuilder().header("Authorization", "Bearer ${currentToken()}").build()
-        http.newCall(authorized).execute().use { res ->
-            val raw = res.body?.string().orEmpty()
-            if (!res.isSuccessful) {
-                val msg = runCatching { JSONObject(raw).optString("message").ifBlank { JSONObject(raw).optString("error_description") } }.getOrDefault("")
-                throw IllegalStateException(msg.ifBlank { "Supabase error ${res.code}: $raw" })
+
+    private suspend fun execute(request: Request): String = withContext(Dispatchers.IO) {
+        val authorized = request.newBuilder()
+            .header("Authorization", "Bearer ${currentToken()}")
+            .build()
+        http.newCall(authorized).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val message = runCatching {
+                    JSONObject(raw).optString("message")
+                        .ifBlank { JSONObject(raw).optString("error_description") }
+                }.getOrDefault("")
+                throw IllegalStateException(message.ifBlank { "Supabase error ${response.code}: $raw" })
             }
             raw
         }
     }
-    suspend fun select(table: String, query: String = "select=*", range: String? = null): JSONArray = JSONArray(execute(request("$URL/rest/v1/$table?$query", range = range)))
+
+    suspend fun select(table: String, query: String = "select=*", range: String? = null): JSONArray =
+        JSONArray(execute(request("$URL/rest/v1/$table?$query", range = range)))
+
     suspend fun selectAll(table: String, query: String = "select=*"): JSONArray {
         val pageSize = 500
         val all = JSONArray()
         var offset = 0
         while (true) {
             val page = select(table, query, "$offset-${offset + pageSize - 1}")
-            for (i in 0 until page.length()) all.put(page.getJSONObject(i))
+            for (index in 0 until page.length()) all.put(page.getJSONObject(index))
             if (page.length() < pageSize) break
             offset += pageSize
         }
         return all
     }
-    suspend fun insert(table: String, payload: JSONObject): JSONArray = JSONArray(execute(request("$URL/rest/v1/$table", "POST", payload.toString(), "return=representation")))
-    suspend fun upsert(table: String, payload: JSONObject): JSONArray = JSONArray(execute(request("$URL/rest/v1/$table", "POST", payload.toString(), "resolution=merge-duplicates,return=representation")))
-    suspend fun update(table: String, query: String, payload: JSONObject): String = execute(request("$URL/rest/v1/$table?$query", "PATCH", payload.toString(), "return=representation"))
-    suspend fun rpc(name: String, payload: JSONObject): String = execute(request("$URL/rest/v1/rpc/$name", "POST", payload.toString()))
+
+    suspend fun insert(table: String, payload: JSONObject): JSONArray =
+        JSONArray(execute(request("$URL/rest/v1/$table", "POST", payload.toString(), "return=representation")))
+
+    suspend fun upsert(table: String, payload: JSONObject): JSONArray =
+        JSONArray(execute(request("$URL/rest/v1/$table", "POST", payload.toString(), "resolution=merge-duplicates,return=representation")))
+
+    suspend fun update(table: String, query: String, payload: JSONObject): String =
+        execute(request("$URL/rest/v1/$table?$query", "PATCH", payload.toString(), "return=representation"))
+
+    suspend fun rpc(name: String, payload: JSONObject): String =
+        execute(request("$URL/rest/v1/rpc/$name", "POST", payload.toString()))
 
     suspend fun signIn(email: String, password: String): JSONObject = withContext(Dispatchers.IO) {
         val body = JSONObject().put("email", email).put("password", password).toString()
-        http.newCall(Request.Builder().url("$URL/auth/v1/token?grant_type=password").addHeader("apikey", KEY).addHeader("Content-Type", "application/json").post(body.toRequestBody(media)).build()).execute().use { res ->
-            val raw = res.body?.string().orEmpty(); val obj = JSONObject(raw)
-            if (!res.isSuccessful) throw IllegalStateException(obj.optString("msg", obj.optString("message", "লগইন করা যায়নি")))
-            saveSession(obj); obj
-        }
-    }
-    suspend fun signUp(email: String, password: String, name: String, phone: String = ""): JSONObject = withContext(Dispatchers.IO) {
-        val payload = JSONObject().put("email", email).put("password", password).put("data", JSONObject().put("name", name).put("phone", phone)).toString()
-        http.newCall(Request.Builder().url("$URL/auth/v1/signup").addHeader("apikey", KEY).addHeader("Content-Type", "application/json").post(payload.toRequestBody(media)).build()).execute().use { res ->
-            val raw = res.body?.string().orEmpty(); val obj = JSONObject(raw)
-            if (!res.isSuccessful) throw IllegalStateException(obj.optString("msg", obj.optString("message", "রেজিস্ট্রেশন করা যায়নি")))
-            if (obj.has("access_token")) saveSession(obj)
+        http.newCall(
+            Request.Builder()
+                .url("$URL/auth/v1/token?grant_type=password")
+                .addHeader("apikey", KEY)
+                .addHeader("Content-Type", "application/json")
+                .post(body.toRequestBody(media))
+                .build()
+        ).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            val obj = JSONObject(raw)
+            if (!response.isSuccessful) {
+                throw IllegalStateException(obj.optString("msg", obj.optString("message", "লগইন করা যায়নি")))
+            }
+            saveSession(obj)
             obj
         }
     }
+
+    suspend fun signUp(email: String, password: String, name: String, phone: String = ""): JSONObject =
+        withContext(Dispatchers.IO) {
+            val payload = JSONObject()
+                .put("email", email)
+                .put("password", password)
+                .put("data", JSONObject().put("name", name).put("phone", phone))
+                .toString()
+            http.newCall(
+                Request.Builder()
+                    .url("$URL/auth/v1/signup")
+                    .addHeader("apikey", KEY)
+                    .addHeader("Content-Type", "application/json")
+                    .post(payload.toRequestBody(media))
+                    .build()
+            ).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                val obj = JSONObject(raw)
+                if (!response.isSuccessful) {
+                    throw IllegalStateException(obj.optString("msg", obj.optString("message", "রেজিস্ট্রেশন করা যায়নি")))
+                }
+                if (obj.has("access_token")) saveSession(obj)
+                obj
+            }
+        }
+
     suspend fun resetPasswordForEmail(email: String) = withContext(Dispatchers.IO) {
         val body = JSONObject().put("email", email).toString()
-        http.newCall(Request.Builder().url("$URL/auth/v1/recover").addHeader("apikey", KEY).addHeader("Content-Type", "application/json").post(body.toRequestBody(media)).build()).execute().use { res ->
-            val raw = res.body?.string().orEmpty()
-            if (!res.isSuccessful) throw IllegalStateException(runCatching { JSONObject(raw).optString("message") }.getOrDefault("পাসওয়ার্ড রিসেট লিংক পাঠানো যায়নি"))
+        http.newCall(
+            Request.Builder()
+                .url("$URL/auth/v1/recover")
+                .addHeader("apikey", KEY)
+                .addHeader("Content-Type", "application/json")
+                .post(body.toRequestBody(media))
+                .build()
+        ).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw IllegalStateException(
+                    runCatching { JSONObject(raw).optString("message") }
+                        .getOrDefault("পাসওয়ার্ড রিসেট লিংক পাঠানো যায়নি")
+                )
+            }
         }
     }
 
     private fun saveSession(obj: JSONObject) {
-        val u = obj.optJSONObject("user") ?: JSONObject()
-        prefs.edit().putString("access", obj.optString("access_token")).putString("refresh", obj.optString("refresh_token"))
-            .putLong("expires_at", System.currentTimeMillis() / 1000L + obj.optLong("expires_in", 3600L))
-            .putString("uid", u.optString("id")).putString("email", u.optString("email")).apply()
+        val user = obj.optJSONObject("user") ?: JSONObject()
+        val expiresAt = System.currentTimeMillis() / 1000L + obj.optLong("expires_in", 3600L)
+        session.putSession(
+            mapOf(
+                "access" to obj.optString("access_token"),
+                "refresh" to obj.optString("refresh_token"),
+                "expires_at" to expiresAt.toString(),
+                "uid" to user.optString("id"),
+                "email" to user.optString("email")
+            )
+        )
     }
-    fun signOut() { prefs.edit().clear().apply() }
-    fun authHeaderPresent() = !token.isNullOrBlank()
 
+    /** Revoke the server refresh session before clearing the local encrypted session. */
+    suspend fun signOut() = withContext(Dispatchers.IO) {
+        try {
+            val access = session.getString("access")
+            if (!access.isNullOrBlank()) {
+                http.newCall(
+                    Request.Builder()
+                        .url("$URL/auth/v1/logout")
+                        .addHeader("apikey", KEY)
+                        .addHeader("Authorization", "Bearer $access")
+                        .post("{}".toRequestBody(media))
+                        .build()
+                ).execute().use { /* Always clear local credentials, even if revocation fails. */ }
+            }
+        } finally {
+            session.clear()
+        }
+    }
+
+    fun authHeaderPresent() = !token.isNullOrBlank()
 }
