@@ -986,7 +986,7 @@ class MainActivity : AppCompatActivity() {
             val number=when(selectedPayment){"bkash"->settings.optString("bkash");"nagad"->settings.optString("nagad");else->""}
             paymentNumber.visibility=if(number.isNotBlank())View.VISIBLE else View.GONE
             copyPaymentNumber.visibility=if(number.isNotBlank())View.VISIBLE else View.GONE
-            trx.visibility=if(selectedPayment=="cod" || !toggles.optBoolean("f_s_trx_required",true))View.GONE else View.VISIBLE
+            trx.visibility=if(selectedPayment=="cod")View.GONE else View.VISIBLE
             paymentNumber.text=if(number.isNotBlank())"${if(selectedPayment=="bkash")"বিকাশ" else "নগদ"} নম্বর: $number" else ""
             summary.text="সাবটোটাল: ৳${money(subtotal())}\nকুপন ছাড়: -৳${money(discountPreview)}\nডেলিভারি: ৳${money(delivery)}\nট্যাক্স: ৳${money(tax)}\nসর্বমোট: ৳${money(total)}"
         }
