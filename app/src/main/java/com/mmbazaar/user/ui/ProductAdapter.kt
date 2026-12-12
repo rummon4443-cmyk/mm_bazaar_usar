@@ -44,10 +44,17 @@ class ProductAdapter(
         val oldPrice = product.optDouble("old_price", 0.0)
             .takeIf { it > 0.0 }
             ?: product.optDouble("oldPrice", 0.0)
-        val stock = product.optInt("stock", 0)
+        val stock = product.optInt("stock", 0).coerceAtLeast(0)
         val variantStock = product.optJSONObject("variant_stock")
-        val variantAvailable = variantStock != null && variantStock.keys().asSequence()
-            .any { key -> variantStock.optInt(key, 0) > 0 }
+        val variantValues = variantStock?.let { variants ->
+            variants.keys().asSequence().map { key -> variants.optInt(key, 0).coerceAtLeast(0) }.toList()
+        }.orEmpty()
+        val variantAvailable = variantValues.any { it > 0 }
+        val displayStock = if (variantStock != null && variantValues.isNotEmpty()) {
+            variantValues.sum()
+        } else {
+            stock
+        }
         val stockAvailable = stock > 0 || variantAvailable
         val rating = product.optDouble("avg_rating", product.optDouble("avgRating", 0.0))
         val reviewCount = product.optInt("review_count", product.optInt("reviewCount", 0))
@@ -90,12 +97,12 @@ class ProductAdapter(
         }
 
         holder.b.tvFlash.visibility = if (flashSale) View.VISIBLE else View.GONE
-        holder.b.tvLowStock.visibility = if (stockAvailable && stock in 1..4) {
+        holder.b.tvLowStock.visibility = if (stockAvailable && displayStock in 1..4) {
             View.VISIBLE
         } else {
             View.GONE
         }
-        holder.b.tvLowStock.text = if (stock in 1..4) "মাত্র $stock টি বাকি" else ""
+        holder.b.tvLowStock.text = if (displayStock in 1..4) "মাত্র $displayStock টি বাকি" else ""
         holder.b.tvStock.text = if (stockAvailable) "স্টকে আছে" else "স্টক শেষ"
         holder.b.tvStock.setTextColor(
             holder.itemView.context.getColor(
