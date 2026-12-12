@@ -74,6 +74,10 @@ class MainActivity : AppCompatActivity() {
     private var appliedCoupon = ""
     private var discountPreview = 0.0
     private var bannerIndex = 0
+    private var storeLoadInProgress = false
+    private var storeReloadPending = false
+    private var homeFilteredProducts: List<JSONObject> = emptyList()
+    private var homeShownCount = 20
     private var initialDeepLinkHandled = false
     private var maintenanceDialog: AlertDialog? = null
     private val bannerSlideHandler = Handler(Looper.getMainLooper())
@@ -134,6 +138,12 @@ class MainActivity : AppCompatActivity() {
         b.rvProducts.layoutManager = GridLayoutManager(this, 2); b.rvProducts.adapter = productAdapter
         b.rvCategories.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false); b.rvCategories.adapter = categoryAdapter
         b.swipeRefresh.setOnRefreshListener { loadStore() }
+        b.btnHomeMore.setOnClickListener {
+            homeShownCount = (homeShownCount + 20).coerceAtMost(homeFilteredProducts.size)
+            productAdapter.replace(homeFilteredProducts.take(homeShownCount))
+            b.btnHomeMore.visibility = if (homeShownCount < homeFilteredProducts.size) View.VISIBLE else View.GONE
+            b.btnHomeMore.text = "আরও পণ্য দেখুন (${(homeFilteredProducts.size - homeShownCount).coerceAtLeast(0)} বাকি)"
+        }
         b.etSearch.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = applyFilter()
@@ -287,7 +297,10 @@ class MainActivity : AppCompatActivity() {
         return merged
     }
 
-    private fun loadStore() { lifecycleScope.launch {
+    private fun loadStore() {
+        if (storeLoadInProgress) { storeReloadPending = true; return }
+        storeLoadInProgress = true
+        lifecycleScope.launch {
         b.swipeRefresh.isRefreshing = true
         try {
             val s = api.select("settings", "select=*")
@@ -358,7 +371,14 @@ class MainActivity : AppCompatActivity() {
             applyFilter()
             if (intent.getBooleanExtra("open_chat", false)) { intent.removeExtra("open_chat"); openChat() }
             else if (!initialDeepLinkHandled) { initialDeepLinkHandled = true; handleDeepLink(intent) }
-        } catch(e:Exception) { toast("ডেটা লোড হয়নি: ${e.message}") } finally { b.swipeRefresh.isRefreshing=false }
+        } catch(e:Exception) { toast("ডেটা লোড হয়নি: ${e.message}") } finally {
+            b.swipeRefresh.isRefreshing = false
+            storeLoadInProgress = false
+            if (storeReloadPending && !isFinishing) {
+                storeReloadPending = false
+                refreshHandler.postDelayed({ if (!isFinishing) loadStore() }, 500L)
+            }
+        }
     } }
 
     private fun applyAdminVisibility() {
@@ -569,7 +589,11 @@ class MainActivity : AppCompatActivity() {
             }.toMutableList()
             if (ranked == null) when(sortMode){"price_asc"->list.sortBy{it.optDouble("price")};"price_desc"->list.sortByDescending{it.optDouble("price")};else->list.sortByDescending{it.optString("created_at")}}
             else when(sortMode){"price_asc"->list.sortBy{it.optDouble("price")};"price_desc"->list.sortByDescending{it.optDouble("price")}}
-            productAdapter.replace(list)
+            homeFilteredProducts = list
+            homeShownCount = minOf(20, list.size)
+            productAdapter.replace(list.take(homeShownCount))
+            b.btnHomeMore.visibility = if (list.size > homeShownCount) View.VISIBLE else View.GONE
+            b.btnHomeMore.text = "আরও পণ্য দেখুন (${(list.size - homeShownCount).coerceAtLeast(0)} বাকি)"
             b.tvProductCount.text="${list.size} টি পণ্য"
             b.tvEmpty.text = "কোনো পণ্য পাওয়া যায়নি"
             b.tvEmpty.visibility=if(list.isEmpty()) View.VISIBLE else View.GONE
