@@ -60,11 +60,11 @@ class UserFeatureContainer(context: Context) {
     fun cartViewModelFactory() = factory { createCartViewModel() }
     fun wishlistViewModelFactory() = factory { createWishlistViewModel() }
 
-    private fun <T : ViewModel> factory(create: () -> T): ViewModelProvider.Factory =
+    private fun <T : ViewModel> factory(creator: () -> T): ViewModelProvider.Factory =
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <VM : ViewModel> create(modelClass: Class<VM>): VM {
-                return create() as VM
+                return creator() as VM
             }
         }
 }

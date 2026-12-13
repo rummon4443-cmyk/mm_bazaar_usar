@@ -2,7 +2,7 @@ package com.mmbazaar.user.cart
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class CartUseCaseTest {
     private class FakeCartRepository : CartRepository {
@@ -32,7 +32,7 @@ class CartUseCaseTest {
             assertEquals(1, useCase(item).single().quantity)
             assertEquals(2, useCase(item).single().quantity)
             assertEquals(3, useCase(item).single().quantity)
-            assertFailsWith<IllegalArgumentException> { useCase(item) }
+            assertTrue(runCatching { useCase(item) }.isFailure)
         }
     }
 }

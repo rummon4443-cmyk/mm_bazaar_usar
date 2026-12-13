@@ -24,7 +24,7 @@ class CatalogFragment : Fragment() {
     private val productAdapter = CatalogProductAdapter { productId ->
         parentFragmentManager.setFragmentResult(
             REQUEST_PRODUCT,
-            Bundle().putString(KEY_PRODUCT_ID, productId)
+            Bundle().apply { putString(KEY_PRODUCT_ID, productId) }
         )
     }
 
