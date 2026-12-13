@@ -55,6 +55,7 @@ class MainActivity : AppCompatActivity() {
     private val products = mutableListOf<JSONObject>()
     private val categories = mutableListOf<JSONObject>()
     private val banners = mutableListOf<JSONObject>()
+    private val homeAds = mutableListOf<JSONObject>()
     private data class CartLine(val product: JSONObject, var qty: Int, val size: String, val color: String)
     private val cart = linkedMapOf<String, CartLine>()
     private val wishlist = linkedSetOf<String>()
@@ -424,6 +425,7 @@ class MainActivity : AppCompatActivity() {
             applyAdminVisibility()
             val c=api.select("categories", "select=*&order=sort_order.asc"); categories.clear(); for(i in 0 until c.length()) if(c.getJSONObject(i).optBoolean("is_active",true)) categories.add(c.getJSONObject(i)); categoryAdapter.replace(categories)
             val ba=api.select("banners", "select=*&order=sort_order.asc"); banners.clear(); for(i in 0 until ba.length()) if(ba.getJSONObject(i).optBoolean("is_active",true)) banners.add(ba.getJSONObject(i))
+            val adRows = runCatching { api.select("ads", "select=*&order=sort_order.asc,created_at.desc") }.getOrDefault(JSONArray()); homeAds.clear(); for(i in 0 until adRows.length()) if(adRows.getJSONObject(i).optBoolean("is_active", true)) homeAds.add(adRows.getJSONObject(i)); renderHomeAd()
             val p=api.selectAll("products", "select=id,title,price,old_price,brand,description,category_id,category_review_status,stock,image_url,image_gallery,sizes,colors,variant_stock,is_flash_sale,flash_ends_at,avg_rating,review_count,is_active,created_at&order=created_at.desc"); products.clear(); for(i in 0 until p.length()) { val x=p.getJSONObject(i); if(x.optBoolean("is_active",true) && (!toggles.optBoolean("f_s_hide_out_stock",false) || availableStock(x, "", "")>0)) products.add(x) }
             val flash = products.filter { p -> p.optBoolean("is_flash_sale", false) && (p.optString("flash_ends_at").isBlank() || p.optString("flash_ends_at").take(19) > SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US).format(Date())) }
             b.flashSection.visibility = if (flash.isNotEmpty() && toggles.optBoolean("f_s_flash_sale", true)) View.VISIBLE else View.GONE
@@ -723,6 +725,105 @@ class MainActivity : AppCompatActivity() {
         if(!pid.isNullOrBlank() && page!="product") openProductById(pid)
     }
     private fun openProductById(id:String) { val p=products.firstOrNull{it.optString("id")==id}; if(p!=null) showProduct(p) else lifecycleScope.launch { runCatching { val a=api.select("products","select=id,title,price,old_price,brand,description,category_id,stock,image_url,image_gallery,sizes,colors,variant_stock,is_flash_sale,flash_ends_at,avg_rating,review_count,is_active,created_at&id=eq.${Uri.encode(id)}&limit=1"); if(a.length()>0) showProduct(a.getJSONObject(0)) else toast("পণ্যটি খুঁজে পাওয়া যায়নি") }.onFailure{toast("পণ্য লোড হয়নি: ${it.message}")} } }
+
+    private fun renderHomeAd() {
+        val slot = b.adPromotionSlot
+        slot.removeAllViews()
+        val ad = homeAds.firstOrNull()
+        if (ad == null) {
+            slot.visibility = View.GONE
+            return
+        }
+        slot.visibility = View.VISIBLE
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(10), dp(10), dp(10))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(android.graphics.Color.rgb(10, 31, 51), android.graphics.Color.rgb(24, 61, 79))
+            ).apply { cornerRadius = dp(14).toFloat() }
+            isClickable = true
+            isFocusable = true
+            contentDescription = "বিজ্ঞাপন: \${ad.optString("title")}"
+        }
+        val copy = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, -1, 1f)
+        }
+        val badge = TextView(this).apply {
+            text = ad.optString("badge_text").ifBlank { "FEATURED" }
+            setTextColor(android.graphics.Color.rgb(255, 218, 126))
+            textSize = 9f
+            letterSpacing = 0.10f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            maxLines = 1
+        }
+        val title = TextView(this).apply {
+            text = ad.optString("title").ifBlank { "MM BAZAAR" }
+            setTextColor(android.graphics.Color.WHITE)
+            textSize = 16f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            maxLines = 2
+            includeFontPadding = false
+            setPadding(0, dp(4), dp(4), 0)
+        }
+        val subtitle = TextView(this).apply {
+            text = ad.optString("subtitle")
+            setTextColor(android.graphics.Color.rgb(220, 230, 235))
+            textSize = 10.5f
+            maxLines = 2
+            includeFontPadding = false
+            setPadding(0, dp(4), dp(4), 0)
+        }
+        val cta = TextView(this).apply {
+            text = ad.optString("button_text").ifBlank { "এখনই দেখুন" }
+            setTextColor(android.graphics.Color.rgb(19, 38, 48))
+            textSize = 10f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.rgb(255, 205, 91))
+                cornerRadius = dp(18).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8) }
+        }
+        copy.addView(badge)
+        copy.addView(title)
+        if (subtitle.text.isNotBlank()) copy.addView(subtitle)
+        copy.addView(cta)
+        val image = ImageView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(104), dp(124)).apply { marginStart = dp(8) }
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(android.graphics.Color.WHITE)
+                cornerRadius = dp(11).toFloat()
+            }
+            clipToOutline = true
+            contentDescription = ad.optString("title")
+            ad.optString("image_url").takeIf { it.startsWith("https://") }?.let { url ->
+                load(url) {
+                    crossfade(false)
+                    placeholder(android.R.color.white)
+                    error(android.R.color.white)
+                }
+            }
+        }
+        card.addView(copy)
+        card.addView(image)
+        card.setOnClickListener {
+            val target = ad.optString("link_url").trim()
+            if (target.startsWith("https://") || target.startsWith("http://") || target.startsWith("mmbazaar://")) {
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target))) }
+                    .onFailure { toast("বিজ্ঞাপনের লিংক খোলা যায়নি") }
+            }
+        }
+        slot.addView(card, FrameLayout.LayoutParams(-1, -1))
+    }
 
     private fun showCurrentBanner() {
         val item = banners.getOrNull(bannerIndex) ?: return
