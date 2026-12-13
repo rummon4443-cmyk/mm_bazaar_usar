@@ -3,6 +3,9 @@ package com.mmbazaar.user.di
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.mmbazaar.user.account.*
+import com.mmbazaar.user.account.data.SupabaseAccountRepository
+import com.mmbazaar.user.account.ui.AccountViewModel
 import com.mmbazaar.user.auth.RequestPasswordResetUseCase
 import com.mmbazaar.user.auth.SignInUseCase
 import com.mmbazaar.user.auth.SignOutUseCase
@@ -19,6 +22,18 @@ import com.mmbazaar.user.catalog.GetCatalogProductsUseCase
 import com.mmbazaar.user.catalog.data.SupabaseCatalogRepository
 import com.mmbazaar.user.catalog.ui.CatalogViewModel
 import com.mmbazaar.user.core.network.Supabase
+import com.mmbazaar.user.home.GetHomeContentUseCase
+import com.mmbazaar.user.home.data.SupabaseHomeRepository
+import com.mmbazaar.user.home.ui.HomeViewModel
+import com.mmbazaar.user.reviews.*
+import com.mmbazaar.user.reviews.data.SupabaseReviewsRepository
+import com.mmbazaar.user.reviews.ui.ReviewsViewModel
+import com.mmbazaar.user.notifications.*
+import com.mmbazaar.user.notifications.data.SupabaseNotificationsRepository
+import com.mmbazaar.user.notifications.ui.NotificationsViewModel
+import com.mmbazaar.user.support.*
+import com.mmbazaar.user.support.data.SupabaseSupportRepository
+import com.mmbazaar.user.support.ui.SupportViewModel
 import com.mmbazaar.user.checkout.GetCheckoutQuoteUseCase
 import com.mmbazaar.user.checkout.SubmitCheckoutUseCase
 import com.mmbazaar.user.checkout.data.SupabaseCheckoutRepository
@@ -51,6 +66,11 @@ class UserFeatureContainer(context: Context) {
     private val wishlistRepository = LocalWishlistRepository(appContext)
     private val ordersRepository = SupabaseOrdersRepository(supabase)
     private val checkoutRepository = SupabaseCheckoutRepository(supabase)
+    private val homeRepository = SupabaseHomeRepository(supabase)
+    private val accountRepository = SupabaseAccountRepository(supabase)
+    private val reviewsRepository = SupabaseReviewsRepository(supabase)
+    private val notificationsRepository = SupabaseNotificationsRepository(supabase)
+    private val supportRepository = SupabaseSupportRepository(supabase)
 
     fun createAuthViewModel() = AuthViewModel(
         SignInUseCase(authRepository), SignUpUseCase(authRepository),
@@ -80,6 +100,25 @@ class UserFeatureContainer(context: Context) {
         GetOrdersUseCase(ordersRepository), GetOrderDetailsUseCase(ordersRepository)
     )
 
+    fun createHomeViewModel() = HomeViewModel(GetHomeContentUseCase(homeRepository))
+
+    fun createAccountViewModel() = AccountViewModel(
+        GetCustomerProfileUseCase(accountRepository), SaveCustomerProfileUseCase(accountRepository),
+        GetSavedAddressesUseCase(accountRepository)
+    )
+
+    fun createReviewsViewModel() = ReviewsViewModel(
+        GetProductReviewsUseCase(reviewsRepository), SubmitProductReviewUseCase(reviewsRepository)
+    )
+
+    fun createNotificationsViewModel() = NotificationsViewModel(
+        GetNotificationsUseCase(notificationsRepository), MarkNotificationReadUseCase(notificationsRepository)
+    )
+
+    fun createSupportViewModel() = SupportViewModel(
+        GetSupportMessagesUseCase(supportRepository), SendSupportMessageUseCase(supportRepository)
+    )
+
     fun createWishlistViewModel() = WishlistViewModel(
         GetWishlistUseCase(wishlistRepository),
         ToggleWishlistUseCase(wishlistRepository)
@@ -92,6 +131,11 @@ class UserFeatureContainer(context: Context) {
     fun wishlistViewModelFactory() = factory { createWishlistViewModel() }
     fun ordersViewModelFactory() = factory { createOrdersViewModel() }
     fun checkoutViewModelFactory() = factory { createCheckoutViewModel() }
+    fun homeViewModelFactory() = factory { createHomeViewModel() }
+    fun accountViewModelFactory() = factory { createAccountViewModel() }
+    fun reviewsViewModelFactory() = factory { createReviewsViewModel() }
+    fun notificationsViewModelFactory() = factory { createNotificationsViewModel() }
+    fun supportViewModelFactory() = factory { createSupportViewModel() }
 
     private fun <T : ViewModel> factory(creator: () -> T): ViewModelProvider.Factory =
         object : ViewModelProvider.Factory {
