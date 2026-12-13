@@ -72,6 +72,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var productAdapter: ProductAdapter
     private lateinit var categoryAdapter: CategoryAdapter
     private lateinit var flashAdapter: ProductAdapter
+    private lateinit var homeRecycler: RecyclerView
     private val prefs by lazy { getSharedPreferences("mmb_user_local", MODE_PRIVATE) }
     private var activeRealtime: StoreRealtime? = null
     private var appliedCoupon = ""
@@ -143,8 +144,8 @@ class MainActivity : AppCompatActivity() {
                     return
                 }
                 val now = android.os.SystemClock.elapsedRealtime()
-                if (b.mainScroll.scrollY > 0) {
-                    b.mainScroll.smoothScrollTo(0, 0)
+                if (::homeRecycler.isInitialized && homeRecycler.canScrollVertically(-1)) {
+                    homeRecycler.smoothScrollToPosition(0)
                     return
                 }
                 if (now - lastBackPressedAt <= 2000L) {
@@ -174,8 +175,7 @@ class MainActivity : AppCompatActivity() {
         flashAdapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
         b.rvFlash.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         b.rvFlash.setHasFixedSize(true); b.rvFlash.setItemViewCacheSize(3); b.rvFlash.adapter = flashAdapter
-        b.rvProducts.layoutManager = GridLayoutManager(this, 2)
-        b.rvProducts.setHasFixedSize(true); b.rvProducts.setItemViewCacheSize(4); b.rvProducts.itemAnimator = null; b.rvProducts.isNestedScrollingEnabled = false; b.rvProducts.adapter = productAdapter
+        setupHomeProductRecycler()
         b.rvCategories.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         b.rvCategories.setHasFixedSize(true); b.rvCategories.setItemViewCacheSize(3); b.rvCategories.adapter = categoryAdapter
         b.swipeRefresh.setOnRefreshListener { loadStore() }
@@ -198,18 +198,12 @@ class MainActivity : AppCompatActivity() {
         b.etSearch.setOnFocusChangeListener { _, focused -> if (focused && b.etSearch.text.isNullOrBlank()) renderSearchHistory() }
         b.tvSearchClear.setOnClickListener { b.etSearch.text?.clear(); b.etSearch.requestFocus(); renderSearchHistory() }
         b.tvVoiceSearch.setOnClickListener { startVoiceSearch() }
-        b.btnScrollTop.setOnClickListener { b.mainScroll.smoothScrollTo(0, 0) }
-        b.mainScroll.setOnScrollChangeListener { _, _, y, _, _ ->
-            b.btnScrollTop.visibility = if (y > 320) View.VISIBLE else View.GONE
-            loadMoreHomeProductsIfNeeded(y)
-        }
-        // Adapter updates can change the nested content height without a
-        // corresponding scroll callback. Re-check after each grid relayout.
-        b.rvProducts.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            if (activeMainTab == "home") {
-                b.mainScroll.post { loadMoreHomeProductsIfNeeded(b.mainScroll.scrollY) }
+        b.btnScrollTop.setOnClickListener { homeRecycler.smoothScrollToPosition(0) }
+        homeRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                b.btnScrollTop.visibility = if (homeRecycler.canScrollVertically(-1)) View.VISIBLE else View.GONE
             }
-        }
+        })
         renderSearchHistory()
         b.tvStoreName.setOnClickListener { categoryFilter = "all"; b.tvProductHeading.text = "সকল পণ্য"; applyFilter() }
         b.tvHeaderChat.setOnClickListener { openChat() }
@@ -941,9 +935,8 @@ class MainActivity : AppCompatActivity() {
             }
             if (requestVersion != searchRequestVersion || isFinishing) return@launch
             homeFilteredProducts = list
-            homeDisplayedCount = minOf(homeInitialBatchSize, list.size)
-            productAdapter.replace(list.take(homeDisplayedCount))
-            b.mainScroll.post { loadMoreHomeProductsIfNeeded(b.mainScroll.scrollY) }
+            homeDisplayedCount = list.size
+            productAdapter.replace(list)
             b.tvProductCount.text = "${list.size} টি পণ্য"
             b.tvEmpty.text = "কোনো পণ্য পাওয়া যায়নি"
             b.tvEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
@@ -951,21 +944,35 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * The home RecyclerView sits inside a NestedScrollView. A wrap-content RecyclerView
-     * eagerly measures every row, so render products in small batches as the parent scrolls.
-     * This keeps only a small number of product cards and image requests active on 2 GB devices.
+     * Home uses one virtualized vertical RecyclerView. The former page content
+     * becomes a full-span header, while product cards are recycled grid items.
      */
-    private fun loadMoreHomeProductsIfNeeded(scrollY: Int) {
-        if (activeMainTab != "home" || homeDisplayedCount >= homeFilteredProducts.size) return
-        val content = b.mainScroll.getChildAt(0) ?: return
-        val threshold = (320 * resources.displayMetrics.density).toInt()
-        if (scrollY + b.mainScroll.height < content.height - threshold) return
-        val start = homeDisplayedCount
-        val end = minOf(start + homeBatchSize, homeFilteredProducts.size)
-        if (end <= start) return
-        homeDisplayedCount = end
-        productAdapter.append(homeFilteredProducts.subList(start, end))
-        b.mainScroll.post { loadMoreHomeProductsIfNeeded(b.mainScroll.scrollY) }
+    private fun setupHomeProductRecycler() {
+        val scroll = b.mainScroll
+        val header = scroll.getChildAt(0) as? LinearLayout
+            ?: throw IllegalStateException("Home content header is missing")
+        header.removeView(b.rvProducts)
+        val parent = scroll.parent as? android.view.ViewGroup
+            ?: throw IllegalStateException("Home scroll parent is missing")
+        val index = parent.indexOfChild(scroll)
+        parent.removeView(scroll)
+        homeRecycler = RecyclerView(this).apply {
+            layoutManager = GridLayoutManager(this@MainActivity, 2).apply {
+                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int): Int = if (position == 0) 2 else 1
+                }
+            }
+            setHasFixedSize(false)
+            setItemViewCacheSize(4)
+            itemAnimator = null
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            adapter = androidx.recyclerview.widget.ConcatAdapter(SingleViewAdapter(header), productAdapter)
+        }
+        parent.addView(homeRecycler, index, android.view.ViewGroup.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT
+        ))
     }
 
     private fun showFilters() {
@@ -1043,88 +1050,27 @@ class MainActivity : AppCompatActivity() {
             addView(search, LinearLayout.LayoutParams(-1, dp(46)))
             setBackgroundColor(getColor(R.color.surface))
         }
-        // The toolbar stays pinned. Everything below it, including search,
-        // category chips, filters and products, participates in one vertical
-        // nested-scroll area.
-        val scrollContent = LinearLayout(this).apply {
+        // A single virtualized RecyclerView scrolls the search, category header,
+        // filters and product grid together without inflating every product card.
+        val catalogHeader = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            addView(searchBox, LinearLayout.LayoutParams(-1, -2))
         }
-        scrollContent.addView(searchBox, LinearLayout.LayoutParams(-1, -2))
-
-        val scrollArea = androidx.core.widget.NestedScrollView(this).apply {
-            isFillViewport = true
-            isNestedScrollingEnabled = true
-            clipToPadding = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-            // A single vertical scroller owns search, categories, filters and the grid.
-            addView(scrollContent, android.view.ViewGroup.LayoutParams(-1, -2))
-        }
-        page.addView(scrollArea, LinearLayout.LayoutParams(-1, 0, 1f))
-
-        // Keep the two-column grid inside its parent's clipping bounds.
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(10), dp(8), dp(4))
         }
-        scrollContent.addView(body, LinearLayout.LayoutParams(-1, -2))
-
-        fun title(text: String) = TextView(this).apply {
-            this.text = text
-            textSize = 17f
-            setTypeface(typeface, 1)
-            setTextColor(getColor(R.color.text_main))
-        }
-        body.addView(title("ক্যাটাগরি অনুযায়ী কেনাকাটা"))
-        body.addView(TextView(this).apply {
-            text = "জনপ্রিয় বিভাগ থেকে দ্রুত পণ্য বেছে নিন"
-            textSize = 12f
-            setTextColor(getColor(R.color.text_secondary))
-            setPadding(0, dp(4), 0, dp(10))
-        })
-
-        val categoryScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            clipToPadding = false
-        }
-        val categoryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        categoryScroll.addView(categoryRow)
-        body.addView(categoryScroll, LinearLayout.LayoutParams(-1, -2))
-
-        var selected = categoryFilter
-        val count = TextView(this).apply {
-            textSize = 12f
-            setTextColor(getColor(R.color.text_secondary))
-            setPadding(0, dp(8), 0, dp(5))
-        }
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(10), 0, dp(6))
-        }
-        header.addView(title("সব পণ্য"), LinearLayout.LayoutParams(0, -2, 1f))
-        val filter = TextView(this).apply {
-            text = "ফিল্টার / সাজান"
-            textSize = 12f
-            setTextColor(getColor(R.color.gold_dark))
-            setPadding(dp(12), dp(9), dp(12), dp(9))
-            setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_action_filter, 0, 0, 0)
-            compoundDrawablePadding = dp(6)
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(getColor(R.color.surface))
-                cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), getColor(R.color.border))
-            }
-        }
-        header.addView(filter)
-        body.addView(header)
-        body.addView(count)
+        catalogHeader.addView(body, LinearLayout.LayoutParams(-1, -2))
 
         val grid = RecyclerView(this).apply {
-            layoutManager = GridLayoutManager(this@MainActivity, 2)
-            setHasFixedSize(true)
+            layoutManager = GridLayoutManager(this@MainActivity, 2).apply {
+                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int): Int = if (position == 0) 2 else 1
+                }
+            }
+            setHasFixedSize(false)
             setItemViewCacheSize(4)
             itemAnimator = null
-            isNestedScrollingEnabled = true
             clipToPadding = false
             setPadding(0, 0, 0, dp(8))
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -1140,10 +1086,11 @@ class MainActivity : AppCompatActivity() {
             ::buyNow,
             { toggles.optBoolean("f_s_wishlist", true) }
         )
-        grid.adapter = catalogProductAdapter
-        // The grid is wrap-content and never scrolls independently. The parent
-        // NestedScrollView is the only vertical scrolling surface on this page.
-        body.addView(grid, LinearLayout.LayoutParams(-1, -2))
+        grid.adapter = androidx.recyclerview.widget.ConcatAdapter(
+            SingleViewAdapter(catalogHeader),
+            catalogProductAdapter
+        )
+        page.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
 
         var query = ""
         var rows: List<JSONObject> = emptyList()
@@ -1159,30 +1106,17 @@ class MainActivity : AppCompatActivity() {
             if (end <= start) return
             catalogDisplayedCount = end
             catalogProductAdapter.append(rows.subList(start, end))
-            scrollArea.post { 
-                val child = scrollArea.getChildAt(0) ?: return@post
-                val threshold = dp(520)
-                if (scrollArea.scrollY + scrollArea.height >= child.height - threshold &&
-                    catalogDisplayedCount < rows.size
-                ) appendNextCatalogBatch()
-            }
         }
 
-        fun appendCatalogWhenNearEnd() {
-            if (catalogDisplayedCount >= rows.size) return
-            val child = scrollArea.getChildAt(0) ?: return
-            val threshold = dp(520)
-            if (scrollArea.scrollY + scrollArea.height >= child.height - threshold) {
-                appendNextCatalogBatch()
+        grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (dy <= 0 || catalogDisplayedCount >= rows.size) return
+                val last = (recyclerView.layoutManager as? GridLayoutManager)
+                    ?.findLastVisibleItemPosition() ?: return
+                // Adapter position zero belongs to the full-width header.
+                if (last >= catalogDisplayedCount - 6) appendNextCatalogBatch()
             }
-        }
-
-        scrollArea.setOnScrollChangeListener { _, _, _, _, _ ->
-            appendCatalogWhenNearEnd()
-        }
-        scrollArea.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            scrollArea.post { appendCatalogWhenNearEnd() }
-        }
+        })
 
         fun refresh() {
             rows = products.filter { p ->
@@ -1210,9 +1144,6 @@ class MainActivity : AppCompatActivity() {
             catalogProductAdapter.replace(rows.take(catalogDisplayedCount))
             count.text = rows.size.toString() + " টি পণ্য পাওয়া গেছে"
             grid.scrollToPosition(0)
-            scrollArea.post {
-                appendCatalogWhenNearEnd()
-            }
         }
 
         fun renderCategoryChips() {
