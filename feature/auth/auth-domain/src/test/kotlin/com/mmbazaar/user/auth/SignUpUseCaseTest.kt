@@ -2,7 +2,7 @@ package com.mmbazaar.user.auth
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 class SignUpUseCaseTest {
  private class FakeRepository:AuthRepository {
   var submitted:SignUpRequest?=null
@@ -13,7 +13,8 @@ class SignUpUseCaseTest {
  }
  @Test fun rejectsInvalidBangladeshPhoneBeforeRepositoryCall()= runBlocking {
   val repo=FakeRepository()
-  assertFailsWith<IllegalArgumentException>{SignUpUseCase(repo)(SignUpRequest("a@b.com","secret1","Customer","01234567890"))}
+  val failure=runCatching { SignUpUseCase(repo)(SignUpRequest("a@b.com","secret1","Customer","01234567890")) }.exceptionOrNull()
+  assertTrue(failure is IllegalArgumentException)
   assertEquals(null,repo.submitted)
  }
  @Test fun acceptsValidBangladeshPhone()= runBlocking {
