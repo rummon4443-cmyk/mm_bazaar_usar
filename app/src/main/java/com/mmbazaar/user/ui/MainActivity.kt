@@ -209,11 +209,25 @@ class MainActivity : AppCompatActivity() {
         loadStore()
     }
 
+    /**
+     * Keep SwipeRefreshLayout's own internal progress view intact.
+     * Non-home destinations are rendered in a sibling FrameLayout instead of
+     * replacing SwipeRefreshLayout's child, which is not a general-purpose
+     * screen container.
+     */
     private fun showMainScreen(view: View, tab: String) {
         b.swipeRefresh.isRefreshing = false
-        b.swipeRefresh.isEnabled = tab == "home"
-        b.swipeRefresh.removeAllViews()
-        b.swipeRefresh.addView(view, android.view.ViewGroup.LayoutParams(-1, -1))
+        b.swipeRefresh.isEnabled = false
+        b.swipeRefresh.visibility = View.GONE
+        b.pageHost.removeAllViews()
+        if (view.parent is android.view.ViewGroup) {
+            (view.parent as android.view.ViewGroup).removeView(view)
+        }
+        b.pageHost.addView(view, FrameLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        b.pageHost.visibility = View.VISIBLE
         activeMainTab = tab
         val selected = getColor(R.color.gold)
         val normal = getColor(R.color.text_secondary)
@@ -225,15 +239,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showHomeTab() {
-        b.swipeRefresh.removeAllViews()
-        b.swipeRefresh.addView(b.mainScroll, android.view.ViewGroup.LayoutParams(-1, -1))
+        b.pageHost.removeAllViews()
+        b.pageHost.visibility = View.GONE
+        b.swipeRefresh.visibility = View.VISIBLE
+        b.swipeRefresh.isRefreshing = false
         b.swipeRefresh.isEnabled = true
         activeMainTab = "home"
         activePageBack = null
         categoryFilter = "all"
         b.tvProductHeading.text = "সকল পণ্য"
         applyFilter()
-        showMainScreen(b.mainScroll, "home")
+        val selected = getColor(R.color.gold)
+        val normal = getColor(R.color.text_secondary)
+        b.navHome.setTextColor(selected)
+        b.navCatalog.setTextColor(normal)
+        b.navCart.setTextColor(normal)
+        b.navWishlist.setTextColor(normal)
+        b.navProfile.setTextColor(normal)
     }
 
     private fun createMainPage(title: String, content: View, tab: String, onBack: () -> Unit = { showHomeTab() }): View {
