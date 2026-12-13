@@ -231,6 +231,8 @@ class MainActivity : AppCompatActivity() {
         b.navCart.setOnClickListener { showCart() }
         b.navProfile.setOnClickListener { showProfile() }
         updateHeaderCartCount()
+        updateBottomNavigation("home")
+        showHomeTab()
         loadStore()
     }
 
@@ -255,12 +257,19 @@ class MainActivity : AppCompatActivity() {
             view.setBackgroundResource(if (active) R.drawable.bg_nav_item_selected else android.R.color.transparent)
             view.alpha = if (active) 1f else 0.82f
         }
-        b.navCart.setTextColor(android.graphics.Color.WHITE)
-        b.navCart.setBackgroundResource(R.drawable.bg_nav_cart_button)
-        b.navCart.alpha = 1f
-        b.navCart.elevation = dpForMainPage(if (tab == "cart") 10 else 7).toFloat()
-        b.navCart.scaleX = if (tab == "cart") 1.04f else 1f
-        b.navCart.scaleY = if (tab == "cart") 1.04f else 1f
+        // The raised center action is Home; Cart now occupies the first slot.
+        b.navHome.setTextColor(android.graphics.Color.WHITE)
+        b.navHome.setBackgroundResource(R.drawable.bg_nav_cart_button)
+        b.navHome.alpha = 1f
+        b.navHome.elevation = dpForMainPage(if (tab == "home") 10 else 7).toFloat()
+        b.navHome.scaleX = if (tab == "home") 1.04f else 1f
+        b.navHome.scaleY = if (tab == "home") 1.04f else 1f
+        b.navCart.setTextColor(normalColor)
+        b.navCart.setBackgroundResource(android.R.color.transparent)
+        b.navCart.alpha = 0.82f
+        b.navCart.elevation = 0f
+        b.navCart.scaleX = 1f
+        b.navCart.scaleY = 1f
     }
 
     private fun showMainScreen(view: View, tab: String) {
