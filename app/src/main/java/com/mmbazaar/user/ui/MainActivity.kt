@@ -55,6 +55,7 @@ class MainActivity : AppCompatActivity() {
     private val products = mutableListOf<JSONObject>()
     private val categories = mutableListOf<JSONObject>()
     private val banners = mutableListOf<JSONObject>()
+    private var generatedBannerView: View? = null
     private val homeAds = mutableListOf<JSONObject>()
     private data class CartLine(val product: JSONObject, var qty: Int, val size: String, val color: String)
     private val cart = linkedMapOf<String, CartLine>()
@@ -853,8 +854,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun showCurrentBanner() {
         val item = banners.getOrNull(bannerIndex) ?: return
-        item.optString("image_url").takeIf { it.isNotBlank() }?.let { b.ivBanner.load(it) { crossfade(true) } }
-        b.tvBanner.text = item.optString("title").ifBlank { settings.optString("store_name", "MM BAZAAR") }
+        val imageValue = item.optString("image_url")
+        generatedBannerView?.let { b.bannerFrame.removeView(it) }
+        generatedBannerView = null
+        if (imageValue.startsWith("mmbazaar-banner://")) {
+            b.ivBanner.visibility = View.GONE
+            b.tvBanner.visibility = View.GONE
+            val generated = createBrandBanner(item, imageValue)
+            generatedBannerView = generated
+            b.bannerFrame.addView(generated, 0, FrameLayout.LayoutParams(-1, -1))
+        } else {
+            b.ivBanner.visibility = View.VISIBLE
+            if (imageValue.isNotBlank()) b.ivBanner.load(imageValue) { crossfade(false) }
+        }
         b.bannerDots.removeAllViews()
         if (banners.size > 1) {
             banners.indices.forEach { index ->
@@ -867,7 +879,138 @@ class MainActivity : AppCompatActivity() {
                 }
                 b.bannerDots.addView(dot)
             }
+            b.bannerDots.visibility = View.VISIBLE
+        } else {
+            b.bannerDots.visibility = View.GONE
         }
+        b.bannerDots.bringToFront()
+    }
+
+    private fun createBrandBanner(item: JSONObject, template: String): View {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val kind = template.substringAfter("mmbazaar-banner://").lowercase(Locale.ROOT)
+        val palette = when (kind) {
+            "collection" -> intArrayOf(0xFF073B4C.toInt(), 0xFF087E8B.toInt())
+            "deals" -> intArrayOf(0xFF311047.toInt(), 0xFF8E3158.toInt())
+            else -> intArrayOf(0xFF101D36.toInt(), 0xFF254B70.toInt())
+        }
+        val accent = when (kind) {
+            "collection" -> 0xFF9CE8D2.toInt()
+            "deals" -> 0xFFFFC078.toInt()
+            else -> 0xFFFFD36A.toInt()
+        }
+        val headline = item.optString("title").ifBlank {
+            when (kind) {
+                "collection" -> "নতুন কালেকশন"
+                "deals" -> "সেরা দামে সেরা পছন্দ"
+                else -> "স্টাইলের নতুন ঠিকানা"
+            }
+        }
+        val subtitle = when (kind) {
+            "collection" -> "নতুন ট্রেন্ড, নতুন পছন্দ। সব এক জায়গায়।"
+            "deals" -> "পছন্দের পণ্যে দারুণ সাশ্রয়, প্রতিদিন।"
+            else -> "আপনার প্রতিদিনের পছন্দ, আরও সুন্দর দামে।"
+        }
+        val root = FrameLayout(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, palette
+            ).apply { cornerRadius = dp(16).toFloat() }
+            clipToOutline = true
+            contentDescription = "MM BAZAAR: $headline"
+        }
+        val glow = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(accent)
+                alpha = 42
+            }
+            rotation = 18f
+        }
+        root.addView(glow, FrameLayout.LayoutParams(dp(190), dp(190), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            rightMargin = -dp(44)
+        })
+        val ring = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(android.graphics.Color.TRANSPARENT)
+                setStroke(dp(2), 0x66FFFFFF)
+            }
+            rotation = -12f
+        }
+        root.addView(ring, FrameLayout.LayoutParams(dp(132), dp(132), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            rightMargin = dp(18)
+        })
+        val monogram = TextView(this).apply {
+            text = "MM"
+            gravity = Gravity.CENTER
+            textSize = 29f
+            letterSpacing = 0.04f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(palette[0])
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(accent)
+            }
+            elevation = dp(5).toFloat()
+        }
+        root.addView(monogram, FrameLayout.LayoutParams(dp(82), dp(82), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            rightMargin = dp(42)
+        })
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(12), dp(112), dp(23))
+        }
+        val brand = TextView(this).apply {
+            text = "MM BAZAAR  •  OFFICIAL"
+            textSize = 9f
+            letterSpacing = 0.13f
+            setTextColor(accent)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        content.addView(brand)
+        val heading = TextView(this).apply {
+            text = headline
+            textSize = 21f
+            maxLines = 2
+            includeFontPadding = false
+            setLineSpacing(0f, 1.02f)
+            setTextColor(android.graphics.Color.WHITE)
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(0, dp(7), 0, dp(4))
+        }
+        content.addView(heading)
+        val description = TextView(this).apply {
+            text = subtitle
+            textSize = 11f
+            maxLines = 2
+            setTextColor(0xFFE8EEF5.toInt())
+            setLineSpacing(dp(2).toFloat(), 1f)
+        }
+        content.addView(description)
+        val cta = TextView(this).apply {
+            text = when (kind) {
+                "collection" -> "NEW ARRIVALS  ›"
+                "deals" -> "SHOP OFFERS  ›"
+                else -> "EXPLORE NOW  ›"
+            }
+            textSize = 9f
+            letterSpacing = 0.06f
+            setTextColor(palette[0])
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = dp(20).toFloat()
+                setColor(accent)
+            }
+            val params = LinearLayout.LayoutParams(-2, -2)
+            params.topMargin = dp(11)
+            content.addView(this, params)
+        }
+        root.addView(content, FrameLayout.LayoutParams(-1, -1))
+        return root
     }
 
     private fun smartSearchTokens(raw: String): List<String> {
