@@ -7,131 +7,121 @@
     android:background="@color/surface_sub"
     android:clipToPadding="false">
 
-    <!-- Premium brand header -->
-    <LinearLayout
+    <!-- Premium rounded brand header -->
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="76dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="10dp"
-        android:background="@drawable/bg_app_header"
+        android:background="@drawable/bg_header_shell"
+        android:clipToOutline="true"
         android:elevation="6dp">
 
-        <FrameLayout
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginEnd="9dp"
-            android:background="@drawable/bg_brand_logo"
-            android:padding="3dp">
-
-            <ImageView
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:src="@mipmap/ic_launcher"
-                android:scaleType="fitCenter"
-                android:contentDescription="MM Bazaar ব্র্যান্ড লোগো" />
-        </FrameLayout>
-
         <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:gravity="center_vertical"
-            android:paddingEnd="5dp">
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingEnd="2dp"
+            android:background="@drawable/bg_app_header">
+
+            <FrameLayout
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_brand_logo"
+                android:padding="3dp">
+
+                <ImageView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:src="@mipmap/ic_launcher"
+                    android:scaleType="fitCenter"
+                    android:contentDescription="MM Bazaar ব্র্যান্ড লোগো" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_vertical"
+                android:paddingEnd="3dp">
+
+                <TextView
+                    android:id="@+id/tvStoreName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="MM BAZAAR"
+                    android:textColor="#FFFFFF"
+                    android:textStyle="bold"
+                    android:letterSpacing="0.055"
+                    android:textSize="18sp"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+
+                <TextView
+                    android:id="@+id/tvStoreTagline"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="আপনার বিশ্বস্ত শপ"
+                    android:textColor="#C4DED2"
+                    android:textSize="11sp"
+                    android:letterSpacing="0.015"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:ellipsize="end" />
+            </LinearLayout>
 
             <TextView
-                android:id="@+id/tvStoreName"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="MM BAZAAR"
-                android:textColor="#FFFFFF"
+                android:id="@+id/tvHeaderChat"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="2dp"
+                android:gravity="center"
+                android:text=""
+                android:drawableTop="@drawable/ic_header_chat"
+                android:drawablePadding="2dp"
+                android:textSize="17sp"
+                android:contentDescription="কাস্টমার চ্যাট"
+                android:background="@drawable/bg_header_action"
+                android:clickable="true"
+                android:focusable="true" />
+
+            <TextView
+                android:id="@+id/tvHeaderWhatsApp"
+                android:layout_width="38dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="4dp"
+                android:gravity="center"
+                android:text=""
+                android:drawableTop="@drawable/ic_action_whatsapp"
+                android:textColor="#69E3A0"
                 android:textStyle="bold"
-                android:letterSpacing="0.055"
-                android:textSize="16sp"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:ellipsize="end" />
+                android:textSize="19sp"
+                android:contentDescription="WhatsApp"
+                android:background="@drawable/bg_header_action"
+                android:clickable="true"
+                android:focusable="true" />
 
             <TextView
-                android:id="@+id/tvStoreTagline"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="আপনার বিশ্বস্ত শপ"
-                android:textColor="#C4DED2"
-                android:textSize="10sp"
-                android:letterSpacing="0.015"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:ellipsize="end" />
+                android:id="@+id/tvTheme"
+                android:layout_width="36dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="4dp"
+                android:gravity="center"
+                android:text=""
+                android:drawableTop="@drawable/ic_header_theme"
+                android:textColor="#FFFFFF"
+                android:textSize="19sp"
+                android:contentDescription="থিম পরিবর্তন"
+                android:background="@drawable/bg_header_action"
+                android:clickable="true"
+                android:focusable="true" />
+
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/tvHeaderChat"
-            android:layout_width="42dp"
-            android:layout_height="40dp"
-            android:layout_marginStart="3dp"
-            android:gravity="center"
-            android:text=""
-            android:drawableTop="@drawable/ic_header_chat"
-            android:drawablePadding="2dp"
-            android:textSize="17sp"
-            android:contentDescription="কাস্টমার চ্যাট"
-            android:background="@drawable/bg_header_action"
-            android:clickable="true"
-            android:focusable="true" />
-
-        <TextView
-            android:id="@+id/tvHeaderWhatsApp"
-            android:layout_width="38dp"
-            android:layout_height="40dp"
-            android:layout_marginStart="5dp"
-            android:gravity="center"
-            android:text=""
-            android:drawableTop="@drawable/ic_action_whatsapp"
-            android:textColor="#69E3A0"
-            android:textStyle="bold"
-            android:textSize="19sp"
-            android:contentDescription="WhatsApp"
-            android:background="@drawable/bg_header_action"
-            android:clickable="true"
-            android:focusable="true" />
-
-        <TextView
-            android:id="@+id/tvHeaderCart"
-            android:layout_width="50dp"
-            android:layout_height="40dp"
-            android:layout_marginStart="5dp"
-            android:gravity="center"
-            android:text="0"
-            android:drawableTop="@drawable/ic_header_cart"
-            android:drawablePadding="2dp"
-            android:textColor="#FFFFFF"
-            android:textSize="10sp"
-            android:textStyle="bold"
-            android:contentDescription="কার্ট"
-            android:background="@drawable/bg_header_action"
-            android:clickable="true"
-            android:focusable="true" />
-
-        <TextView
-            android:id="@+id/tvTheme"
-            android:layout_width="36dp"
-            android:layout_height="40dp"
-            android:layout_marginStart="5dp"
-            android:gravity="center"
-            android:text=""
-            android:drawableTop="@drawable/ic_header_theme"
-            android:textColor="#FFFFFF"
-            android:textSize="19sp"
-            android:contentDescription="থিম পরিবর্তন"
-            android:background="@drawable/bg_header_action"
-            android:clickable="true"
-            android:focusable="true" />
-
-    </LinearLayout>
+    </FrameLayout>
 
     <!-- Home-only fixed search bar -->
     <LinearLayout
