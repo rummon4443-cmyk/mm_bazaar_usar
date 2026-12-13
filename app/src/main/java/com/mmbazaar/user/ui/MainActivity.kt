@@ -23,6 +23,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -78,6 +79,7 @@ class MainActivity : AppCompatActivity() {
     private var storeReloadPending = false
     private var homeFilteredProducts: List<JSONObject> = emptyList()
     private var homeShownCount = 20
+    private var lastBackPressedAt = 0L
     private var initialDeepLinkHandled = false
     private var maintenanceDialog: AlertDialog? = null
     private val bannerSlideHandler = Handler(Looper.getMainLooper())
@@ -118,6 +120,22 @@ class MainActivity : AppCompatActivity() {
         val dark = getSharedPreferences("mmb_user_local", MODE_PRIVATE).getBoolean("dark_mode", false); AppCompatDelegate.setDefaultNightMode(if (dark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater); setContentView(b.root)
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (b.mainScroll.scrollY > 0) {
+                    b.mainScroll.smoothScrollTo(0, 0)
+                    return
+                }
+                if (now - lastBackPressedAt <= 2000L) {
+                    isEnabled = false
+                    finish()
+                } else {
+                    lastBackPressedAt = now
+                    toast("অ্যাপ বন্ধ করতে আবার Back চাপুন")
+                }
+            }
+        })
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val initialLeft = b.root.paddingLeft
         val initialTop = b.root.paddingTop
@@ -244,7 +262,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateHeaderCartCount() {
         if (!::b.isInitialized) return
         val count = cart.values.sumOf { it.qty }
-        b.tvHeaderCart.text = "🛒 $count"
+        b.tvHeaderCart.text = count.toString()
         b.navWishlist.text = "পছন্দ (${wishlist.size})"
     }
 
@@ -367,7 +385,7 @@ class MainActivity : AppCompatActivity() {
                 bannerSlideHandler.removeCallbacks(bannerSlideRunnable)
                 b.bannerFrame.setOnTouchListener(null)
             }
-            if(api.userId!=null) { refreshUserData(); refreshChatBadge() } else { b.tvHeaderChat.text="💬" }
+            if(api.userId!=null) { refreshUserData(); refreshChatBadge() } else { b.tvHeaderChat.text="" }
             applyFilter()
             if (intent.getBooleanExtra("open_chat", false)) { intent.removeExtra("open_chat"); openChat() }
             else if (!initialDeepLinkHandled) { initialDeepLinkHandled = true; handleDeepLink(intent) }
@@ -430,7 +448,7 @@ class MainActivity : AppCompatActivity() {
                 if (userData.optBoolean("is_blocked", false)) {
                     api.signOut()
                     userData = JSONObject()
-                    b.tvHeaderChat.text = "💬"
+                    b.tvHeaderChat.text = ""
                     toast("আপনার অ্যাকাউন্টটি Admin থেকে ব্লক করা হয়েছে")
                 } else refreshChatBadge()
             }
@@ -602,8 +620,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun showFilters() {
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)}
-        val min=EditText(this).apply{hint="সর্বনিম্ন দাম";inputType=InputType.TYPE_CLASS_NUMBER;setText(if(minPrice>0)minPrice.toInt().toString() else "")}
-        val max=EditText(this).apply{hint="সর্বোচ্চ দাম";inputType=InputType.TYPE_CLASS_NUMBER;setText(if(maxPrice<Double.MAX_VALUE)maxPrice.toInt().toString() else "")}
+        val min=EditText(this).apply{hint="সর্বনিম্ন দাম";inputType=InputType.TYPE_CLASS_NUMBER;setText(if(minPrice>0)minPrice.toInt().toString() else "");styleFormField(this)}
+        val max=EditText(this).apply{hint="সর্বোচ্চ দাম";inputType=InputType.TYPE_CLASS_NUMBER;setText(if(maxPrice<Double.MAX_VALUE)maxPrice.toInt().toString() else "");styleFormField(this)}
         val stock=CheckBox(this).apply{text="শুধু স্টকে থাকা পণ্য";isChecked=onlyInStock}
         val sort=Spinner(this).apply{adapter=spinnerAdapter(listOf("নতুন আগে","দাম কম থেকে বেশি","দাম বেশি থেকে কম"));setSelection(when(sortMode){"price_asc"->1;"price_desc"->2;else->0})}
         box.addView(min);box.addView(max);box.addView(stock);box.addView(label("সাজান"));box.addView(sort)
@@ -622,7 +640,7 @@ class MainActivity : AppCompatActivity() {
         toolbar.addView(back); toolbar.addView(titles)
         toolbar.addView(TextView(this).apply { text = "🛒 " + cart.values.sumOf { it.qty }; textSize = 13f; setTextColor(getColor(R.color.gold_dark)); setPadding(dp(10), dp(10), dp(10), dp(10)); setOnClickListener { showCart() } })
         page.addView(toolbar)
-        val search = EditText(this).apply { hint = "পণ্য, ব্র্যান্ড বা ক্যাটাগরি খুঁজুন"; isSingleLine = true; textSize = 14f; setPadding(dp(14), 0, dp(14), 0); setTextColor(getColor(R.color.text_main)); background = android.graphics.drawable.GradientDrawable().apply { setColor(getColor(R.color.surface)); cornerRadius = dp(14).toFloat(); setStroke(dp(1), getColor(R.color.border)) } }
+        val search = EditText(this).apply { hint = "পণ্য, ব্র্যান্ড বা ক্যাটাগরি খুঁজুন"; isSingleLine = true; textSize = 14f; setPadding(dp(14), 0, dp(14), 0); setTextColor(getColor(R.color.text_main)); background = getDrawable(R.drawable.bg_form_field) }
         val searchBox = LinearLayout(this).apply { setPadding(dp(16), dp(10), dp(16), dp(8)); addView(search, LinearLayout.LayoutParams(-1, dp(48))); setBackgroundColor(getColor(R.color.surface)) }
         page.addView(searchBox)
         val scroll = ScrollView(this).apply { isFillViewport = true }
@@ -665,8 +683,8 @@ class MainActivity : AppCompatActivity() {
         more.setOnClickListener { shown = (shown + productPageSize).coerceAtMost(rows.size); catalogProductAdapter.replace(rows.take(shown)); more.visibility = if (shown < rows.size) View.VISIBLE else View.GONE; more.text = "আরও পণ্য দেখুন  (" + (rows.size - shown).coerceAtLeast(0) + " বাকি)" }
         filter.setOnClickListener {
             val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
-            val min = EditText(this).apply { hint = "সর্বনিম্ন দাম (৳)"; inputType = InputType.TYPE_CLASS_NUMBER; setText(if (minPrice > 0) minPrice.toInt().toString() else "") }
-            val max = EditText(this).apply { hint = "সর্বোচ্চ দাম (৳)"; inputType = InputType.TYPE_CLASS_NUMBER; setText(if (maxPrice < Double.MAX_VALUE) maxPrice.toInt().toString() else "") }
+            val min = EditText(this).apply { hint = "সর্বনিম্ন দাম (৳)"; inputType = InputType.TYPE_CLASS_NUMBER; setText(if (minPrice > 0) minPrice.toInt().toString() else ""); styleFormField(this) }
+            val max = EditText(this).apply { hint = "সর্বোচ্চ দাম (৳)"; inputType = InputType.TYPE_CLASS_NUMBER; setText(if (maxPrice < Double.MAX_VALUE) maxPrice.toInt().toString() else ""); styleFormField(this) }
             val stock = CheckBox(this).apply { text = "শুধু স্টকে থাকা পণ্য"; isChecked = onlyInStock }
             val sort = Spinner(this).apply { adapter = spinnerAdapter(listOf("নতুন আগে", "দাম কম থেকে বেশি", "দাম বেশি থেকে কম")); setSelection(when (sortMode) { "price_asc" -> 1; "price_desc" -> 2; else -> 0 }) }
             panel.addView(min); panel.addView(max); panel.addView(stock); panel.addView(label("পণ্য সাজান")); panel.addView(sort)
@@ -1402,12 +1420,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshChatBadge() {
         val uid = api.userId
-        if (uid.isNullOrBlank()) { b.tvHeaderChat.text = "💬"; return }
+        if (uid.isNullOrBlank()) { b.tvHeaderChat.text = ""; return }
         lifecycleScope.launch {
             runCatching {
                 val rows = api.select("chats", "select=unread_for_user&id=eq.$uid&limit=1")
                 val unread = rows.length() > 0 && rows.optJSONObject(0)?.optBoolean("unread_for_user", false) == true
-                b.tvHeaderChat.text = if (unread) "💬 1" else "💬"
+                b.tvHeaderChat.text = if (unread) "1" else ""
                 b.tvHeaderChat.contentDescription = if (unread) "কাস্টমার চ্যাট, নতুন মেসেজ আছে" else "কাস্টমার চ্যাট"
             }
         }
@@ -1420,7 +1438,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch { runCatching { api.update("chats", "id=eq.$uid", JSONObject().put("unread_for_user", false)) }; refreshChatBadge() }
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,8,16,0)}
         val messages=TextView(this).apply{minHeight=180;setTextColor(getColor(R.color.text_main));text="চ্যাট লোড হচ্ছে…"}
-        val input=EditText(this).apply{hint="মেসেজ লিখুন"}
+        val input=EditText(this).apply{hint="মেসেজ লিখুন";styleFormField(this)}
         box.addView(ScrollView(this).apply{addView(messages)})
         box.addView(input)
         val d=AlertDialog.Builder(this).setTitle("কাস্টমার সাপোর্ট").setView(box).setPositiveButton("পাঠান",null).setNegativeButton("বন্ধ",null).create()
@@ -1451,12 +1469,19 @@ class MainActivity : AppCompatActivity() {
     private fun stringArray(a:JSONArray?):List<String> = if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.isNotBlank()}
     private fun spinnerAdapter(items:List<String>)=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,items)
     private fun styleFormField(field: EditText) {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
         field.textSize = 14f
         field.setTextColor(getColor(R.color.text_main))
         field.setHintTextColor(getColor(R.color.text_secondary))
-        field.setPadding(14, 12, 14, 12)
-        field.minHeight = (48 * resources.displayMetrics.density).toInt()
-        field.backgroundTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.border))
+        field.setPadding(dp(14), dp(12), dp(14), dp(12))
+        field.minHeight = dp(52)
+        field.background = getDrawable(R.drawable.bg_form_field)
+        field.backgroundTintList = null
+        field.includeFontPadding = false
+        field.setSelectAllOnFocus(false)
+        field.isSaveEnabled = true
+        field.contentDescription = field.hint
     }
 
     private fun label(s:String)=TextView(this).apply{text=s;textSize=13f;setTextColor(getColor(R.color.text_secondary));setPadding(0,8,0,2)}
