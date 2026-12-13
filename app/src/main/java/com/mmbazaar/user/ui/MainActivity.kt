@@ -906,10 +906,15 @@ class MainActivity : AppCompatActivity() {
         val catalogBatchSize = 20
         var pendingCatalogFilter: Runnable? = null
         fun loadMoreCatalogIfNeeded() {
-            val content = page.getChildAt(0) ?: return
             if (catalogDisplayedCount >= rows.size) return
-            val threshold = dp(320)
-            if (page.scrollY + page.height < content.height - threshold) return
+            val content = page.getChildAt(0) ?: return
+            // Prefetch the next batch before the user reaches the absolute bottom.
+            // Using one viewport as the threshold avoids the old 20-item dead end
+            // when the nested page's content height changes after adapter updates.
+            val remaining = content.height - (page.scrollY + page.height)
+            val threshold = maxOf(dp(320), page.height)
+            if (remaining > threshold) return
+
             val start = catalogDisplayedCount
             val end = minOf(start + catalogBatchSize, rows.size)
             if (end <= start) return
