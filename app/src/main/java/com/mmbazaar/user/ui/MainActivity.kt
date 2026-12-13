@@ -84,6 +84,11 @@ class MainActivity : AppCompatActivity() {
     private var homeDisplayedCount = 0
     private val homeInitialBatchSize = 40
     private val homeBatchSize = 40
+    private var productServerOffset = 0
+    private var productServerHasMore = true
+    private var productServerLoading = false
+    private var catalogDataChanged: (() -> Unit)? = null
+    private val productSelectQuery = "select=id,title,price,old_price,brand,description,category_id,category_review_status,stock,image_url,image_gallery,sizes,colors,variant_stock,is_flash_sale,flash_ends_at,avg_rating,review_count,is_active,created_at&order=created_at.desc,id.asc"
     private var lastBackPressedAt = 0L
     private var isOrderSubmitting = false
     private var isAuthSubmitting = false
@@ -202,6 +207,14 @@ class MainActivity : AppCompatActivity() {
         homeRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 b.btnScrollTop.visibility = if (homeRecycler.canScrollVertically(-1)) View.VISIBLE else View.GONE
+                val last = (homeRecycler.layoutManager as? GridLayoutManager)
+                    ?.findLastVisibleItemPosition() ?: return
+                if (last >= homeDisplayedCount - 6) {
+                    appendNextHomeBatch()
+                    if (homeDisplayedCount >= homeFilteredProducts.size && productServerHasMore) {
+                        loadNextProductPage()
+                    }
+                }
             }
         })
         renderSearchHistory()
@@ -262,6 +275,7 @@ class MainActivity : AppCompatActivity() {
         b.homeSearchHistory.visibility = View.VISIBLE
         activeMainTab = "home"
         activePageBack = null
+        catalogDataChanged = null
         categoryFilter = "all"
         b.tvProductHeading.text = "সকল পণ্য"
         applyFilter()
@@ -428,30 +442,19 @@ class MainActivity : AppCompatActivity() {
             val ba=api.select("banners", "select=*&order=sort_order.asc"); banners.clear(); for(i in 0 until ba.length()) if(ba.getJSONObject(i).optBoolean("is_active",true)) banners.add(ba.getJSONObject(i))
             val adRows = runCatching { api.select("ads", "select=*&order=sort_order.asc,created_at.desc") }.getOrDefault(JSONArray()); homeAds.clear(); for(i in 0 until adRows.length()) if(adRows.getJSONObject(i).optBoolean("is_active", true)) homeAds.add(adRows.getJSONObject(i)); renderHomeAd()
             products.clear()
-            var firstProductBatchRendered = false
-            val productQuery = "select=id,title,price,old_price,brand,description,category_id,category_review_status,stock,image_url,image_gallery,sizes,colors,variant_stock,is_flash_sale,flash_ends_at,avg_rating,review_count,is_active,created_at&order=created_at.desc,id.asc"
-            val p = api.selectAll("products", productQuery) { firstBatch ->
-                withContext(Dispatchers.Main) {
-                    if (!isFinishing && !firstProductBatchRendered) {
-                        for (index in 0 until firstBatch.length()) {
-                            val product = firstBatch.getJSONObject(index)
-                            if (product.optBoolean("is_active", true) &&
-                                (!toggles.optBoolean("f_s_hide_out_stock", false) || availableStock(product, "", "") > 0)
-                            ) products.add(product)
-                        }
-                        firstProductBatchRendered = true
-                        // Show the first 80 products while the remaining pages load.
-                        applyFilter()
-                    }
-                }
-            }
-            products.clear()
-            for (index in 0 until p.length()) {
-                val product = p.getJSONObject(index)
+            productServerOffset = 0
+            productServerHasMore = true
+            productServerLoading = false
+            val firstPage = api.selectPage("products", productSelectQuery, 0, homeInitialBatchSize)
+            productServerOffset = firstPage.length()
+            productServerHasMore = firstPage.length() == homeInitialBatchSize
+            for (index in 0 until firstPage.length()) {
+                val product = firstPage.getJSONObject(index)
                 if (product.optBoolean("is_active", true) &&
                     (!toggles.optBoolean("f_s_hide_out_stock", false) || availableStock(product, "", "") > 0)
                 ) products.add(product)
             }
+            applyFilter()
             val flash = products.filter { p -> p.optBoolean("is_flash_sale", false) && (p.optString("flash_ends_at").isBlank() || p.optString("flash_ends_at").take(19) > SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US).format(Date())) }
             b.flashSection.visibility = if (flash.isNotEmpty() && toggles.optBoolean("f_s_flash_sale", true)) View.VISIBLE else View.GONE
             flashAdapter.replace(flash)
@@ -880,7 +883,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun String.normalizeNfc(): String = java.text.Normalizer.normalize(this, java.text.Normalizer.Form.NFC)
 
-    private fun applyFilter() {
+    private fun applyFilter(keepDisplayedCount: Boolean = false) {
         val q = b.etSearch.text?.toString()?.trim().orEmpty()
         val tokens = smartSearchTokens(q)
         val requestVersion = ++searchRequestVersion
@@ -935,11 +938,58 @@ class MainActivity : AppCompatActivity() {
             }
             if (requestVersion != searchRequestVersion || isFinishing) return@launch
             homeFilteredProducts = list
-            homeDisplayedCount = list.size
-            productAdapter.replace(list)
+            homeDisplayedCount = minOf(
+                list.size,
+                if (keepDisplayedCount) maxOf(homeDisplayedCount, homeInitialBatchSize)
+                else homeInitialBatchSize
+            )
+            productAdapter.replace(list.take(homeDisplayedCount))
             b.tvProductCount.text = "${list.size} টি পণ্য"
             b.tvEmpty.text = "কোনো পণ্য পাওয়া যায়নি"
             b.tvEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
+            if (q.isNotBlank() && list.isEmpty() && productServerHasMore && !productServerLoading) {
+                loadNextProductPage()
+            }
+        }
+    }
+
+    private fun appendNextHomeBatch() {
+        if (homeDisplayedCount >= homeFilteredProducts.size) return
+        val end = minOf(homeDisplayedCount + homeBatchSize, homeFilteredProducts.size)
+        productAdapter.append(homeFilteredProducts.subList(homeDisplayedCount, end))
+        homeDisplayedCount = end
+    }
+
+    private fun loadNextProductPage() {
+        if (productServerLoading || !productServerHasMore || isFinishing) return
+        productServerLoading = true
+        lifecycleScope.launch {
+            try {
+                val page = api.selectPage("products", productSelectQuery, productServerOffset, homeBatchSize)
+                productServerOffset += page.length()
+                productServerHasMore = page.length() == homeBatchSize
+                for (index in 0 until page.length()) {
+                    val product = page.getJSONObject(index)
+                    if (product.optBoolean("is_active", true) &&
+                        (!toggles.optBoolean("f_s_hide_out_stock", false) || availableStock(product, "", "") > 0)
+                    ) products.add(product)
+                }
+                if (page.length() > 0) {
+                    val flash = products.filter { product ->
+                        product.optBoolean("is_flash_sale", false) &&
+                            (product.optString("flash_ends_at").isBlank() ||
+                                product.optString("flash_ends_at").take(19) >
+                                SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
+                    }
+                    flashAdapter.replace(flash)
+                    applyFilter(keepDisplayedCount = true)
+                    catalogDataChanged?.invoke()
+                }
+            } catch (error: Exception) {
+                toast("আরও পণ্য লোড করা যায়নি: ${error.message}")
+            } finally {
+                productServerLoading = false
+            }
         }
     }
 
@@ -1050,8 +1100,7 @@ class MainActivity : AppCompatActivity() {
             addView(search, LinearLayout.LayoutParams(-1, dp(46)))
             setBackgroundColor(getColor(R.color.surface))
         }
-        // A single virtualized RecyclerView scrolls the search, category header,
-        // filters and product grid together without inflating every product card.
+        // Search, category chips and filter controls are one virtualized header.
         val catalogHeader = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(searchBox, LinearLayout.LayoutParams(-1, -2))
@@ -1060,6 +1109,33 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(10), dp(8), dp(4))
         }
+        var selected = categoryFilter
+        val categoryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val categoryScroller = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(categoryRow, HorizontalScrollView.LayoutParams(-2, -2))
+        }
+        val count = TextView(this).apply {
+            textSize = 12f
+            setTextColor(getColor(R.color.text_secondary))
+            setPadding(dp(4), dp(8), dp(8), dp(8))
+        }
+        val filter = TextView(this).apply {
+            text = "ফিল্টার ও সাজান"
+            textSize = 12f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTextColor(getColor(R.color.gold_dark))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = getDrawable(R.drawable.bg_form_field)
+        }
+        body.addView(categoryScroller, LinearLayout.LayoutParams(-1, -2))
+        val controls = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(count, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(filter, LinearLayout.LayoutParams(-2, -2))
+        }
+        body.addView(controls, LinearLayout.LayoutParams(-1, -2))
         catalogHeader.addView(body, LinearLayout.LayoutParams(-1, -2))
 
         val grid = RecyclerView(this).apply {
@@ -1114,11 +1190,17 @@ class MainActivity : AppCompatActivity() {
                 val last = (recyclerView.layoutManager as? GridLayoutManager)
                     ?.findLastVisibleItemPosition() ?: return
                 // Adapter position zero belongs to the full-width header.
-                if (last >= catalogDisplayedCount - 6) appendNextCatalogBatch()
+                if (last >= catalogDisplayedCount - 6) {
+                    appendNextCatalogBatch()
+                    if (catalogDisplayedCount >= rows.size && productServerHasMore) {
+                        loadNextProductPage()
+                    }
+                }
             }
         })
 
-        fun refresh() {
+        fun refresh(preservePosition: Boolean = false, preserveCount: Boolean = false) {
+            val previousCount = catalogDisplayedCount
             rows = products.filter { p ->
                 val catName = categories.firstOrNull {
                     it.optString("id") == p.optString("category_id")
@@ -1140,10 +1222,14 @@ class MainActivity : AppCompatActivity() {
                 "price_desc" -> rows.sortedByDescending { it.optDouble("price") }
                 else -> rows.sortedByDescending { it.optString("created_at") }
             }
-            catalogDisplayedCount = minOf(catalogInitialBatchSize, rows.size)
+            catalogDisplayedCount = minOf(
+                rows.size,
+                if (preserveCount) maxOf(previousCount, catalogInitialBatchSize)
+                else catalogInitialBatchSize
+            )
             catalogProductAdapter.replace(rows.take(catalogDisplayedCount))
             count.text = rows.size.toString() + " টি পণ্য পাওয়া গেছে"
-            grid.scrollToPosition(0)
+            if (!preservePosition) grid.scrollToPosition(0)
         }
 
         fun renderCategoryChips() {
@@ -1251,13 +1337,16 @@ class MainActivity : AppCompatActivity() {
 
         renderCategoryChips()
         refresh()
+        catalogDataChanged = { refresh(preservePosition = true, preserveCount = true) }
         back.setOnClickListener {
             pendingCatalogFilter?.let { searchHandler.removeCallbacks(it) }
+            catalogDataChanged = null
             showHomeTab()
         }
         showMainScreen(page, "catalog")
         activePageBack = {
             pendingCatalogFilter?.let { searchHandler.removeCallbacks(it) }
+            catalogDataChanged = null
             showHomeTab()
         }
     }
