@@ -5,48 +5,52 @@
     android:viewportWidth="360"
     android:viewportHeight="76">
 
-    <!-- Opaque full-height base: prevents the lower header from showing the white page behind it. -->
+    <!-- Solid midnight base keeps every pixel of the header opaque. -->
     <path
-        android:fillColor="#0A1D38"
+        android:fillColor="#081A32"
         android:pathData="M0,0 H360 V76 H0 Z" />
 
-    <!-- Aurora upper color field. -->
+    <!-- Deep royal-blue upper silhouette. -->
     <path
         android:fillColor="#102F59"
-        android:fillAlpha="0.96"
-        android:pathData="M0,0 H360 V43 C331,47 306,49 280,44 C226,34 202,62 151,53 C99,44 57,65 0,50 Z" />
+        android:pathData="M0,0 H360 V34 C330,43 304,46 277,36 C239,22 214,32 185,46 C151,62 119,56 91,43 C57,27 28,36 0,45 Z" />
 
-    <!-- Broad lower wave, now fully filled to the bottom edge. -->
+    <!-- Main deep wave: pronounced trough and crest, flowing across the full width. -->
     <path
-        android:fillColor="#153B67"
-        android:fillAlpha="0.96"
-        android:pathData="M0,48 C48,60 91,37 145,48 C204,60 247,42 295,46 C323,48 344,44 360,41 L360,76 H0 Z" />
+        android:fillColor="#174675"
+        android:pathData="M0,39 C34,27 63,30 91,45 C122,63 151,70 184,55 C218,39 245,26 278,36 C310,46 334,44 360,31 L360,76 H0 Z" />
 
-    <!-- Secondary flowing blue ribbon. -->
+    <!-- Secondary ribbon creates a layered, sculpted lower edge. -->
     <path
-        android:fillColor="#245482"
-        android:fillAlpha="0.88"
-        android:pathData="M0,60 C48,49 91,69 148,59 C204,49 251,67 305,56 C328,52 347,52 360,49 L360,76 H0 Z" />
+        android:fillColor="#225987"
+        android:fillAlpha="0.98"
+        android:pathData="M0,55 C34,43 66,46 98,60 C129,74 157,76 190,63 C225,49 252,40 284,49 C315,58 338,57 360,46 L360,76 H0 Z" />
 
-    <!-- Subtle aurora highlight along the wave. -->
+    <!-- Deep navy counter-wave adds contrast and depth without blur. -->
     <path
-        android:fillColor="#4A83AD"
-        android:fillAlpha="0.34"
-        android:pathData="M0,52 C59,65 108,44 164,51 C224,59 277,44 360,41 L360,46 C281,49 224,63 164,55 C108,48 59,69 0,56 Z" />
+        android:fillColor="#0D294B"
+        android:fillAlpha="0.82"
+        android:pathData="M0,67 C39,56 68,57 101,68 C132,78 161,77 194,68 C231,57 259,51 292,59 C321,66 343,64 360,57 L360,76 H0 Z" />
 
-    <!-- Champagne-gold signature curve. -->
+    <!-- Fine aurora-blue highlight follows the main wave crest. -->
     <path
-        android:fillColor="#00000000"
-        android:strokeColor="#D8BC7A"
-        android:strokeAlpha="0.84"
-        android:strokeWidth="0.9"
-        android:pathData="M0,47 C48,59 91,36 145,47 C204,59 247,41 295,45 C323,47 344,43 360,40" />
+        android:fillColor="#75A9CB"
+        android:fillAlpha="0.30"
+        android:pathData="M0,38 C34,26 63,29 91,44 C122,62 151,68 184,53 C218,37 245,24 278,34 C310,44 334,42 360,29 L360,33 C334,46 310,48 278,38 C245,28 218,41 184,57 C151,72 122,66 91,48 C63,33 34,30 0,42 Z" />
 
-    <!-- Quiet orbital arc detail. -->
+    <!-- Champagne-gold signature curve, intentionally slim and elegant. -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#8FC5E8"
-        android:strokeAlpha="0.25"
+        android:strokeColor="#E1C783"
+        android:strokeAlpha="0.94"
+        android:strokeWidth="1.05"
+        android:pathData="M0,38 C34,26 63,29 91,44 C122,62 151,68 184,53 C218,37 245,24 278,34 C310,44 334,42 360,29" />
+
+    <!-- Quiet orbital accent in the upper-right corner. -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#A8D2E8"
+        android:strokeAlpha="0.28"
         android:strokeWidth="0.7"
-        android:pathData="M245,8 C282,20 318,17 360,5" />
+        android:pathData="M244,7 C279,18 318,17 360,4" />
 </vector>
