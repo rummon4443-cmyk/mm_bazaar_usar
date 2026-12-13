@@ -167,6 +167,10 @@ class MainActivity : AppCompatActivity() {
         b.rvProducts.layoutManager = GridLayoutManager(this, 2); b.rvProducts.adapter = productAdapter
         b.rvCategories.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false); b.rvCategories.adapter = categoryAdapter
         b.swipeRefresh.setOnRefreshListener { loadStore() }
+        b.btnHomeMore.setIconResource(R.drawable.ic_action_more_products)
+        b.btnHomeMore.iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
+        b.btnFilter.setIconResource(R.drawable.ic_action_filter)
+        b.btnFilter.iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
         b.btnHomeMore.setOnClickListener {
             homeShownCount = (homeShownCount + 20).coerceAtMost(homeFilteredProducts.size)
             productAdapter.replace(homeFilteredProducts.take(homeShownCount))
@@ -268,7 +272,7 @@ class MainActivity : AppCompatActivity() {
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(getColor(R.color.surface_sub)) }
         val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)); setBackgroundColor(getColor(R.color.surface)); elevation = dp(2).toFloat() }
         val heading = TextView(this).apply { text = title; textSize = 19f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(getColor(R.color.text_main)); layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f); gravity = Gravity.CENTER_VERTICAL }
-        val back = TextView(this).apply { text = "‹"; textSize = 34f; gravity = Gravity.CENTER; setTextColor(getColor(R.color.text_main)); layoutParams = LinearLayout.LayoutParams(dp(42), dp(48)); contentDescription = "পেছনে যান"; setOnClickListener { activePageBack = null; onBack() } }
+        val back = TextView(this).apply { text = ""; gravity = Gravity.CENTER; setTextColor(getColor(R.color.text_main)); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_action_back, 0, 0, 0); layoutParams = LinearLayout.LayoutParams(dp(42), dp(48)); contentDescription = "পেছনে যান"; setOnClickListener { activePageBack = null; onBack() } }
         toolbar.addView(back); toolbar.addView(heading)
         page.addView(toolbar)
         if (content.parent is android.view.ViewGroup) (content.parent as android.view.ViewGroup).removeView(content)
@@ -818,12 +822,12 @@ class MainActivity : AppCompatActivity() {
         fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(getColor(R.color.surface_sub)) }
         val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(10), dp(16), dp(10)); setBackgroundColor(getColor(R.color.surface)) }
-        val back = TextView(this).apply { text = "‹"; textSize = 34f; gravity = Gravity.CENTER; setTextColor(getColor(R.color.text_main)); layoutParams = LinearLayout.LayoutParams(dp(42), dp(46)) }
+        val back = TextView(this).apply { text = ""; gravity = Gravity.CENTER; setTextColor(getColor(R.color.text_main)); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_action_back, 0, 0, 0); contentDescription = "পেছনে যান"; layoutParams = LinearLayout.LayoutParams(dp(42), dp(46)) }
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
         titles.addView(TextView(this).apply { text = "ক্যাটালগ"; textSize = 20f; setTypeface(typeface, 1); setTextColor(getColor(R.color.text_main)) })
         titles.addView(TextView(this).apply { text = "আপনার পছন্দের পণ্য খুঁজে নিন"; textSize = 11f; setTextColor(getColor(R.color.text_secondary)) })
         toolbar.addView(back); toolbar.addView(titles)
-        toolbar.addView(TextView(this).apply { text = "🛒 " + cart.values.sumOf { it.qty }; textSize = 13f; setTextColor(getColor(R.color.gold_dark)); setPadding(dp(10), dp(10), dp(10), dp(10)); setOnClickListener { showCart() } })
+        toolbar.addView(TextView(this).apply { text = cart.values.sumOf { it.qty }.toString(); textSize = 13f; setTextColor(getColor(R.color.gold_dark)); gravity = Gravity.CENTER; setPadding(dp(10), dp(10), dp(10), dp(10)); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_header_cart, 0, 0, 0); compoundDrawablePadding = dp(5); contentDescription = "কার্ট খুলুন"; setOnClickListener { showCart() } })
         page.addView(toolbar)
         val search = EditText(this).apply { hint = "পণ্য, ব্র্যান্ড বা ক্যাটাগরি খুঁজুন"; isSingleLine = true; textSize = 14f; setPadding(dp(14), 0, dp(14), 0); setTextColor(getColor(R.color.text_main)); background = getDrawable(R.drawable.bg_form_field) }
         val searchBox = LinearLayout(this).apply { setPadding(dp(16), dp(10), dp(16), dp(8)); addView(search, LinearLayout.LayoutParams(-1, dp(48))); setBackgroundColor(getColor(R.color.surface)) }
@@ -840,12 +844,12 @@ class MainActivity : AppCompatActivity() {
         val count = TextView(this).apply { textSize = 12f; setTextColor(getColor(R.color.text_secondary)); setPadding(0, dp(10), 0, dp(6)) }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(20), 0, dp(8)) }
         header.addView(title("সব পণ্য"), LinearLayout.LayoutParams(0, -2, 1f))
-        val filter = TextView(this).apply { text = "☷  ফিল্টার / সাজান"; textSize = 12f; setTextColor(getColor(R.color.gold_dark)); setPadding(dp(12), dp(9), dp(12), dp(9)); background = android.graphics.drawable.GradientDrawable().apply { setColor(getColor(R.color.surface)); cornerRadius = dp(12).toFloat(); setStroke(dp(1), getColor(R.color.border)) } }
+        val filter = TextView(this).apply { text = "ফিল্টার / সাজান"; textSize = 12f; setTextColor(getColor(R.color.gold_dark)); setPadding(dp(12), dp(9), dp(12), dp(9)); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_action_filter, 0, 0, 0); compoundDrawablePadding = dp(6); background = android.graphics.drawable.GradientDrawable().apply { setColor(getColor(R.color.surface)); cornerRadius = dp(12).toFloat(); setStroke(dp(1), getColor(R.color.border)) } }
         header.addView(filter); body.addView(header); body.addView(count)
         val grid = WrapContentRecyclerView(this).apply { layoutManager = GridLayoutManager(this@MainActivity, 2); isNestedScrollingEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER }
         val catalogProductAdapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
         grid.adapter = catalogProductAdapter; body.addView(grid)
-        val more = android.widget.Button(this).apply { text = "আরও পণ্য দেখুন"; setTextColor(getColor(android.R.color.white)); backgroundTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.gold)) }; body.addView(more)
+        val more = android.widget.Button(this).apply { text = "আরও পণ্য দেখুন"; styleActionButton(this, true); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_action_more_products, 0, 0, 0); compoundDrawablePadding = dp(7) }; body.addView(more)
         var query = ""; var rows: List<JSONObject> = emptyList(); var shown = productPageSize
         fun refresh() {
             categoryRow.removeAllViews()
@@ -1935,6 +1939,7 @@ class MainActivity : AppCompatActivity() {
             "লগআউট" in value -> R.drawable.ic_action_logout
             "হোমে ফিরুন" in value || "হোম" == value -> R.drawable.ic_nav_home
             "ফিল্টার" in value || "সাজান" in value -> R.drawable.ic_action_filter
+            "আরও পণ্য" in value -> R.drawable.ic_action_more_products
             "রিসেট" in value || "রিফ্রেশ" in value -> R.drawable.ic_action_refresh
             else -> 0
         }
