@@ -2228,7 +2228,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
             val comment=text.text.toString().trim()
             if(comment.isBlank()){toast("রিভিউ লিখুন");return@setOnClickListener}
             lifecycleScope.launch{runCatching{
-                api.rpc("submit_review_atomic",JSONObject().put("p_product_id",p.optString("id")).put("p_user_name",userData.optString("name","গ্রাহক")).put("p_rating",rating.rating.toDouble()).put("p_text",comment))
+                featureContainer.submitReview(p.optString("id"), rating.rating.toInt(), comment)
                 toast("রিভিউ জমা হয়েছে");dialog.dismiss()
                 val reviewView = activeReviewView
                 if (reviewView != null && activeReviewProductId == p.optString("id")) loadProductReviews(p.optString("id"), reviewView)
