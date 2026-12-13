@@ -128,8 +128,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private var catalogDataChanged: (() -> Unit)? = null
     private val productSelectQuery = "select=id,title,price,old_price,brand,description,category_id,category_review_status,stock,image_url,image_gallery,sizes,colors,variant_stock,is_flash_sale,flash_ends_at,avg_rating,review_count,is_active,created_at&order=created_at.desc,id.asc"
     private var lastBackPressedAt = 0L
-    private var isOrderSubmitting = false
-    private var isAuthSubmitting = false
     private var profileDialog: AlertDialog? = null
     private var activeMainTab = "home"
     private var activePageBack: (() -> Unit)? = null
@@ -1851,41 +1849,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         openCheckoutFeature()
     }
 
-    private suspend fun placeOrder(name:String,phone:String,address:String,notes:String,zone:String,method:String,trx:String,couponCode:String,submitButton:Button) {
-        if (isOrderSubmitting) return
-        isOrderSubmitting = true
-        submitButton.isEnabled = false
-        submitButton.text = "অর্ডার হচ্ছে…" 
-        try {
-            if (settings.optBoolean("maintenance", false)) { toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে"); return }
-            if (!toggles.optBoolean("f_s_guest_checkout", true) && api.userId == null) { toast("অর্ডার করতে আগে লগইন করুন"); return }
-            if (api.userId != null && userData.optBoolean("is_blocked", false)) { toast("আপনার অ্যাকাউন্ট ব্লক করা হয়েছে"); return }
-            if (method == "cod" && !settings.optBoolean("cod_on", true)) { toast("ক্যাশ অন ডেলিভারি বন্ধ আছে"); return }
-            if (method == "bkash" && (!settings.optBoolean("bkash_on", true) || settings.optString("bkash").isBlank())) { toast("বিকাশ পেমেন্ট বর্তমানে চালু নেই"); return }
-            if (method == "nagad" && (!settings.optBoolean("nagad_on", true) || settings.optString("nagad").isBlank())) { toast("নগদ পেমেন্ট বর্তমানে চালু নেই"); return }
-            val sub=subtotal();var discount=0.0
-            if(couponCode.isNotBlank()){val cs=api.select("coupons","select=*&code=eq.${Uri.encode(couponCode)}&is_active=eq.true");if(cs.length()==0){toast("কুপন সঠিক নয় বা বন্ধ");return};val c=cs.getJSONObject(0);if(sub<c.optDouble("min_order",0.0)){toast("এই কুপনের ন্যূনতম অর্ডার ৳${money(c.optDouble("min_order"))}");return};val usageLimit=c.optInt("usage_limit",0);if(usageLimit>0&&usageLimit<=c.optInt("used_count",0)){toast("কুপনের ব্যবহার সীমা শেষ");return};val exp=c.optString("expires_at");if(exp.isNotBlank()&&(parseIsoMillis(exp)?.let{it<System.currentTimeMillis()} ?: (exp.take(19)<SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US).format(Date())))){toast("কুপনের মেয়াদ শেষ");return};discount=couponDiscount(couponCode,sub,c)}
-            val after=(sub-discount).coerceAtLeast(0.0);val free=settings.optDouble("free_delivery_threshold",0.0)>0&&after>=settings.optDouble("free_delivery_threshold",0.0);val del=if(free)0.0 else settings.optDouble(if(zone=="in")"del_in" else "del_out",if(zone=="in")60.0 else 120.0);val tax=(after*settings.optDouble("tax",0.0)/100.0).roundToInt().toDouble();val total=after+del+tax
-            if(total<settings.optDouble("min_order",0.0)){toast("ন্যূনতম অর্ডার ৳${money(settings.optDouble("min_order"))}");return}
-            val items=JSONArray();cart.values.forEach{items.put(JSONObject().put("id",it.product.optString("id")).put("qty",it.qty).put("selectedSize",it.size).put("selectedColor",it.color))}
-            val payload=JSONObject().put("p_customer_name",name).put("p_phone",phone).put("p_address",address).put("p_notes",notes).put("p_delivery_zone",zone).put("p_delivery_charge",del).put("p_tax",tax).put("p_payment_method",method).put("p_trx_id",trx).put("p_coupon_code",couponCode).put("p_items",items)
-            val result=api.rpc("place_order_with_guest_token",payload);val response=JSONObject(result);val orderId=response.optString("order_id");val accessToken=response.optString("access_token")
-            if (api.userId == null && orderId.isNotBlank()) {
-                if (accessToken.isNotBlank()) guestOrderTokens[orderId] = accessToken
-                guestOrderIds.remove(orderId)
-                guestOrderIds.add(0, orderId)
-                while (guestOrderIds.size > 15) { val removed = guestOrderIds.removeAt(guestOrderIds.lastIndex); guestOrderTokens.remove(removed) }
-            }
-            cart.clear();appliedCoupon="";discountPreview=0.0;saveLocal();if(api.userId!=null)refreshUserData()
-            showOrderSuccess(orderId)
-        }catch(e:Exception){toast("অর্ডার করা যায়নি: ${e.message}")} finally {
-            isOrderSubmitting = false
-            submitButton.isEnabled = true
-            submitButton.text = "অর্ডার নিশ্চিত করুন"
-        }
-    }
-
-    private fun openWhatsApp(name:String,phone:String,address:String,notes:String) {
+        private fun openWhatsApp(name:String,phone:String,address:String,notes:String) {
         if (settings.optBoolean("maintenance", false)) { toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে"); return }
         if (!toggles.optBoolean("f_s_wa_checkout", true)) { toast("WhatsApp checkout Admin থেকে বন্ধ রাখা হয়েছে"); return }
         val number=settings.optString("whatsapp").ifBlank{settings.optString("phone")}.filter{it.isDigit()};if(number.isBlank()){toast("WhatsApp নম্বর সেট করা নেই");return}
@@ -2229,8 +2193,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private fun callHelpline(){ val phone=settings.optString("phone","01937175424").filter{it.isDigit()}; runCatching { startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:$phone"))) }.onFailure { toast("ফোন অ্যাপ খোলা যায়নি") } }
     private fun showPolicy(key:String,title:String){ AlertDialog.Builder(this).setTitle(title).setMessage(settings.optString(key).ifBlank{"তথ্য পাওয়া যায়নি"}).setPositiveButton("বন্ধ",null).show() }
 
-    private fun editProfile(){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)};val name=EditText(this).apply{hint="নাম";inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS;setText(userData.optString("name"));styleFormField(this)};val phone=EditText(this).apply{hint="মোবাইল";inputType=InputType.TYPE_CLASS_PHONE;filters=arrayOf(android.text.InputFilter.LengthFilter(11));setText(userData.optString("phone"));styleFormField(this)};val address=EditText(this).apply{hint="ঠিকানা";minLines=2;setText(userData.optString("address"));styleFormField(this)};box.addView(name);box.addView(phone);box.addView(address);val d=AlertDialog.Builder(this).setTitle("প্রোফাইল আপডেট").setView(box).setPositiveButton("সংরক্ষণ",null).setNegativeButton("বাতিল",null).create();d.setOnShowListener{styleDialogButtons(d);d.getButton(-1).setOnClickListener{val ph=phone.text.toString().filter{it.isDigit()};if(!Regex("^01[3-9][0-9]{8}$").matches(ph)){toast("সঠিক ১১ ডিজিটের ফোন দিন");return@setOnClickListener};lifecycleScope.launch{runCatching{api.update("users","id=eq.${api.userId}",JSONObject().put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim()));userData.put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim());d.dismiss();toast("প্রোফাইল আপডেট হয়েছে")}.onFailure{toast("আপডেট হয়নি: ${it.message}")}}}};d.show()}
-    private fun showOrderSuccess(orderId: String) {
+        private fun showOrderSuccess(orderId: String) {
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(28, 28, 28, 28) }
         content.addView(TextView(this).apply { text = "✓"; textSize = 54f; gravity = Gravity.CENTER; setTextColor(getColor(R.color.success)) })
         content.addView(TextView(this).apply { text = "আপনার অর্ডার গ্রহণ করা হয়েছে"; textSize = 20f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(getColor(R.color.text_main)); setPadding(0, 12, 0, 8) })
@@ -2254,30 +2217,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         }
     }
 
-    private fun doAuth(email:String,password:String,name:String,phone:String,signup:Boolean,submit:Button){
-        if(isAuthSubmitting)return
-        val cleanEmail=email.trim()
-        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()){toast("সঠিক ইমেইল ঠিকানা দিন");return}
-        if(password.isBlank()){toast("পাসওয়ার্ড লিখুন");return}
-        isAuthSubmitting=true
-        submit.isEnabled=false
-        lifecycleScope.launch {
-            runCatching {
-                if(signup){
-                    if(name.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(phone.filter{it.isDigit()}))throw IllegalArgumentException("নাম ও সঠিক ১১ ডিজিটের ফোন দিন")
-                    if(password.length<6)throw IllegalArgumentException("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে")
-                    api.signUp(cleanEmail,password,name.trim(),phone.filter{it.isDigit()})
-                } else api.signIn(cleanEmail,password)
-                refreshUserData()
-                toast(if(signup)"অ্যাকাউন্ট তৈরি হয়েছে" else "লগইন সফল")
-                showProfile()
-            }.onFailure{toast(it.message?: "লগইন ব্যর্থ")}
-            isAuthSubmitting=false
-            submit.isEnabled=true
-            submit.text=if(signup)"রেজিস্ট্রেশন করুন" else "লগইন করুন"
-        }
-    }
-    private fun openReview(p:JSONObject){
+        private fun openReview(p:JSONObject){
         if(api.userId==null){showAuth();return}
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)}
         val rating=RatingBar(this).apply{numStars=5;stepSize=1f;rating=5f}
