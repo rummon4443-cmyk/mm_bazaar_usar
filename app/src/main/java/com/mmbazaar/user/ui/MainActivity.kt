@@ -932,7 +932,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun applyFilter(keepDisplayedCount: Boolean = false) {
         val q = b.etSearch.text?.toString()?.trim().orEmpty()
-        val tokens = smartSearchTokens(q)
         val requestVersion = ++searchRequestVersion
         val productSnapshot = products.toList()
         val categorySnapshot = categories.toList()
