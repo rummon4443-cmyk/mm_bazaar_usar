@@ -81,6 +81,7 @@ class MainActivity : AppCompatActivity() {
     private var homeShownCount = 20
     private var lastBackPressedAt = 0L
     private var isOrderSubmitting = false
+    private var isAuthSubmitting = false
     private var initialDeepLinkHandled = false
     private var maintenanceDialog: AlertDialog? = null
     private val bannerSlideHandler = Handler(Looper.getMainLooper())
@@ -957,7 +958,7 @@ class MainActivity : AppCompatActivity() {
             styleFormField(this)
             form.addView(this, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,5,0,9) })
         }
-        val name=field("আপনার নাম");val phone=field("মোবাইল নম্বর (01XXXXXXXXX)",InputType.TYPE_CLASS_PHONE);val address=field("সম্পূর্ণ ঠিকানা");val notes=field("অর্ডার নোট (ঐচ্ছিক)");val coupon=field("কুপন কোড (ঐচ্ছিক)").apply{setText(appliedCoupon)}
+        val name=field("আপনার নাম");val phone=field("মোবাইল নম্বর (01XXXXXXXXX)",InputType.TYPE_CLASS_PHONE).apply{filters=arrayOf(android.text.InputFilter.LengthFilter(11))};val address=field("সম্পূর্ণ ঠিকানা").apply{minLines=2;gravity=Gravity.TOP};val notes=field("অর্ডার নোট (ঐচ্ছিক)").apply{minLines=2;gravity=Gravity.TOP};val coupon=field("কুপন কোড (ঐচ্ছিক)").apply{setText(appliedCoupon);filters=arrayOf(android.text.InputFilter.AllCaps())}
         val applyCouponButton=Button(this).apply{text="কুপন প্রয়োগ করুন";styleActionButton(this,false)};form.addView(applyCouponButton)
         if(api.userId!=null){name.setText(userData.optString("name"));phone.setText(userData.optString("phone"));address.setText(userData.optString("address"))}
         val zone=Spinner(this);zone.adapter=spinnerAdapter(listOf("ঢাকার ভিতরে","ঢাকার বাইরে"));styleSpinner(zone);form.addView(label("ডেলিভারি এলাকা"));form.addView(zone)
@@ -1018,6 +1019,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private suspend fun placeOrder(name:String,phone:String,address:String,notes:String,zone:String,method:String,trx:String,couponCode:String,dialog:AlertDialog) {
+        if (isOrderSubmitting) return
+        isOrderSubmitting = true
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply { isEnabled = false; text = "অর্ডার হচ্ছে…" }
         try {
             if (settings.optBoolean("maintenance", false)) { toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে"); return }
             if (!toggles.optBoolean("f_s_guest_checkout", true) && api.userId == null) { toast("অর্ডার করতে আগে লগইন করুন"); return }
@@ -1040,7 +1044,10 @@ class MainActivity : AppCompatActivity() {
             }
             cart.clear();appliedCoupon="";discountPreview=0.0;saveLocal();dialog.dismiss();if(api.userId!=null)refreshUserData()
             AlertDialog.Builder(this).setTitle("অর্ডার সফল হয়েছে").setMessage("আপনার অর্ডার গ্রহণ করা হয়েছে।\nঅর্ডার আইডি: ${orderId.take(18)}").setPositiveButton("আমার অর্ডার"){_,_->showOrders()}.setNegativeButton("ঠিক আছে",null).show()
-        }catch(e:Exception){toast("অর্ডার করা যায়নি: ${e.message}")}
+        }catch(e:Exception){toast("অর্ডার করা যায়নি: ${e.message}")} finally {
+            isOrderSubmitting = false
+            if (dialog.isShowing) dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply { isEnabled = true; text = "অর্ডার নিশ্চিত করুন" }
+        }
     }
 
     private fun openWhatsApp(name:String,phone:String,address:String,notes:String) {
@@ -1400,8 +1407,8 @@ class MainActivity : AppCompatActivity() {
         }
         var signupMode = false
         val name = EditText(this).apply { hint = "নাম (নতুন অ্যাকাউন্ট)"; visibility = View.GONE; styleFormField(this) }
-        val phone = EditText(this).apply { hint = "মোবাইল (নতুন অ্যাকাউন্ট)"; inputType = InputType.TYPE_CLASS_PHONE; visibility = View.GONE; styleFormField(this) }
-        val email = EditText(this).apply { hint = "ইমেইল"; inputType = 33; styleFormField(this) }
+        val phone = EditText(this).apply { hint = "মোবাইল (নতুন অ্যাকাউন্ট)"; inputType = InputType.TYPE_CLASS_PHONE; filters = arrayOf(android.text.InputFilter.LengthFilter(11)); visibility = View.GONE; styleFormField(this) }
+        val email = EditText(this).apply { hint = "ইমেইল"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS; styleFormField(this) }
         val pass = EditText(this).apply { hint = "পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"; inputType = 129; styleFormField(this) }
         val forgot = TextView(this).apply {
             text = "পাসওয়ার্ড ভুলে গেছেন?"
@@ -1439,7 +1446,7 @@ class MainActivity : AppCompatActivity() {
         }
         dialog.show()
     }
-    private fun doAuth(email:String,password:String,name:String,phone:String,signup:Boolean,d:AlertDialog){lifecycleScope.launch{runCatching{if(signup){if(name.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(phone.filter{it.isDigit()}))throw IllegalArgumentException("নাম ও সঠিক ১১ ডিজিটের ফোন দিন");if(password.length<6)throw IllegalArgumentException("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে");api.signUp(email.trim(),password,name.trim(),phone.filter{it.isDigit()})}else api.signIn(email.trim(),password);d.dismiss();refreshUserData();toast(if(signup)"অ্যাকাউন্ট তৈরি হয়েছে" else "লগইন সফল");showProfile()}.onFailure{toast(it.message?:"লগইন ব্যর্থ")}}}
+    private fun doAuth(email:String,password:String,name:String,phone:String,signup:Boolean,d:AlertDialog){if(isAuthSubmitting)return;val cleanEmail=email.trim();if(!android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()){toast("সঠিক ইমেইল ঠিকানা দিন");return};if(password.isBlank()){toast("পাসওয়ার্ড লিখুন");return};isAuthSubmitting=true;d.getButton(AlertDialog.BUTTON_POSITIVE)?.apply{isEnabled=false;text=if(signup)"অ্যাকাউন্ট তৈরি হচ্ছে…" else "লগইন হচ্ছে…"};lifecycleScope.launch{runCatching{if(signup){if(name.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(phone.filter{it.isDigit()}))throw IllegalArgumentException("নাম ও সঠিক ১১ ডিজিটের ফোন দিন");if(password.length<6)throw IllegalArgumentException("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে");api.signUp(cleanEmail,password,name.trim(),phone.filter{it.isDigit()})}else api.signIn(cleanEmail,password);d.dismiss();refreshUserData();toast(if(signup)"অ্যাকাউন্ট তৈরি হয়েছে" else "লগইন সফল");showProfile()}.onFailure{toast(it.message?:"লগইন ব্যর্থ")};isAuthSubmitting=false;if(d.isShowing)d.getButton(AlertDialog.BUTTON_POSITIVE)?.apply{isEnabled=true;text=if(signup)"রেজিস্ট্রেশন করুন" else "লগইন করুন"}}}
     private fun openReview(p:JSONObject){
         if(api.userId==null){showAuth();return}
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)}
