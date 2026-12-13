@@ -947,21 +947,15 @@ class MainActivity : AppCompatActivity() {
         root.addView(ring, FrameLayout.LayoutParams(dp(132), dp(132), Gravity.END or Gravity.CENTER_VERTICAL).apply {
             rightMargin = dp(18)
         })
-        val monogram = TextView(this).apply {
-            text = "MM"
-            gravity = Gravity.CENTER
-            textSize = 29f
-            letterSpacing = 0.04f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(palette[0])
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(accent)
-            }
-            elevation = dp(5).toFloat()
+        // Use the actual MM BAZAAR logo as a subtle watermark instead of a text monogram.
+        val logoWatermark = android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.mm_logo)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            imageAlpha = 52
+            contentDescription = null
         }
-        root.addView(monogram, FrameLayout.LayoutParams(dp(82), dp(82), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-            rightMargin = dp(42)
+        root.addView(logoWatermark, FrameLayout.LayoutParams(dp(122), dp(122), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            rightMargin = dp(22)
         })
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -969,9 +963,9 @@ class MainActivity : AppCompatActivity() {
             setPadding(dp(18), dp(12), dp(112), dp(23))
         }
         val brand = TextView(this).apply {
-            text = "MM BAZAAR  •  OFFICIAL"
-            textSize = 9f
-            letterSpacing = 0.13f
+            text = "MM BAZAAR"
+            textSize = 11f
+            letterSpacing = 0.16f
             setTextColor(accent)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
