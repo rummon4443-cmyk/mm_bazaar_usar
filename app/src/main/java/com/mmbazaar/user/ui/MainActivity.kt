@@ -747,7 +747,7 @@ class MainActivity : AppCompatActivity() {
             ).apply { cornerRadius = dp(14).toFloat() }
             isClickable = true
             isFocusable = true
-            contentDescription = "বিজ্ঞাপন: \${ad.optString("title")}"
+            contentDescription = "বিজ্ঞাপন: " + ad.optString("title")
         }
         val copy = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
