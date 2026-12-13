@@ -29,6 +29,7 @@ class SupabaseOrdersRepository(private val supabase: Supabase) : OrdersRepositor
     }
 
     override suspend fun getOrder(orderId: String): OrderDetails? {
+        if (supabase.userId.isNullOrBlank()) return null
         val rows = supabase.selectAll("rpc/get_my_orders_safe", "select=*")
         for (index in 0 until rows.length()) {
             val row = rows.optJSONObject(index) ?: continue
