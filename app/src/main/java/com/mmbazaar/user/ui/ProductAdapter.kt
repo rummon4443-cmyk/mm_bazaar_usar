@@ -1,11 +1,13 @@
 package com.mmbazaar.user.ui
 
+import android.app.ActivityManager
 import android.graphics.Paint
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
+import coil.dispose
 import com.mmbazaar.user.R
 import com.mmbazaar.user.databinding.ItemProductBinding
 import org.json.JSONObject
@@ -23,7 +25,13 @@ class ProductAdapter(
     private val showWishlist: () -> Boolean = { true }
 ) : RecyclerView.Adapter<ProductAdapter.Holder>() {
 
+    private var imageSizePx = 0
+
+    init { setHasStableIds(true) }
+
     inner class Holder(val b: ItemProductBinding) : RecyclerView.ViewHolder(b.root)
+
+    override fun getItemId(position: Int): Long = products[position].optString("id").hashCode().toLong()
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val binding = ItemProductBinding.inflate(
@@ -115,8 +123,13 @@ class ProductAdapter(
             .ifBlank { product.optString("imageUrl") }
             .takeIf { it.isNotBlank() }
         holder.b.ivProduct.contentDescription = "${title} এর ছবি"
+        if (imageSizePx == 0) {
+            val manager = holder.itemView.context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? ActivityManager
+            imageSizePx = if (manager?.isLowRamDevice == true) 200 else 320
+        }
         holder.b.ivProduct.load(imageUrl) {
-            crossfade(true)
+            size(imageSizePx, imageSizePx)
+            crossfade(false)
             placeholder(R.drawable.bg_card)
             error(R.drawable.bg_card)
         }
@@ -170,11 +183,24 @@ class ProductAdapter(
         }
     }
 
+    override fun onViewRecycled(holder: Holder) {
+        holder.b.ivProduct.dispose()
+        holder.b.ivProduct.setImageDrawable(null)
+        super.onViewRecycled(holder)
+    }
+
     private fun money(value: Double): String = String.format(Locale.US, "%,.0f", value)
 
     fun replace(list: List<JSONObject>) {
         products.clear()
         products.addAll(list)
         notifyDataSetChanged()
+    }
+
+    fun append(list: List<JSONObject>) {
+        if (list.isEmpty()) return
+        val start = products.size
+        products.addAll(list)
+        notifyItemRangeInserted(start, list.size)
     }
 }
