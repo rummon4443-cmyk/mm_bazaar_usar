@@ -219,6 +219,8 @@ class MainActivity : AppCompatActivity() {
         b.swipeRefresh.isRefreshing = false
         b.swipeRefresh.isEnabled = false
         b.swipeRefresh.visibility = View.GONE
+        b.homeSearchBar.visibility = View.GONE
+        b.homeSearchHistory.visibility = View.GONE
         b.pageHost.removeAllViews()
         if (view.parent is android.view.ViewGroup) {
             (view.parent as android.view.ViewGroup).removeView(view)
@@ -244,6 +246,8 @@ class MainActivity : AppCompatActivity() {
         b.swipeRefresh.visibility = View.VISIBLE
         b.swipeRefresh.isRefreshing = false
         b.swipeRefresh.isEnabled = true
+        b.homeSearchBar.visibility = View.VISIBLE
+        b.homeSearchHistory.visibility = View.VISIBLE
         activeMainTab = "home"
         activePageBack = null
         categoryFilter = "all"
