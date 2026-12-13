@@ -210,7 +210,7 @@ class MainActivity : AppCompatActivity() {
         b.swipeRefresh.isRefreshing = false
         b.swipeRefresh.isEnabled = tab == "home"
         b.swipeRefresh.removeAllViews()
-        b.swipeRefresh.addView(view, androidx.swiperefreshlayout.widget.SwipeRefreshLayout.LayoutParams(-1, -1))
+        b.swipeRefresh.addView(view, android.view.ViewGroup.LayoutParams(-1, -1))
         activeMainTab = tab
         val selected = getColor(R.color.gold)
         val normal = getColor(R.color.text_secondary)
@@ -223,7 +223,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun showHomeTab() {
         b.swipeRefresh.removeAllViews()
-        b.swipeRefresh.addView(b.mainScroll, androidx.swiperefreshlayout.widget.SwipeRefreshLayout.LayoutParams(-1, -1))
+        b.swipeRefresh.addView(b.mainScroll, android.view.ViewGroup.LayoutParams(-1, -1))
         b.swipeRefresh.isEnabled = true
         activeMainTab = "home"
         categoryFilter = "all"
