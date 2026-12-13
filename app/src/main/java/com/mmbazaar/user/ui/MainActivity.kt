@@ -47,6 +47,11 @@ import com.mmbazaar.user.catalog.ui.CatalogViewModelFactoryOwner
 import com.mmbazaar.user.productdetails.ui.ProductDetailsViewModelFactoryOwner
 import com.mmbazaar.user.cart.ui.CartViewModelFactoryOwner
 import com.mmbazaar.user.wishlist.ui.WishlistViewModelFactoryOwner
+import com.mmbazaar.user.home.ui.HomeViewModelFactoryOwner
+import com.mmbazaar.user.account.ui.AccountViewModelFactoryOwner
+import com.mmbazaar.user.reviews.ui.ReviewsViewModelFactoryOwner
+import com.mmbazaar.user.notifications.ui.NotificationsViewModelFactoryOwner
+import com.mmbazaar.user.support.ui.SupportViewModelFactoryOwner
 import com.mmbazaar.user.core.network.StoreRealtime
 import com.mmbazaar.user.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
@@ -61,7 +66,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Fully native Kotlin/XML customer UI. No WebView is used. */
-class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner {
+class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner {
     companion object { private const val VOICE_SEARCH_REQUEST = 731 }
     private lateinit var b: ActivityMainBinding
     private lateinit var api: Supabase
@@ -135,6 +140,11 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     override fun wishlistViewModelFactory() = featureContainer.wishlistViewModelFactory()
     override fun ordersViewModelFactory() = featureContainer.ordersViewModelFactory()
     override fun checkoutViewModelFactory() = featureContainer.checkoutViewModelFactory()
+    override fun homeViewModelFactory() = featureContainer.homeViewModelFactory()
+    override fun accountViewModelFactory() = featureContainer.accountViewModelFactory()
+    override fun reviewsViewModelFactory() = featureContainer.reviewsViewModelFactory()
+    override fun notificationsViewModelFactory() = featureContainer.notificationsViewModelFactory()
+    override fun supportViewModelFactory() = featureContainer.supportViewModelFactory()
 
     override fun isCheckoutWhatsAppEnabled(): Boolean =
         toggles.optBoolean("f_s_wa_checkout", true) &&
