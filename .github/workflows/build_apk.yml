@@ -32,11 +32,11 @@ jobs:
       - name: Rename APK
         run: |
           mkdir -p release
-          cp app/build/outputs/apk/debug/app-debug.apk release/MM_BAZAAR.APK
+          cp app/build/outputs/apk/debug/app-debug.apk release/MM-BAZAAR.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: MM-BAZAAR-User-Debug-APK
+          name: MM-BAZAAR-APK
           path: release/MM_BAZAAR.APK
           if-no-files-found: error
