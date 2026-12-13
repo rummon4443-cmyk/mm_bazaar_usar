@@ -140,6 +140,12 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         toggles.optBoolean("f_s_wa_checkout", true) &&
             settings.optString("whatsapp", settings.optString("phone")).filter(Char::isDigit).length >= 10
 
+    override fun availablePaymentCodes(): List<String> = buildList {
+        if (settings.optBoolean("cod_on", true)) add("cod")
+        if (settings.optBoolean("bkash_on", true) && settings.optString("bkash").isNotBlank()) add("bkash")
+        if (settings.optBoolean("nagad_on", true) && settings.optString("nagad").isNotBlank()) add("nagad")
+    }
+
     override fun paymentNumberFor(paymentCode: String): String? = when (paymentCode) {
         "bkash" -> settings.optString("bkash").takeIf(String::isNotBlank)
         "nagad" -> settings.optString("nagad").takeIf(String::isNotBlank)
