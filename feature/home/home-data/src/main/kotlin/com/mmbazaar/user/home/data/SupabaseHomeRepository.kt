@@ -2,16 +2,91 @@ package com.mmbazaar.user.home.data
 
 import com.mmbazaar.user.core.network.Supabase
 import com.mmbazaar.user.home.*
+import org.json.JSONArray
+import org.json.JSONObject
 
-class SupabaseHomeRepository(private val api:Supabase):HomeRepository {
- override suspend fun load():HomeContent {
-  val banners=api.select("banners","select=*&order=sort_order.asc")
-  val products=api.select("products","select=*&order=created_at.desc&limit=20")
-  val categories=api.select("categories","select=*&order=sort_order.asc")
-  return HomeContent(
-   (0 until banners.length()).mapNotNull { i -> banners.optJSONObject(i)?.takeIf { it.optBoolean("is_active",true) }?.let { HomeBanner(it.optString("id"),it.optString("image_url"),it.optString("title"),it.optString("subtitle")) } },
-   (0 until products.length()).mapNotNull { i -> products.optJSONObject(i)?.takeIf { it.optBoolean("is_active",true) }?.let { HomeProduct(it.optString("id"),it.optString("title"),it.optDouble("price"),it.optString("image_url"),it.optString("category_id").takeIf(String::isNotBlank)) } },
-   (0 until categories.length()).mapNotNull { i -> categories.optJSONObject(i)?.takeIf { it.optBoolean("is_active",true) }?.let { HomeCategory(it.optString("id"),it.optString("name"),it.optString("image_url")) } }
-  )
- }
+class SupabaseHomeRepository(private val api: Supabase) : HomeRepository {
+    override suspend fun load(): HomeContent {
+        val banners = api.select("banners", "select=*&order=sort_order.asc")
+        val categories = api.select("categories", "select=*&order=sort_order.asc")
+        val products = api.selectPage(
+            "products",
+            "select=id,title,price,old_price,brand,description,category_id,category_review_status,stock,image_url,image_gallery,sizes,colors,variant_stock,is_flash_sale,flash_ends_at,avg_rating,review_count,is_active,created_at&order=created_at.desc,id.asc",
+            0,
+            INITIAL_PRODUCT_PAGE_SIZE
+        )
+        return HomeContent(
+            banners = (0 until banners.length()).mapNotNull { index ->
+                banners.optJSONObject(index)?.let { row ->
+                    HomeBanner(
+                        id = row.optString("id"),
+                        imageUrl = row.optString("image_url"),
+                        title = row.optString("title"),
+                        linkUrl = row.optString("link_url"),
+                        sortOrder = row.optInt("sort_order"),
+                        isActive = row.optBoolean("is_active", true)
+                    )
+                }
+            },
+            featuredProducts = (0 until products.length()).mapNotNull { index ->
+                products.optJSONObject(index)?.toHomeProduct()
+            },
+            categories = (0 until categories.length()).mapNotNull { index ->
+                categories.optJSONObject(index)?.let { row ->
+                    HomeCategory(
+                        id = row.optString("id"),
+                        name = row.optString("name"),
+                        imageUrl = row.optString("image_url"),
+                        description = row.optString("description"),
+                        sortOrder = row.optInt("sort_order"),
+                        isActive = row.optBoolean("is_active", true)
+                    )
+                }
+            }
+        )
+    }
+
+    private fun JSONObject.toHomeProduct(): HomeProduct {
+        val variantObject = optJSONObject("variant_stock") ?: JSONObject()
+        val variants = buildMap {
+            val keys = variantObject.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                put(key, variantObject.optInt(key, 0))
+            }
+        }
+        return HomeProduct(
+            id = optString("id"),
+            title = optString("title"),
+            price = optDouble("price"),
+            oldPrice = optDouble("old_price"),
+            brand = optString("brand"),
+            description = optString("description"),
+            categoryId = optString("category_id"),
+            categoryReviewStatus = optString("category_review_status"),
+            stock = optInt("stock"),
+            imageUrl = optString("image_url"),
+            imageGallery = optJSONArray("image_gallery").toStringList(),
+            sizes = optJSONArray("sizes").toStringList(),
+            colors = optJSONArray("colors").toStringList(),
+            variantStock = variants,
+            isFlashSale = optBoolean("is_flash_sale"),
+            flashEndsAt = optString("flash_ends_at"),
+            averageRating = optDouble("avg_rating"),
+            reviewCount = optInt("review_count"),
+            isActive = optBoolean("is_active", true),
+            createdAt = optString("created_at")
+        )
+    }
+
+    private fun JSONArray?.toStringList(): List<String> {
+        if (this == null) return emptyList()
+        return (0 until length()).mapNotNull { index ->
+            optString(index).takeIf(String::isNotBlank)
+        }
+    }
+
+    private companion object {
+        const val INITIAL_PRODUCT_PAGE_SIZE = 40
+    }
 }
