@@ -41,6 +41,7 @@ import com.mmbazaar.user.di.UserFeatureContainer
 import com.mmbazaar.user.auth.ui.AuthViewModelFactoryOwner
 import com.mmbazaar.user.orders.ui.OrdersViewModelFactoryOwner
 import com.mmbazaar.user.checkout.ui.CheckoutViewModelFactoryOwner
+import com.mmbazaar.user.checkout.ui.CheckoutFragment
 import com.mmbazaar.user.catalog.ui.CatalogViewModelFactoryOwner
 import com.mmbazaar.user.productdetails.ui.ProductDetailsViewModelFactoryOwner
 import com.mmbazaar.user.cart.ui.CartViewModelFactoryOwner
@@ -179,6 +180,28 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         createChatNotificationChannel()
         featureContainer = UserFeatureContainer(this)
         api = featureContainer.supabase
+        supportFragmentManager.setFragmentResultListener(CheckoutFragment.RESULT_ORDER, this) { _, result ->
+            val orderId = result.getString(CheckoutFragment.KEY_ORDER_ID).orEmpty()
+            if (orderId.isNotBlank()) {
+                val guestToken = result.getString(CheckoutFragment.KEY_GUEST_TOKEN).orEmpty()
+                if (api.userId == null) {
+                    if (guestToken.isNotBlank()) guestOrderTokens[orderId] = guestToken
+                    guestOrderIds.remove(orderId)
+                    guestOrderIds.add(0, orderId)
+                    while (guestOrderIds.size > 15) {
+                        val removed = guestOrderIds.removeAt(guestOrderIds.lastIndex)
+                        guestOrderTokens.remove(removed)
+                    }
+                }
+                cart.clear()
+                appliedCoupon = ""
+                discountPreview = 0.0
+                saveLocal()
+                if (api.userId != null) refreshUserData()
+                supportFragmentManager.popBackStackImmediate()
+                showOrderSuccess(orderId)
+            }
+        }
         restoreLocal()
         productAdapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
         categoryAdapter = CategoryAdapter(mutableListOf(), ::filterCategory)
@@ -1710,10 +1733,53 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private fun couponDiscount(code:String, sub:Double, c:JSONObject):Double { var d=if(c.optString("type")=="percent") (sub*c.optDouble("value")/100.0).roundToInt().toDouble() else c.optDouble("value"); if(c.has("max_discount")&&!c.isNull("max_discount")) d=minOf(d,c.optDouble("max_discount")); return d.coerceIn(0.0,sub) }
     private fun totals():Triple<Double,Double,Double> { val sub=subtotal(); val discount=if(appliedCoupon.isBlank())0.0 else discountPreview; val after=(sub-discount).coerceAtLeast(0.0); val free=settings.optDouble("free_delivery_threshold",0.0)>0&&after>=settings.optDouble("free_delivery_threshold",0.0); val delivery=if(free)0.0 else settings.optDouble(if(currentZone=="in")"del_in" else "del_out",if(currentZone=="in")60.0 else 120.0); val tax=(after*settings.optDouble("tax",0.0)/100.0).roundToInt().toDouble(); return Triple(delivery,tax,after+delivery+tax) }
 
+    private fun openCheckoutFeature() {
+        val lines = JSONArray().apply {
+            cart.values.forEach { line ->
+                put(
+                    JSONObject()
+                        .put("id", line.product.optString("id"))
+                        .put("title", line.product.optString("title"))
+                        .put("price", line.product.optDouble("price"))
+                        .put("qty", line.qty)
+                        .put("size", line.size)
+                        .put("color", line.color)
+                )
+            }
+        }
+        val fragment = CheckoutFragment().apply {
+            arguments = Bundle().apply {
+                putString(CheckoutFragment.ARG_LINES, lines.toString())
+                putString(CheckoutFragment.ARG_NAME, userData.optString("name"))
+                putString(CheckoutFragment.ARG_PHONE, userData.optString("phone"))
+                putString(CheckoutFragment.ARG_ADDRESS, userData.optString("address"))
+            }
+        }
+        b.swipeRefresh.isRefreshing = false
+        b.swipeRefresh.isEnabled = false
+        b.swipeRefresh.visibility = View.GONE
+        b.homeSearchBar.visibility = View.GONE
+        b.homeSearchHistory.visibility = View.GONE
+        b.pageHost.removeAllViews()
+        b.pageHost.visibility = View.VISIBLE
+        supportFragmentManager.beginTransaction()
+            .replace(b.pageHost.id, fragment, "checkout-feature")
+            .addToBackStack("checkout-feature")
+            .commit()
+        activeMainTab = "checkout"
+        activePageBack = {
+            supportFragmentManager.popBackStackImmediate()
+            showCart()
+        }
+        updateBottomNavigation("checkout")
+    }
+
     private fun showCheckout() {
         if (settings.optBoolean("maintenance", false)) { toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে"); return }
         if(cart.isEmpty())return
         if(!toggles.optBoolean("f_s_guest_checkout",true)&&api.userId==null){showAuth();return}
+        openCheckoutFeature()
+        return
         val form=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,12,20,12)}
         fun field(h:String,type:Int=InputType.TYPE_CLASS_TEXT):EditText=EditText(this).apply {
             hint=h
