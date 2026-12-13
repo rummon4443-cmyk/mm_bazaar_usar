@@ -430,7 +430,6 @@ class MainActivity : AppCompatActivity() {
             b.tvNotice.ellipsize = TextUtils.TruncateAt.MARQUEE
             b.tvNotice.marqueeRepeatLimit = -1
             b.tvNotice.isSelected = true
-            renderOffers()
             renderRecentlyViewed()
             b.tvStoreName.text = settings.optString("store_name", "MM BAZAAR").ifBlank { "MM BAZAAR" }
             b.tvStoreTagline.text = settings.optString("tagline").ifBlank { settings.optString("store_tagline").ifBlank { "আপনার বিশ্বস্ত শপ" } }
@@ -551,19 +550,6 @@ class MainActivity : AppCompatActivity() {
                         "${review.optString("user_name").ifBlank { "গ্রাহক" }}  $stars\n${review.optString("text")}$reply"
                     }
             }.onFailure { target.text = "রিভিউ লোড করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।" }
-        }
-    }
-
-    private fun renderOffers() {
-        val target = b.offerContainer; target.removeAllViews()
-        val defaults = listOf(Triple("offer1_icon", "offer1_title", "offer1_sub"), Triple("offer2_icon", "offer2_title", "offer2_sub"), Triple("offer3_icon", "offer3_title", "offer3_sub"))
-        defaults.forEachIndexed { i, keys ->
-            val defaultsText = listOf(Triple("🚚", "ফ্রি ডেলিভারি", "৳১০০০+ অর্ডারে"), Triple("🎁", "১০% ছাড়", "প্রথম অর্ডারে"), Triple("⚡", "ফ্ল্যাশ সেল", "বিশেষ অফার"))[i]
-            val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(14, 10, 14, 10); background = getDrawable(R.drawable.bg_card); layoutParams = LinearLayout.LayoutParams((resources.displayMetrics.widthPixels * .40f).toInt(), -2).apply { setMargins(6, 4, 6, 4) } }
-            card.addView(TextView(this).apply { text = settings.optString(keys.first, defaultsText.first); textSize = 20f })
-            card.addView(TextView(this).apply { text = settings.optString(keys.second, defaultsText.second); textSize = 13f; setTextColor(getColor(R.color.text_main)) })
-            card.addView(TextView(this).apply { text = settings.optString(keys.third, defaultsText.third); textSize = 11f; setTextColor(getColor(R.color.text_secondary)) })
-            target.addView(card)
         }
     }
 
