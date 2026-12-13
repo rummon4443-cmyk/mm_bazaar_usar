@@ -35,6 +35,7 @@ import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.mmbazaar.user.R
 import com.mmbazaar.user.catalog.CatalogFilterPolicy
+import com.mmbazaar.user.catalog.CatalogQuery
 import com.mmbazaar.user.catalog.CatalogProduct
 import com.mmbazaar.user.core.network.Supabase
 import com.mmbazaar.user.di.UserFeatureContainer
@@ -1145,16 +1146,16 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         val selectedSort = sortMode
         lifecycleScope.launch {
             val rankedIds = if (q.isNotBlank()) runCatching {
-                val args = JSONObject()
-                    .put("p_query", q)
-                    .put("p_limit", 500)
-                    .put("p_offset", 0)
-                    .put("p_category_id", if (selectedCategory == "all") JSONObject.NULL else selectedCategory)
-                    .put("p_min_price", if (selectedMinPrice > 0) selectedMinPrice else JSONObject.NULL)
-                    .put("p_max_price", if (selectedMaxPrice < Double.MAX_VALUE) selectedMaxPrice else JSONObject.NULL)
-                    .put("p_in_stock_only", stockOnly)
-                val rows = JSONArray(api.rpc("mmb_search_products", args))
-                (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.optString("product_id")?.takeIf(String::isNotBlank) }
+                featureContainer.getRankedCatalogProductIds(
+                    CatalogQuery(
+                        text = q,
+                        categoryId = selectedCategory,
+                        minPrice = selectedMinPrice,
+                        maxPrice = selectedMaxPrice,
+                        inStockOnly = stockOnly,
+                        sortMode = selectedSort
+                    )
+                )
             }.getOrNull() else null
             if (requestVersion != searchRequestVersion || isFinishing) return@launch
             val list = withContext(Dispatchers.Default) {
