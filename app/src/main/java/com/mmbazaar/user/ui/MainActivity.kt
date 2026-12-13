@@ -240,6 +240,29 @@ class MainActivity : AppCompatActivity() {
      * replacing SwipeRefreshLayout's child, which is not a general-purpose
      * screen container.
      */
+    private fun updateBottomNavigation(tab: String) {
+        val selectedColor = getColor(R.color.gold_dark)
+        val normalColor = getColor(R.color.text_secondary)
+        val items = listOf(
+            "home" to b.navHome,
+            "catalog" to b.navCatalog,
+            "wishlist" to b.navWishlist,
+            "profile" to b.navProfile
+        )
+        items.forEach { (key, view) ->
+            val active = tab == key
+            view.setTextColor(if (active) selectedColor else normalColor)
+            view.setBackgroundResource(if (active) R.drawable.bg_nav_item_selected else android.R.color.transparent)
+            view.alpha = if (active) 1f else 0.82f
+        }
+        b.navCart.setTextColor(android.graphics.Color.WHITE)
+        b.navCart.setBackgroundResource(R.drawable.bg_nav_cart_button)
+        b.navCart.alpha = 1f
+        b.navCart.elevation = dpForMainPage(if (tab == "cart") 10 else 7).toFloat()
+        b.navCart.scaleX = if (tab == "cart") 1.04f else 1f
+        b.navCart.scaleY = if (tab == "cart") 1.04f else 1f
+    }
+
     private fun showMainScreen(view: View, tab: String) {
         b.swipeRefresh.isRefreshing = false
         b.swipeRefresh.isEnabled = false
@@ -256,13 +279,7 @@ class MainActivity : AppCompatActivity() {
         ))
         b.pageHost.visibility = View.VISIBLE
         activeMainTab = tab
-        val selected = getColor(R.color.gold)
-        val normal = getColor(R.color.text_secondary)
-        b.navHome.setTextColor(if (tab == "home") selected else normal)
-        b.navCatalog.setTextColor(if (tab == "catalog") selected else normal)
-        b.navCart.setTextColor(if (tab == "cart") selected else normal)
-        b.navWishlist.setTextColor(if (tab == "wishlist") selected else normal)
-        b.navProfile.setTextColor(if (tab == "profile") selected else normal)
+        updateBottomNavigation(tab)
     }
 
     private fun showHomeTab() {
@@ -279,13 +296,7 @@ class MainActivity : AppCompatActivity() {
         categoryFilter = "all"
         b.tvProductHeading.text = "সকল পণ্য"
         applyFilter()
-        val selected = getColor(R.color.gold)
-        val normal = getColor(R.color.text_secondary)
-        b.navHome.setTextColor(selected)
-        b.navCatalog.setTextColor(normal)
-        b.navCart.setTextColor(normal)
-        b.navWishlist.setTextColor(normal)
-        b.navProfile.setTextColor(normal)
+        updateBottomNavigation("home")
     }
 
     private fun createMainPage(title: String, content: View, tab: String, onBack: () -> Unit = { showHomeTab() }): View {
