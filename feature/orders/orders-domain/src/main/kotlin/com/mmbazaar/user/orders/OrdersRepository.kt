@@ -3,4 +3,5 @@ package com.mmbazaar.user.orders
 interface OrdersRepository {
     suspend fun getOrders(): List<OrderSummary>
     suspend fun getOrder(orderId: String): OrderDetails?
+    suspend fun cancelOrder(orderId: String, guestAccessToken: String? = null)
 }
