@@ -55,6 +55,9 @@ import com.mmbazaar.user.wishlist.ui.WishlistViewModelFactoryOwner
 import com.mmbazaar.user.wishlist.ui.WishlistActionsOwner
 import com.mmbazaar.user.wishlist.ui.WishlistProductDisplay
 import com.mmbazaar.user.wishlist.ui.WishlistFragment
+import com.mmbazaar.user.home.HomeBanner
+import com.mmbazaar.user.home.HomeCategory
+import com.mmbazaar.user.home.HomeProduct
 import com.mmbazaar.user.home.ui.HomeViewModelFactoryOwner
 import com.mmbazaar.user.account.ui.AccountViewModelFactoryOwner
 import com.mmbazaar.user.reviews.ui.ReviewsViewModelFactoryOwner
@@ -594,6 +597,25 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         return merged
     }
 
+    private fun HomeBanner.toLegacyJson() = JSONObject()
+        .put("id", id).put("image_url", imageUrl).put("title", title)
+        .put("link_url", linkUrl).put("sort_order", sortOrder).put("is_active", isActive)
+
+    private fun HomeCategory.toLegacyJson() = JSONObject()
+        .put("id", id).put("name", name).put("image_url", imageUrl)
+        .put("description", description).put("sort_order", sortOrder).put("is_active", isActive)
+
+    private fun HomeProduct.toLegacyJson() = JSONObject()
+        .put("id", id).put("title", title).put("price", price).put("old_price", oldPrice)
+        .put("brand", brand).put("description", description).put("category_id", categoryId)
+        .put("category_review_status", categoryReviewStatus).put("stock", stock)
+        .put("image_url", imageUrl).put("image_gallery", JSONArray(imageGallery))
+        .put("sizes", JSONArray(sizes)).put("colors", JSONArray(colors))
+        .put("variant_stock", JSONObject().apply { variantStock.forEach { (key, value) -> put(key, value) } })
+        .put("is_flash_sale", isFlashSale).put("flash_ends_at", flashEndsAt)
+        .put("avg_rating", averageRating).put("review_count", reviewCount)
+        .put("is_active", isActive).put("created_at", createdAt)
+
     private fun loadStore() {
         if (storeLoadInProgress) { storeReloadPending = true; return }
         storeLoadInProgress = true
@@ -611,20 +633,20 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                 }
             }
             applyAdminVisibility()
-            val c=api.select("categories", "select=*&order=sort_order.asc"); categories.clear(); for(i in 0 until c.length()) if(c.getJSONObject(i).optBoolean("is_active",true)) categories.add(c.getJSONObject(i)); categoryAdapter.replace(categories)
-            val ba=api.select("banners", "select=*&order=sort_order.asc"); banners.clear(); for(i in 0 until ba.length()) if(ba.getJSONObject(i).optBoolean("is_active",true)) banners.add(ba.getJSONObject(i))
+            val homeContent = featureContainer.loadHomeContent()
+            categories.clear()
+            homeContent.categories.filter { it.isActive }.forEach { categories.add(it.toLegacyJson()) }
+            categoryAdapter.replace(categories)
+            banners.clear()
+            homeContent.banners.filter { it.isActive }.forEach { banners.add(it.toLegacyJson()) }
             products.clear()
-            productServerOffset = 0
-            productServerHasMore = true
+            productServerOffset = homeContent.featuredProducts.size
+            productServerHasMore = homeContent.featuredProducts.size == homeInitialBatchSize
             productServerLoading = false
-            val firstPage = api.selectPage("products", productSelectQuery, 0, homeInitialBatchSize)
-            productServerOffset = firstPage.length()
-            productServerHasMore = firstPage.length() == homeInitialBatchSize
-            for (index in 0 until firstPage.length()) {
-                val product = firstPage.getJSONObject(index)
-                if (product.optBoolean("is_active", true) &&
-                    (!toggles.optBoolean("f_s_hide_out_stock", false) || availableStock(product, "", "") > 0)
-                ) products.add(product)
+            homeContent.featuredProducts.forEach { product ->
+                if (product.isActive &&
+                    (!toggles.optBoolean("f_s_hide_out_stock", false) || product.availableStock() > 0)
+                ) products.add(product.toLegacyJson())
             }
             applyFilter()
             val flash = products.filter { p -> p.optBoolean("is_flash_sale", false) && (p.optString("flash_ends_at").isBlank() || p.optString("flash_ends_at").take(19) > SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US).format(Date())) }
