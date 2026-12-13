@@ -645,6 +645,8 @@ class MainActivity : AppCompatActivity() {
         close.setOnClickListener { dialog.dismiss() }
         var downX = 0f
         var downY = 0f
+        var lastX = 0f
+        var lastY = 0f
         var previousTap = 0L
         var scale = 1f
         val scaleDetector = android.view.ScaleGestureDetector(this, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -660,14 +662,14 @@ class MainActivity : AppCompatActivity() {
         image.setOnTouchListener { _, event ->
             scaleDetector.onTouchEvent(event)
             when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = event.x; downY = event.y; true }
+                MotionEvent.ACTION_DOWN -> { downX = event.x; downY = event.y; lastX = event.x; lastY = event.y; true }
                 MotionEvent.ACTION_POINTER_DOWN -> true
                 MotionEvent.ACTION_MOVE -> {
                     if (!scaleDetector.isInProgress && scale > 1.01f && event.pointerCount == 1) {
-                        imageMatrix.postTranslate(event.x - downX, event.y - downY)
+                        imageMatrix.postTranslate(event.x - lastX, event.y - lastY)
                         image.imageMatrix = imageMatrix
                     }
-                    downX = event.x; downY = event.y
+                    lastX = event.x; lastY = event.y
                     true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -680,7 +682,7 @@ class MainActivity : AppCompatActivity() {
                         previousTap = now
                         val dx = event.x - downX
                         if (scale <= 1.01f && urls.size > 1 && kotlin.math.abs(dx) > 70f) {
-                            index = (index + if (dx < 0) 1 else -1 + urls.size) % urls.size
+                            index = (index + (if (dx < 0) 1 else -1) + urls.size) % urls.size
                             showIndex()
                         }
                     }
@@ -1887,7 +1889,7 @@ class MainActivity : AppCompatActivity() {
     private fun actionIconFor(label: String): Int {
         val value = label.lowercase(Locale.ROOT)
         return when {
-            "কার্টে যোগ" in value || "কার্টে যোগ" in value -> R.drawable.ic_product_add
+            "কার্টে যোগ" in value -> R.drawable.ic_product_add
             "এখনই কিনুন" in value -> R.drawable.ic_product_buy
             "শেয়ার" in value -> R.drawable.ic_action_share
             "রিভিউ" in value || "রেটিং" in value -> R.drawable.ic_action_review
