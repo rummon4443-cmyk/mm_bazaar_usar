@@ -82,6 +82,7 @@ class MainActivity : AppCompatActivity() {
     private var lastBackPressedAt = 0L
     private var isOrderSubmitting = false
     private var isAuthSubmitting = false
+    private var profileDialog: AlertDialog? = null
     private var initialDeepLinkHandled = false
     private var maintenanceDialog: AlertDialog? = null
     private val bannerSlideHandler = Handler(Looper.getMainLooper())
@@ -856,12 +857,12 @@ class MainActivity : AppCompatActivity() {
                     load(line.product.optString("image_url"))
                 }
                 val info = TextView(this).apply { text = "${line.product.optString("title")}\n${if(line.size.isNotBlank()) "সাইজ: ${line.size}  " else ""}${if(line.color.isNotBlank()) "কালার: ${line.color}" else ""}\n৳${money(line.product.optDouble("price")*line.qty)}"; layoutParams = LinearLayout.LayoutParams(0,-2,1f); setPadding(8,0,4,0); setTextColor(getColor(R.color.text_main)); textSize = 13f; setLineSpacing(2f, 1f) }
-                val controls = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER }
-                val plus = Button(this).apply { text="+"; minWidth=40; styleActionButton(this, false); setOnClickListener { if(line.qty<availableStock(line.product,line.size,line.color)){line.qty++;saveLocal();redraw()}else toast("স্টক সীমা অতিক্রম করা যাবে না") } }
+                val controls = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; minimumWidth=(44*resources.displayMetrics.density).toInt() }
+                val plus = Button(this).apply { text=""; minWidth=40; styleActionButton(this, false); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_qty_plus,0,0,0); setOnClickListener { if(line.qty<availableStock(line.product,line.size,line.color)){line.qty++;saveLocal();redraw()}else toast("স্টক সীমা অতিক্রম করা যাবে না") } }
                 val count = TextView(this).apply { text=line.qty.toString(); gravity=Gravity.CENTER; setTextColor(getColor(R.color.text_main)); setPadding(4,2,4,2) }
-                val minus = Button(this).apply { text="−"; minWidth=40; styleActionButton(this, false); setOnClickListener { line.qty--; if(line.qty<=0)cart.remove(cartKey(line.product.optString("id"),line.size,line.color));saveLocal();redraw() } }
+                val minus = Button(this).apply { text=""; minWidth=40; styleActionButton(this, false); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_qty_minus,0,0,0); setOnClickListener { line.qty--; if(line.qty<=0)cart.remove(cartKey(line.product.optString("id"),line.size,line.color));saveLocal();redraw() } }
                 controls.addView(plus); controls.addView(count); controls.addView(minus)
-                val del = TextView(this).apply { text = "✕"; setTextColor(getColor(R.color.danger)); setPadding(10,12,8,12); setOnClickListener { cart.remove(cartKey(line.product.optString("id"),line.size,line.color)); saveLocal(); redraw() } }
+                val del = ImageView(this).apply { setImageResource(R.drawable.ic_cart_remove); contentDescription = "কার্ট থেকে পণ্য সরান"; setPadding(8,8,8,8); setOnClickListener { cart.remove(cartKey(line.product.optString("id"),line.size,line.color)); saveLocal(); redraw() } }
                 row.addView(image); row.addView(info); row.addView(controls); row.addView(del)
                 var downX = 0f; var downY = 0f
                 info.setOnTouchListener { _, event -> when(event.action) {
@@ -1295,6 +1296,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun profileActions(loggedIn: Boolean) {
+        profileDialog?.dismiss()
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
         val content = LinearLayout(this).apply {
@@ -1383,6 +1385,7 @@ class MainActivity : AppCompatActivity() {
                         api.signOut()
                         userData = JSONObject()
                         toast("লগআউট হয়েছে")
+                        profileDialog?.dismiss()
                         profileActions(false)
                     }.onFailure { toast(it.message ?: "লগআউট ব্যর্থ") }
                 }
@@ -1393,6 +1396,8 @@ class MainActivity : AppCompatActivity() {
             .setView(ScrollView(this).apply { addView(content) })
             .setPositiveButton("বন্ধ", null)
             .create()
+        profileDialog = dialog
+        dialog.setOnDismissListener { if (profileDialog === dialog) profileDialog = null }
         dialog.setOnShowListener {
             styleDialogButtons(dialog)
             dialog.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .82f).toInt())
