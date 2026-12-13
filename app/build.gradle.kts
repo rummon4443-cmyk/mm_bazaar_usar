@@ -7,7 +7,6 @@ plugins {
 android {
     namespace = "com.mmbazaar.user"
     compileSdk = 35
-
     defaultConfig {
         applicationId = "com.mmbazaar.user"
         minSdk = 24
@@ -15,29 +14,40 @@ android {
         versionCode = 4
         versionName = "1.2.0"
     }
-
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-        }
-    }
-
+    buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
-    buildFeatures {
-        viewBinding = true
-    }
+    kotlinOptions { jvmTarget = "17" }
+    buildFeatures { viewBinding = true }
 }
 
 dependencies {
-    implementation(project(":feature:catalog:catalog-domain"))
+    implementation(project(":feature:auth:auth-data"))
+    implementation(project(":feature:auth:auth-ui"))
+    implementation(project(":feature:home:home-data"))
+    implementation(project(":feature:home:home-ui"))
+    implementation(project(":feature:catalog:catalog-data"))
+    implementation(project(":feature:catalog:catalog-ui"))
+    implementation(project(":feature:product-details:product-details-data"))
+    implementation(project(":feature:product-details:product-details-ui"))
+    implementation(project(":feature:cart:cart-data"))
+    implementation(project(":feature:cart:cart-ui"))
+    implementation(project(":feature:wishlist:wishlist-data"))
+    implementation(project(":feature:wishlist:wishlist-ui"))
+    implementation(project(":feature:checkout:checkout-data"))
+    implementation(project(":feature:checkout:checkout-ui"))
+    implementation(project(":feature:orders:orders-data"))
+    implementation(project(":feature:orders:orders-ui"))
+    implementation(project(":feature:account:account-data"))
+    implementation(project(":feature:account:account-ui"))
+    implementation(project(":feature:reviews:reviews-data"))
+    implementation(project(":feature:reviews:reviews-ui"))
+    implementation(project(":feature:notifications:notifications-data"))
+    implementation(project(":feature:notifications:notifications-ui"))
+    implementation(project(":feature:support:support-data"))
+    implementation(project(":feature:support:support-ui"))
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
