@@ -84,6 +84,7 @@ class MainActivity : AppCompatActivity() {
     private var isAuthSubmitting = false
     private var profileDialog: AlertDialog? = null
     private var activeMainTab = "home"
+    private var activePageBack: (() -> Unit)? = null
     private var initialDeepLinkHandled = false
     private var maintenanceDialog: AlertDialog? = null
     private val bannerSlideHandler = Handler(Looper.getMainLooper())
@@ -127,7 +128,9 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (activeMainTab != "home") {
-                    showHomeTab()
+                    val back = activePageBack
+                    activePageBack = null
+                    if (back != null) back() else showHomeTab()
                     return
                 }
                 val now = android.os.SystemClock.elapsedRealtime()
@@ -226,6 +229,7 @@ class MainActivity : AppCompatActivity() {
         b.swipeRefresh.addView(b.mainScroll, android.view.ViewGroup.LayoutParams(-1, -1))
         b.swipeRefresh.isEnabled = true
         activeMainTab = "home"
+        activePageBack = null
         categoryFilter = "all"
         b.tvProductHeading.text = "সকল পণ্য"
         applyFilter()
@@ -238,12 +242,13 @@ class MainActivity : AppCompatActivity() {
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(getColor(R.color.surface_sub)) }
         val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)); setBackgroundColor(getColor(R.color.surface)); elevation = dp(2).toFloat() }
         val heading = TextView(this).apply { text = title; textSize = 19f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(getColor(R.color.text_main)); layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f); gravity = Gravity.CENTER_VERTICAL }
-        val back = TextView(this).apply { text = "‹"; textSize = 34f; gravity = Gravity.CENTER; setTextColor(getColor(R.color.text_main)); layoutParams = LinearLayout.LayoutParams(dp(42), dp(48)); contentDescription = "পেছনে যান"; setOnClickListener { onBack() } }
+        val back = TextView(this).apply { text = "‹"; textSize = 34f; gravity = Gravity.CENTER; setTextColor(getColor(R.color.text_main)); layoutParams = LinearLayout.LayoutParams(dp(42), dp(48)); contentDescription = "পেছনে যান"; setOnClickListener { activePageBack = null; onBack() } }
         toolbar.addView(back); toolbar.addView(heading)
         page.addView(toolbar)
         if (content.parent is android.view.ViewGroup) (content.parent as android.view.ViewGroup).removeView(content)
         page.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
         showMainScreen(page, tab)
+        activePageBack = onBack
         return page
     }
 
@@ -1661,33 +1666,73 @@ class MainActivity : AppCompatActivity() {
     private fun openChat() {
         val uid = api.userId
         if (uid.isNullOrBlank()) { showAuth(); return }
+        val returnTab = activeMainTab
         requestChatNotificationPermission()
         lifecycleScope.launch { runCatching { api.update("chats", "id=eq.$uid", JSONObject().put("unread_for_user", false)) }; refreshChatBadge() }
-        val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,8,16,0)}
-        val messages=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(10,12,10,12);minimumHeight=(220*resources.displayMetrics.density).toInt();addView(TextView(this@MainActivity).apply{text="চ্যাট লোড হচ্ছে…";setTextColor(getColor(R.color.text_secondary));gravity=Gravity.CENTER;setPadding(12,24,12,24)})}
-        val input=EditText(this).apply{hint="মেসেজ লিখুন";minLines=1;maxLines=4;gravity=Gravity.TOP;styleFormField(this)}
-        val chatScroll=ScrollView(this).apply{isFillViewport=true;addView(messages)}
-        box.addView(chatScroll)
-        box.addView(input)
-        val d=AlertDialog.Builder(this).setTitle("কাস্টমার সাপোর্ট").setView(box).setPositiveButton("পাঠান",null).setNegativeButton("বন্ধ",null).create()
-        d.setOnShowListener {
-            styleDialogButtons(d)
-            d.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .78f).toInt())
-            d.getButton(-1).setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_chat_send, 0, 0, 0)
-            d.getButton(-1).setOnClickListener {
-                val msg=input.text.toString().trim()
-                if(msg.isNotBlank()) lifecycleScope.launch {
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 8, 12, 8) }
+        val messages = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(10, 12, 10, 12)
+            addView(TextView(this@MainActivity).apply {
+                text = "চ্যাট লোড হচ্ছে…"
+                setTextColor(getColor(R.color.text_secondary))
+                gravity = Gravity.CENTER
+                setPadding(12, 24, 12, 24)
+            })
+        }
+        val chatScroll = ScrollView(this).apply { isFillViewport = true; addView(messages) }
+        content.addView(chatScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 8, 0, 4) }
+        val input = EditText(this).apply {
+            hint = "মেসেজ লিখুন"
+            minLines = 1
+            maxLines = 4
+            gravity = Gravity.TOP
+            styleFormField(this)
+        }
+        val send = ImageButton(this).apply {
+            setImageResource(R.drawable.ic_chat_send)
+            background = getDrawable(R.drawable.bg_card_ripple)
+            contentDescription = "মেসেজ পাঠান"
+            setColorFilter(getColor(R.color.gold_dark))
+            layoutParams = LinearLayout.LayoutParams(dpForMainPage(52), dpForMainPage(52)).apply { setMargins(8, 0, 0, 0) }
+        }
+        composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+        composer.addView(send)
+        content.addView(composer)
+        send.setOnClickListener {
+            val msg = input.text.toString().trim()
+            if (msg.isNotBlank()) {
+                send.isEnabled = false
+                lifecycleScope.launch {
                     runCatching {
-                        val now=nowIso()
-                        api.upsert("chats",JSONObject().put("id",uid).put("user_id",uid).put("user_name",userData.optString("name",api.email)).put("phone",userData.optString("phone")).put("email",api.email).put("last_message",msg).put("unread_for_admin",true).put("unread_for_user",false).put("updated_at",now))
-                        api.insert("chat_messages",JSONObject().put("chat_id",uid).put("sender_id",uid).put("text",msg).put("timestamp",now))
-                        input.text.clear(); loadChat(uid,messages)
-                    }.onFailure{toast("মেসেজ পাঠানো যায়নি: ${it.message}")}
+                        val now = nowIso()
+                        api.upsert("chats", JSONObject().put("id", uid).put("user_id", uid)
+                            .put("user_name", userData.optString("name", api.email))
+                            .put("phone", userData.optString("phone")).put("email", api.email)
+                            .put("last_message", msg).put("unread_for_admin", true)
+                            .put("unread_for_user", false).put("updated_at", now))
+                        api.insert("chat_messages", JSONObject().put("chat_id", uid)
+                            .put("sender_id", uid).put("text", msg).put("timestamp", now))
+                        input.text.clear()
+                        loadChat(uid, messages)
+                    }.onFailure { toast("মেসেজ পাঠানো যায়নি: ${it.message}") }
+                    send.isEnabled = true
                 }
             }
         }
-        d.setOnDismissListener { activeChatView=null }
-        d.show(); activeChatView=messages; loadChat(uid,messages)
+        createMainPage("কাস্টমার সাপোর্ট", content, returnTab) {
+            activeChatView = null
+            when (returnTab) {
+                "catalog" -> showCategoryPage()
+                "cart" -> showCart()
+                "wishlist" -> showWishlist()
+                "profile" -> showProfile()
+                else -> showHomeTab()
+            }
+        }
+        activeChatView = messages
+        loadChat(uid, messages)
     }
 
     private fun loadChat(uid:String,target:LinearLayout){
