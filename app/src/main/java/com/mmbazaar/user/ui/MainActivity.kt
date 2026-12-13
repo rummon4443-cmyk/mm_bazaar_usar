@@ -35,8 +35,43 @@ import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.mmbazaar.user.R
 import com.mmbazaar.user.catalog.CatalogFilterPolicy
+import com.mmbazaar.user.catalog.CatalogQuery
 import com.mmbazaar.user.catalog.CatalogProduct
-import com.mmbazaar.user.data.Supabase
+import com.mmbazaar.user.core.network.Supabase
+import com.mmbazaar.user.di.UserFeatureContainer
+import com.mmbazaar.user.auth.ui.AuthViewModelFactoryOwner
+import com.mmbazaar.user.auth.ui.AuthActionsOwner
+import com.mmbazaar.user.auth.ui.AuthFragment
+import com.mmbazaar.user.orders.ui.OrdersViewModelFactoryOwner
+import com.mmbazaar.user.checkout.ui.CheckoutViewModelFactoryOwner
+import com.mmbazaar.user.checkout.ui.CheckoutActionsOwner
+import com.mmbazaar.user.checkout.ui.CheckoutFragment
+import com.mmbazaar.user.catalog.ui.CatalogViewModelFactoryOwner
+import com.mmbazaar.user.productdetails.ui.ProductDetailsViewModelFactoryOwner
+import com.mmbazaar.user.cart.CartItem
+import com.mmbazaar.user.cart.ui.CartViewModelFactoryOwner
+import com.mmbazaar.user.cart.ui.CartActionsOwner
+import com.mmbazaar.user.cart.ui.CartFragment
+import com.mmbazaar.user.wishlist.ui.WishlistViewModelFactoryOwner
+import com.mmbazaar.user.wishlist.ui.WishlistActionsOwner
+import com.mmbazaar.user.wishlist.ui.WishlistProductDisplay
+import com.mmbazaar.user.wishlist.ui.WishlistFragment
+import com.mmbazaar.user.home.HomeBanner
+import com.mmbazaar.user.home.HomeCategory
+import com.mmbazaar.user.home.HomeProduct
+import com.mmbazaar.user.home.ui.HomeViewModelFactoryOwner
+import com.mmbazaar.user.account.ui.AccountViewModelFactoryOwner
+import com.mmbazaar.user.reviews.ui.ReviewsViewModelFactoryOwner
+import com.mmbazaar.user.notifications.ui.NotificationsViewModelFactoryOwner
+import com.mmbazaar.user.support.ui.SupportViewModelFactoryOwner
+import com.mmbazaar.user.support.ui.SupportActionsOwner
+import com.mmbazaar.user.support.ui.SupportFragment
+import com.mmbazaar.user.account.ui.AccountFragment
+import com.mmbazaar.user.notifications.ui.NotificationsFragment
+import com.mmbazaar.user.orders.OrderSummary
+import com.mmbazaar.user.orders.ui.OrdersFragment
+import com.mmbazaar.user.reviews.ui.ReviewsFragment
+import com.mmbazaar.user.core.network.StoreRealtime
 import com.mmbazaar.user.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -50,10 +85,11 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Fully native Kotlin/XML customer UI. No WebView is used. */
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, WishlistActionsOwner, CartActionsOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, AuthActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner, SupportActionsOwner {
     companion object { private const val VOICE_SEARCH_REQUEST = 731 }
     private lateinit var b: ActivityMainBinding
     private lateinit var api: Supabase
+    private lateinit var featureContainer: UserFeatureContainer
     private val products = mutableListOf<JSONObject>()
     private val categories = mutableListOf<JSONObject>()
     private val banners = mutableListOf<JSONObject>()
@@ -93,8 +129,6 @@ class MainActivity : AppCompatActivity() {
     private var catalogDataChanged: (() -> Unit)? = null
     private val productSelectQuery = "select=id,title,price,old_price,brand,description,category_id,category_review_status,stock,image_url,image_gallery,sizes,colors,variant_stock,is_flash_sale,flash_ends_at,avg_rating,review_count,is_active,created_at&order=created_at.desc,id.asc"
     private var lastBackPressedAt = 0L
-    private var isOrderSubmitting = false
-    private var isAuthSubmitting = false
     private var profileDialog: AlertDialog? = null
     private var activeMainTab = "home"
     private var activePageBack: (() -> Unit)? = null
@@ -115,6 +149,101 @@ class MainActivity : AppCompatActivity() {
     private var searchRequestVersion = 0
     private val flashTicker = object : Runnable { override fun run() { updateFlashCountdown(); if (!isFinishing) flashHandler.postDelayed(this, 1000L) } }
     private val refreshFallback = object : Runnable { override fun run() { if (!isFinishing) { loadStore(); refreshHandler.postDelayed(this, 300_000L) } } }
+
+    override fun authViewModelFactory() = featureContainer.authViewModelFactory()
+    override fun onAuthCompleted() {
+        refreshUserData()
+        showProfile()
+    }
+    override fun catalogViewModelFactory() = featureContainer.catalogViewModelFactory()
+    override fun productDetailsViewModelFactory() = featureContainer.productDetailsViewModelFactory()
+    override fun cartViewModelFactory() = featureContainer.cartViewModelFactory()
+    override fun onCartStateChanged(items: List<CartItem>) {
+        cart.clear()
+        items.forEach { item ->
+            val product = runCatching { JSONObject(item.product.dataSnapshot) }.getOrDefault(JSONObject())
+            val variants = JSONObject().apply {
+                item.product.variantStock.forEach { (key, value) -> put(key, value) }
+            }
+            product.put("id", item.product.id)
+                .put("title", item.product.title)
+                .put("price", item.product.price)
+                .put("image_url", item.product.imageUrl)
+                .put("stock", item.product.stock)
+                .put("variant_stock", variants)
+            cart[cartKey(item.product.id, item.size, item.color)] =
+                CartLine(product, item.quantity, item.size, item.color)
+        }
+    }
+
+    override fun onCartCheckoutRequested(items: List<CartItem>) = openCheckoutFromFeature(items)
+    override fun wishlistViewModelFactory() = featureContainer.wishlistViewModelFactory()
+    override fun wishlistProductInfo(productId: String): WishlistProductDisplay? =
+        products.firstOrNull { it.optString("id") == productId }?.let {
+            WishlistProductDisplay(productId, it.optString("title", "পণ্য"), it.optDouble("price"))
+        }
+
+    override fun onWishlistProductSelected(productId: String) {
+        openProductById(productId)
+    }
+
+    override fun onWishlistItemRemoved(productId: String) {
+        wishlist.remove(productId)
+        updateHeaderCartCount()
+    }
+    override fun ordersViewModelFactory() = featureContainer.ordersViewModelFactory()
+    override fun checkoutViewModelFactory() = featureContainer.checkoutViewModelFactory()
+    override fun homeViewModelFactory() = featureContainer.homeViewModelFactory()
+    override fun accountViewModelFactory() = featureContainer.accountViewModelFactory()
+    override fun reviewsViewModelFactory() = featureContainer.reviewsViewModelFactory()
+    override fun notificationsViewModelFactory() = featureContainer.notificationsViewModelFactory()
+    override fun supportViewModelFactory() = featureContainer.supportViewModelFactory()
+    override fun onSupportOpened(messageContainer: LinearLayout) {
+        activeChatView = messageContainer
+        requestChatNotificationPermission()
+        val uid = api.userId ?: return
+        lifecycleScope.launch {
+            runCatching { api.update("chats", "id=eq.$uid", JSONObject().put("unread_for_user", false)) }
+            refreshChatBadge()
+        }
+    }
+
+    override fun onSupportClosed() {
+        activeChatView = null
+    }
+
+    override fun isCheckoutWhatsAppEnabled(): Boolean =
+        toggles.optBoolean("f_s_wa_checkout", true) &&
+            settings.optString("whatsapp", settings.optString("phone")).filter(Char::isDigit).length >= 10
+
+    override fun availablePaymentCodes(): List<String> = buildList {
+        if (settings.optBoolean("cod_on", true)) add("cod")
+        if (settings.optBoolean("bkash_on", true) && settings.optString("bkash").isNotBlank()) add("bkash")
+        if (settings.optBoolean("nagad_on", true) && settings.optString("nagad").isNotBlank()) add("nagad")
+    }
+
+    override fun paymentNumberFor(paymentCode: String): String? = when (paymentCode) {
+        "bkash" -> settings.optString("bkash").takeIf(String::isNotBlank)
+        "nagad" -> settings.optString("nagad").takeIf(String::isNotBlank)
+        else -> null
+    }
+
+    override fun sendCheckoutWhatsApp(
+        name: String,
+        phone: String,
+        address: String,
+        notes: String,
+        paymentCode: String,
+        couponCode: String,
+        discount: Double,
+        deliveryZone: String
+    ) {
+        selectedPayment = paymentCode
+        appliedCoupon = couponCode
+        discountPreview = discount
+        currentZone = deliveryZone
+        openWhatsApp(name, phone, address, notes)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val dark = getSharedPreferences("mmb_user_local", MODE_PRIVATE).getBoolean("dark_mode", false); AppCompatDelegate.setDefaultNightMode(if (dark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
@@ -159,7 +288,31 @@ class MainActivity : AppCompatActivity() {
         }
         ViewCompat.requestApplyInsets(b.root)
         createChatNotificationChannel()
-        api = Supabase(this); restoreLocal()
+        featureContainer = UserFeatureContainer(this)
+        api = featureContainer.supabase
+        supportFragmentManager.setFragmentResultListener(CheckoutFragment.RESULT_ORDER, this) { _, result ->
+            val orderId = result.getString(CheckoutFragment.KEY_ORDER_ID).orEmpty()
+            if (orderId.isNotBlank()) {
+                val guestToken = result.getString(CheckoutFragment.KEY_GUEST_TOKEN).orEmpty()
+                if (api.userId == null) {
+                    if (guestToken.isNotBlank()) guestOrderTokens[orderId] = guestToken
+                    guestOrderIds.remove(orderId)
+                    guestOrderIds.add(0, orderId)
+                    while (guestOrderIds.size > 15) {
+                        val removed = guestOrderIds.removeAt(guestOrderIds.lastIndex)
+                        guestOrderTokens.remove(removed)
+                    }
+                }
+                cart.clear()
+                appliedCoupon = ""
+                discountPreview = 0.0
+                saveLocal()
+                if (api.userId != null) refreshUserData()
+                supportFragmentManager.popBackStackImmediate()
+                showOrderSuccess(orderId)
+            }
+        }
+        restoreLocal()
         productAdapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
         categoryAdapter = CategoryAdapter(mutableListOf(), ::filterCategory)
         flashAdapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
@@ -256,7 +409,21 @@ class MainActivity : AppCompatActivity() {
         b.navCart.scaleY = 1f
     }
 
+    private fun clearHostedFragments() {
+        while (supportFragmentManager.backStackEntryCount > 0) {
+            supportFragmentManager.popBackStackImmediate()
+        }
+        val hosted = supportFragmentManager.fragments.toList()
+        if (hosted.isNotEmpty()) {
+            runCatching {
+                supportFragmentManager.beginTransaction().apply { hosted.forEach { fragment -> remove(fragment) } }
+                    .commitNowAllowingStateLoss()
+            }
+        }
+    }
+
     private fun showMainScreen(view: View, tab: String) {
+        clearHostedFragments()
         b.swipeRefresh.isRefreshing = false
         b.swipeRefresh.isEnabled = false
         b.swipeRefresh.visibility = View.GONE
@@ -276,6 +443,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showHomeTab() {
+        clearHostedFragments()
         b.pageHost.removeAllViews()
         b.pageHost.visibility = View.GONE
         b.swipeRefresh.visibility = View.VISIBLE
@@ -290,6 +458,12 @@ class MainActivity : AppCompatActivity() {
         b.tvProductHeading.text = "সকল পণ্য"
         applyFilter()
         updateBottomNavigation("home")
+    }
+
+    private fun showFeaturePage(title: String, fragment: androidx.fragment.app.Fragment, tab: String, onBack: () -> Unit = { showProfile() }) {
+        val container = FrameLayout(this).apply { id = View.generateViewId() }
+        createMainPage(title, container, tab, onBack)
+        supportFragmentManager.beginTransaction().replace(container.id, fragment).commit()
     }
 
     private fun createMainPage(title: String, content: View, tab: String, onBack: () -> Unit = { showHomeTab() }): View {
@@ -423,6 +597,36 @@ class MainActivity : AppCompatActivity() {
         return merged
     }
 
+    private fun HomeBanner.toLegacyJson() = JSONObject()
+        .put("id", id).put("image_url", imageUrl).put("title", title)
+        .put("link_url", linkUrl).put("sort_order", sortOrder).put("is_active", isActive)
+
+    private fun HomeCategory.toLegacyJson() = JSONObject()
+        .put("id", id).put("name", name).put("image_url", imageUrl)
+        .put("description", description).put("sort_order", sortOrder).put("is_active", isActive)
+
+    private fun HomeProduct.toLegacyJson() = JSONObject()
+        .put("id", id).put("title", title).put("price", price).put("old_price", oldPrice)
+        .put("brand", brand).put("description", description).put("category_id", categoryId)
+        .put("category_review_status", categoryReviewStatus).put("stock", stock)
+        .put("image_url", imageUrl).put("image_gallery", JSONArray(imageGallery))
+        .put("sizes", JSONArray(sizes)).put("colors", JSONArray(colors))
+        .put("variant_stock", JSONObject().apply { variantStock.forEach { (key, value) -> put(key, value) } })
+        .put("is_flash_sale", isFlashSale).put("flash_ends_at", flashEndsAt)
+        .put("avg_rating", averageRating).put("review_count", reviewCount)
+        .put("is_active", isActive).put("created_at", createdAt)
+
+    private fun OrderSummary.toLegacyJson() = JSONObject()
+        .put("id", id).put("order_code", orderNumber).put("status", status)
+        .put("total_amount", total).put("created_at", createdAt)
+        .put("items", JSONArray().apply {
+            items.forEach { item -> put(JSONObject().put("title", item.title).put("qty", item.quantity)) }
+        })
+        .put("courier_info", JSONObject().apply {
+            put("service", courierService ?: "")
+            put("trackingId", trackingId ?: "")
+        })
+
     private fun loadStore() {
         if (storeLoadInProgress) { storeReloadPending = true; return }
         storeLoadInProgress = true
@@ -440,20 +644,20 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             applyAdminVisibility()
-            val c=api.select("categories", "select=*&order=sort_order.asc"); categories.clear(); for(i in 0 until c.length()) if(c.getJSONObject(i).optBoolean("is_active",true)) categories.add(c.getJSONObject(i)); categoryAdapter.replace(categories)
-            val ba=api.select("banners", "select=*&order=sort_order.asc"); banners.clear(); for(i in 0 until ba.length()) if(ba.getJSONObject(i).optBoolean("is_active",true)) banners.add(ba.getJSONObject(i))
+            val homeContent = featureContainer.loadHomeContent()
+            categories.clear()
+            homeContent.categories.filter { it.isActive }.forEach { categories.add(it.toLegacyJson()) }
+            categoryAdapter.replace(categories)
+            banners.clear()
+            homeContent.banners.filter { it.isActive }.forEach { banners.add(it.toLegacyJson()) }
             products.clear()
-            productServerOffset = 0
-            productServerHasMore = true
+            productServerOffset = homeContent.featuredProducts.size
+            productServerHasMore = homeContent.featuredProducts.size == homeInitialBatchSize
             productServerLoading = false
-            val firstPage = api.selectPage("products", productSelectQuery, 0, homeInitialBatchSize)
-            productServerOffset = firstPage.length()
-            productServerHasMore = firstPage.length() == homeInitialBatchSize
-            for (index in 0 until firstPage.length()) {
-                val product = firstPage.getJSONObject(index)
-                if (product.optBoolean("is_active", true) &&
-                    (!toggles.optBoolean("f_s_hide_out_stock", false) || availableStock(product, "", "") > 0)
-                ) products.add(product)
+            homeContent.featuredProducts.forEach { product ->
+                if (product.isActive &&
+                    (!toggles.optBoolean("f_s_hide_out_stock", false) || product.availableStock() > 0)
+                ) products.add(product.toLegacyJson())
             }
             applyFilter()
             val flash = products.filter { p -> p.optBoolean("is_flash_sale", false) && (p.optString("flash_ends_at").isBlank() || p.optString("flash_ends_at").take(19) > SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US).format(Date())) }
@@ -942,16 +1146,16 @@ class MainActivity : AppCompatActivity() {
         val selectedSort = sortMode
         lifecycleScope.launch {
             val rankedIds = if (q.isNotBlank()) runCatching {
-                val args = JSONObject()
-                    .put("p_query", q)
-                    .put("p_limit", 500)
-                    .put("p_offset", 0)
-                    .put("p_category_id", if (selectedCategory == "all") JSONObject.NULL else selectedCategory)
-                    .put("p_min_price", if (selectedMinPrice > 0) selectedMinPrice else JSONObject.NULL)
-                    .put("p_max_price", if (selectedMaxPrice < Double.MAX_VALUE) selectedMaxPrice else JSONObject.NULL)
-                    .put("p_in_stock_only", stockOnly)
-                val rows = JSONArray(api.rpc("mmb_search_products", args))
-                (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.optString("product_id")?.takeIf(String::isNotBlank) }
+                featureContainer.getRankedCatalogProductIds(
+                    CatalogQuery(
+                        text = q,
+                        categoryId = selectedCategory,
+                        minPrice = selectedMinPrice,
+                        maxPrice = selectedMaxPrice,
+                        inStockOnly = stockOnly,
+                        sortMode = selectedSort
+                    )
+                )
             }.getOrNull() else null
             if (requestVersion != searchRequestVersion || isFinishing) return@launch
             val list = withContext(Dispatchers.Default) {
@@ -1453,21 +1657,11 @@ class MainActivity : AppCompatActivity() {
     }
     private fun toggleWish(p:JSONObject) { if(!toggles.optBoolean("f_s_wishlist",true)){toast("পছন্দের তালিকা Admin থেকে বন্ধ রাখা হয়েছে");return}; val id=p.optString("id"); if(!wishlist.add(id)) wishlist.remove(id); saveLocal(); toast(if(wishlist.contains(id)) "পছন্দের তালিকায় যোগ হয়েছে" else "পছন্দের তালিকা থেকে সরানো হয়েছে") }
     private fun showWishlist() {
-        if (!toggles.optBoolean("f_s_wishlist", true)) { toast("পছন্দের তালিকা Admin থেকে বন্ধ রাখা হয়েছে"); return }
-        val density = resources.displayMetrics.density
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((10*density).toInt(), (12*density).toInt(), (10*density).toInt(), (18*density).toInt()) }
-        val rows = products.filter { wishlist.contains(it.optString("id")) }
-        val summary = TextView(this).apply { text = "${rows.size} টি সংরক্ষিত পণ্য"; textSize = 12f; setTextColor(getColor(R.color.text_secondary)); setPadding((6*density).toInt(), 0, 0, (10*density).toInt()) }
-        content.addView(summary)
-        if (rows.isEmpty()) content.addView(TextView(this).apply { text = "আপনার পছন্দের তালিকা খালি\\nপছন্দের পণ্যে হৃদয় আইকন চাপলে এখানে পাওয়া যাবে।"; gravity = Gravity.CENTER; textSize = 14f; setTextColor(getColor(R.color.text_secondary)); setPadding(20, 48, 20, 48) })
-        else {
-            val grid = WrapContentRecyclerView(this).apply { layoutManager = GridLayoutManager(this@MainActivity, 2); isNestedScrollingEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER }
-            val adapter = ProductAdapter(rows.toMutableList(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
-            grid.adapter = adapter
-            content.addView(grid, LinearLayout.LayoutParams(-1, -2))
+        if (!toggles.optBoolean("f_s_wishlist", true)) {
+            toast("পছন্দের তালিকা Admin থেকে বন্ধ রাখা হয়েছে")
+            return
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(content) }
-        createMainPage("পছন্দের তালিকা", scroll, "wishlist")
+        showFeaturePage("পছন্দের তালিকা", WishlistFragment(), "wishlist") { showHomeTab() }
     }
 
     private fun showProduct(p:JSONObject) {
@@ -1516,6 +1710,11 @@ class MainActivity : AppCompatActivity() {
         sizeSpin.onItemSelectedListener=spinnerListener { refreshStock() }; colorSpin.onItemSelectedListener=spinnerListener { refreshStock() }; refreshStock(); box.addView(desc)
         val reviews=TextView(this).apply { text="রিভিউ লোড হচ্ছে…"; setPadding(0,8,0,4); textSize=13f }
         box.addView(reviews)
+        reviews.isClickable = true
+        reviews.setOnClickListener {
+            val args = Bundle().apply { putString(ReviewsFragment.ARG_PRODUCT_ID, p.optString("id")) }
+            showFeaturePage("পণ্যের রিভিউ", ReviewsFragment().apply { arguments = args }, activeMainTab) { showProduct(p) }
+        }
         activeReviewView = reviews
         activeReviewProductId = p.optString("id")
         loadProductReviews(p.optString("id"), reviews)
@@ -1558,259 +1757,100 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showCart() {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16,8,16,8) }
-        val rowsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        var checkoutButton: Button? = null
-        fun updateCheckoutAvailability() {
-            val minimum = settings.optDouble("min_order", 0.0)
-            checkoutButton?.apply {
-                isEnabled = cart.isEmpty() || subtotal() >= minimum
-                text = when {
-                    cart.isEmpty() -> "শপিং করুন"
-                    isEnabled -> "চেকআউট"
-                    else -> "ন্যূনতম ৳${money(minimum)} অর্ডার করুন"
-                }
-            }
-        }
-        fun redraw() {
-            rowsContainer.removeAllViews()
-            if (cart.isEmpty()) {
-                rowsContainer.addView(TextView(this).apply {
-                    text = "আপনার কার্ট খালি। পছন্দের পণ্য খুঁজে শপিং শুরু করুন।"
-                    gravity = Gravity.CENTER
-                    setPadding(18, 28, 18, 28)
-                    setTextColor(getColor(R.color.text_secondary))
-                })
-            }
-            cart.values.toList().forEach { line ->
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(10,10,10,10)
-                    background = getDrawable(R.drawable.bg_card_ripple)
-                    contentDescription = "কার্টের পণ্য: ${line.product.optString("title")}"
-                }
-                val image = ImageView(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(76,76).apply { setMargins(4,4,4,4) }
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    contentDescription = "কার্ট পণ্যের ছবি"
-                    setBackgroundColor(getColor(R.color.image_placeholder))
-                    load(line.product.optString("image_url"))
-                }
-                val info = TextView(this).apply { text = "${line.product.optString("title")}\n${if(line.size.isNotBlank()) "সাইজ: ${line.size}  " else ""}${if(line.color.isNotBlank()) "কালার: ${line.color}" else ""}\n৳${money(line.product.optDouble("price")*line.qty)}"; layoutParams = LinearLayout.LayoutParams(0,-2,1f); setPadding(8,0,4,0); setTextColor(getColor(R.color.text_main)); textSize = 13f; setLineSpacing(2f, 1f) }
-                val controls = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; minimumWidth=(44*resources.displayMetrics.density).toInt() }
-                val plus = Button(this).apply { text=""; minWidth=40; styleActionButton(this, false); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_qty_plus,0,0,0); setOnClickListener { if(line.qty<availableStock(line.product,line.size,line.color)){line.qty++;saveLocal();redraw()}else toast("স্টক সীমা অতিক্রম করা যাবে না") } }
-                val count = TextView(this).apply { text=line.qty.toString(); gravity=Gravity.CENTER; setTextColor(getColor(R.color.text_main)); setPadding(4,2,4,2) }
-                val minus = Button(this).apply { text=""; minWidth=40; styleActionButton(this, false); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_qty_minus,0,0,0); setOnClickListener { line.qty--; if(line.qty<=0)cart.remove(cartKey(line.product.optString("id"),line.size,line.color));saveLocal();redraw() } }
-                controls.addView(plus); controls.addView(count); controls.addView(minus)
-                val del = ImageView(this).apply { setImageResource(R.drawable.ic_cart_remove); contentDescription = "কার্ট থেকে পণ্য সরান"; setPadding(8,8,8,8); setOnClickListener { cart.remove(cartKey(line.product.optString("id"),line.size,line.color)); saveLocal(); redraw() } }
-                row.addView(image); row.addView(info); row.addView(controls); row.addView(del)
-                var downX = 0f; var downY = 0f
-                info.setOnTouchListener { _, event -> when(event.action) {
-                    MotionEvent.ACTION_DOWN -> { downX=event.rawX; downY=event.rawY; true }
-                    MotionEvent.ACTION_UP -> {
-                        val dx=event.rawX-downX; val dy=event.rawY-downY
-                        if(dx < -85 && kotlin.math.abs(dx)>kotlin.math.abs(dy)) {
-                            val key = cartKey(line.product.optString("id"),line.size,line.color)
-                            val removed = cart.remove(key)
-                            saveLocal(); redraw()
-                            Snackbar.make(box, "পণ্যটি সরানো হয়েছে", Snackbar.LENGTH_LONG)
-                                .setAction("আনডু") { if (removed != null) { cart[key] = removed; saveLocal(); redraw() } }
-                                .show()
-                        }
-                        true
-                    }
-                    else -> true
-                } }
-                rowsContainer.addView(row); rowsContainer.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(-1,8) })
-            }
-            updateCheckoutAvailability()
-        }
-        box.addView(rowsContainer)
-        val couponInput = EditText(this).apply { hint = "কুপন কোড"; setSingleLine(true); inputType = InputType.TYPE_CLASS_TEXT; setText(appliedCoupon); styleFormField(this) }
-        val couponStatus = TextView(this).apply { setPadding(0,4,0,8); setTextColor(getColor(R.color.success)) }
-        val discountBadge = TextView(this).apply { text="কুপন ছাড়"; setPadding(12,7,12,7); setTextColor(getColor(R.color.success)); background=getDrawable(R.drawable.bg_card); visibility=View.GONE }
-        val couponRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val apply = Button(this).apply { text = if(appliedCoupon.isBlank()) "কুপন প্রয়োগ" else "কুপন আপডেট"; styleActionButton(this, true) }
-        val remove = Button(this).apply { text = "বাদ দিন"; styleActionButton(this, false); visibility = if(appliedCoupon.isBlank()) View.GONE else View.VISIBLE }
-        couponRow.addView(couponInput, LinearLayout.LayoutParams(0,-2,1f)); couponRow.addView(apply); couponRow.addView(remove)
-        box.addView(label("কুপন / ডিসকাউন্ট")); box.addView(couponRow); box.addView(couponStatus); box.addView(discountBadge)
-        val zone = Spinner(this).apply { adapter = spinnerAdapter(listOf("ঢাকার ভিতরে", "ঢাকার বাইরে")); setSelection(if(currentZone=="in")0 else 1); styleSpinner(this) }
-        box.addView(label("ডেলিভারি এলাকা")); box.addView(zone)
-        val summary = TextView(this).apply { setPadding(0,10,0,8); setTextColor(getColor(R.color.text_main)); textSize=13f }
-        val progress = ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max=100 }
-        val progressText = TextView(this).apply { setPadding(0,4,0,8); setTextColor(getColor(R.color.gold_dark)); textSize=12f }
-        box.addView(summary); box.addView(progress); box.addView(progressText)
-        fun updateSummary() {
-            currentZone = if(zone.selectedItemPosition==0) "in" else "out"
-            val sub = subtotal(); val discount = discountPreview.coerceIn(0.0,sub); val after = (sub-discount).coerceAtLeast(0.0)
-            val threshold = settings.optDouble("free_delivery_threshold",0.0); val free = threshold>0 && after>=threshold
-            val delivery = if(free) 0.0 else settings.optDouble(if(currentZone=="in")"del_in" else "del_out",if(currentZone=="in")60.0 else 120.0)
-            val tax = (after*settings.optDouble("tax",0.0)/100.0).roundToInt().toDouble()
-            summary.text = "পণ্যমূল্য: ৳${money(sub)}\nছাড়: -৳${money(discount)}\nডেলিভারি: ${if(free)"ফ্রি" else "৳${money(delivery)}"}\nট্যাক্স: ৳${money(tax)}\nসর্বমোট: ৳${money(after+delivery+tax)}"
-            if(threshold>0){ progress.visibility=View.VISIBLE; progress.progress=((after/threshold)*100).toInt().coerceIn(0,100); progressText.text=if(free)"ফ্রি ডেলিভারি পেয়েছেন" else "আর ৳${money(threshold-after)} যোগ করলে ফ্রি ডেলিভারি" } else { progress.visibility=View.GONE; progressText.text="" }
-            couponStatus.text = if(appliedCoupon.isNotBlank()) "✓ $appliedCoupon কুপন প্রয়োগ হয়েছে" else ""
-            discountBadge.text = "ডিসকাউন্ট  −৳${money(discount)}"
-            discountBadge.visibility = if(discount>0) View.VISIBLE else View.GONE
-            remove.visibility=if(appliedCoupon.isBlank())View.GONE else View.VISIBLE
-        }
-        zone.onItemSelectedListener=spinnerListener{updateSummary()}
-        apply.setOnClickListener {
-            val code=couponInput.text.toString().trim().uppercase(); if(code.isBlank()){toast("কুপন কোড লিখুন");return@setOnClickListener}
-            lifecycleScope.launch { runCatching {
-                val a=api.select("coupons","select=*&code=eq.${Uri.encode(code)}&is_active=eq.true"); if(a.length()==0)throw IllegalArgumentException("অবৈধ কুপন কোড")
-                val c=a.getJSONObject(0); val expiry=c.optString("expires_at")
-                if(expiry.isNotBlank() && (parseIsoMillis(expiry)?.let{it<System.currentTimeMillis()} ?: (expiry.take(19)<SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US).format(Date()))))throw IllegalArgumentException("কুপনের মেয়াদ শেষ")
-                val usageLimit=c.optInt("usage_limit",0); if(usageLimit>0 && usageLimit<=c.optInt("used_count",0))throw IllegalArgumentException("কুপনের ব্যবহার সীমা শেষ")
-                if(subtotal()<c.optDouble("min_order",0.0))throw IllegalArgumentException("ন্যূনতম অর্ডার ৳${money(c.optDouble("min_order"))}")
-                discountPreview=couponDiscount(code,subtotal(),c); appliedCoupon=code; updateSummary(); toast("কুপন প্রয়োগ হয়েছে")
-            }.onFailure { discountPreview=0.0; appliedCoupon=""; updateSummary(); toast(it.message?:"কুপন যাচাই ব্যর্থ") } }
-        }
-        remove.setOnClickListener { appliedCoupon=""; discountPreview=0.0; couponInput.text.clear(); updateSummary(); toast("কুপন সরানো হয়েছে") }
-        redraw(); updateSummary()
-        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(getColor(R.color.surface_sub)) }
-        val scroll = ScrollView(this).apply { isFillViewport = true }
-        scroll.addView(box)
-        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        checkoutButton = Button(this).apply {
-            text = "চেকআউট"
-            styleActionButton(this, true)
-            setOnClickListener {
-                if (cart.isEmpty()) showHomeTab()
-                else if (subtotal() >= settings.optDouble("min_order", 0.0)) showCheckout()
-            }
-        }
-        page.addView(checkoutButton, LinearLayout.LayoutParams(-1, dpForMainPage(52)).apply { setMargins(dpForMainPage(16), dpForMainPage(8), dpForMainPage(16), dpForMainPage(12)) })
-        updateCheckoutAvailability()
-        createMainPage("আপনার কার্ট (${cart.values.sumOf { it.qty }})", page, "cart")
+        showFeaturePage("আমার কার্ট", CartFragment(), "cart") { showHomeTab() }
     }
+
     private fun dpForMainPage(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private fun subtotal()=cart.values.sumOf{it.product.optDouble("price")*it.qty}
     private fun couponDiscount(code:String, sub:Double, c:JSONObject):Double { var d=if(c.optString("type")=="percent") (sub*c.optDouble("value")/100.0).roundToInt().toDouble() else c.optDouble("value"); if(c.has("max_discount")&&!c.isNull("max_discount")) d=minOf(d,c.optDouble("max_discount")); return d.coerceIn(0.0,sub) }
     private fun totals():Triple<Double,Double,Double> { val sub=subtotal(); val discount=if(appliedCoupon.isBlank())0.0 else discountPreview; val after=(sub-discount).coerceAtLeast(0.0); val free=settings.optDouble("free_delivery_threshold",0.0)>0&&after>=settings.optDouble("free_delivery_threshold",0.0); val delivery=if(free)0.0 else settings.optDouble(if(currentZone=="in")"del_in" else "del_out",if(currentZone=="in")60.0 else 120.0); val tax=(after*settings.optDouble("tax",0.0)/100.0).roundToInt().toDouble(); return Triple(delivery,tax,after+delivery+tax) }
 
+    private fun openCheckoutFromFeature(items: List<CartItem>) {
+        if (settings.optBoolean("maintenance", false)) {
+            toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে")
+            return
+        }
+        if (items.isEmpty()) return
+        val minimum = settings.optDouble("min_order", 0.0)
+        val subtotal = items.sumOf { it.lineTotal }
+        if (subtotal < minimum) {
+            toast("ন্যূনতম ৳${money(minimum)} অর্ডার করুন")
+            return
+        }
+        if (!toggles.optBoolean("f_s_guest_checkout", true) && api.userId == null) {
+            showAuth()
+            return
+        }
+        openCheckoutFeature(items)
+    }
+
+    private fun openCheckoutFeature(cartItems: List<CartItem>? = null) {
+        clearHostedFragments()
+        val lines = JSONArray().apply {
+            if (cartItems != null) {
+                cartItems.forEach { item ->
+                    put(JSONObject()
+                        .put("id", item.product.id)
+                        .put("title", item.product.title)
+                        .put("price", item.product.price)
+                        .put("qty", item.quantity)
+                        .put("size", item.size)
+                        .put("color", item.color))
+                }
+            } else {
+                cart.values.forEach { line ->
+                    put(JSONObject()
+                        .put("id", line.product.optString("id"))
+                        .put("title", line.product.optString("title"))
+                        .put("price", line.product.optDouble("price"))
+                        .put("qty", line.qty)
+                        .put("size", line.size)
+                        .put("color", line.color))
+                }
+            }
+        }
+        val fragment = CheckoutFragment().apply {
+            arguments = Bundle().apply {
+                putString(CheckoutFragment.ARG_LINES, lines.toString())
+                putString(CheckoutFragment.ARG_NAME, userData.optString("name"))
+                putString(CheckoutFragment.ARG_PHONE, userData.optString("phone"))
+                putString(CheckoutFragment.ARG_ADDRESS, userData.optString("address"))
+            }
+        }
+        b.swipeRefresh.isRefreshing = false
+        b.swipeRefresh.isEnabled = false
+        b.swipeRefresh.visibility = View.GONE
+        b.homeSearchBar.visibility = View.GONE
+        b.homeSearchHistory.visibility = View.GONE
+        b.pageHost.removeAllViews()
+        b.pageHost.visibility = View.VISIBLE
+        supportFragmentManager.beginTransaction()
+            .replace(b.pageHost.id, fragment, "checkout-feature")
+            .addToBackStack("checkout-feature")
+            .commit()
+        activeMainTab = "checkout"
+        activePageBack = {
+            supportFragmentManager.popBackStackImmediate()
+            showCart()
+        }
+        updateBottomNavigation("checkout")
+    }
+
     private fun showCheckout() {
-        if (settings.optBoolean("maintenance", false)) { toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে"); return }
-        if(cart.isEmpty())return
-        if(!toggles.optBoolean("f_s_guest_checkout",true)&&api.userId==null){showAuth();return}
-        val form=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,12,20,12)}
-        fun field(h:String,type:Int=InputType.TYPE_CLASS_TEXT):EditText=EditText(this).apply {
-            hint=h
-            inputType=type
-            styleFormField(this)
-            form.addView(this, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,5,0,9) })
+        if (settings.optBoolean("maintenance", false)) {
+            toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে")
+            return
         }
-        val name=field("আপনার নাম");val phone=field("মোবাইল নম্বর (01XXXXXXXXX)",InputType.TYPE_CLASS_PHONE).apply{filters=arrayOf(android.text.InputFilter.LengthFilter(11))};val address=field("সম্পূর্ণ ঠিকানা").apply{minLines=2;gravity=Gravity.TOP};val notes=field("অর্ডার নোট (ঐচ্ছিক)").apply{minLines=2;gravity=Gravity.TOP};val coupon=field("কুপন কোড (ঐচ্ছিক)").apply{setText(appliedCoupon);filters=arrayOf(android.text.InputFilter.AllCaps())}
-        val applyCouponButton=Button(this).apply{text="কুপন প্রয়োগ করুন";styleActionButton(this,false)};form.addView(applyCouponButton)
-        if(api.userId!=null){name.setText(userData.optString("name"));phone.setText(userData.optString("phone"));address.setText(userData.optString("address"))}
-        val zone=Spinner(this);zone.adapter=spinnerAdapter(listOf("ঢাকার ভিতরে","ঢাকার বাইরে"));styleSpinner(zone);form.addView(label("ডেলিভারি এলাকা"));form.addView(zone)
-        val payMethods = mutableListOf<Pair<String, String>>()
-        if (settings.optBoolean("cod_on", true)) payMethods.add("cod" to "ক্যাশ অন ডেলিভারি")
-        if (settings.optBoolean("bkash_on", true) && settings.optString("bkash").isNotBlank()) payMethods.add("bkash" to "বিকাশ")
-        if (settings.optBoolean("nagad_on", true) && settings.optString("nagad").isNotBlank()) payMethods.add("nagad" to "নগদ")
-        if (payMethods.isEmpty()) { toast("Admin থেকে কোনো বৈধ পেমেন্ট পদ্ধতি চালু নেই"); return }
-        val pay=Spinner(this);pay.adapter=spinnerAdapter(payMethods.map{it.second});styleSpinner(pay);form.addView(label("পেমেন্ট পদ্ধতি"));form.addView(pay)
-        val paymentNumber = TextView(this).apply {
-            setPadding(12, 10, 12, 10)
-            setTextColor(getColor(R.color.text_main))
-            background = getDrawable(R.drawable.bg_card)
-            visibility = View.GONE
+        if (cart.isEmpty()) return
+        if (!toggles.optBoolean("f_s_guest_checkout", true) && api.userId == null) {
+            showAuth()
+            return
         }
-        val copyPaymentNumber = Button(this).apply { text = "পেমেন্ট নম্বর কপি করুন"; styleActionButton(this, false); visibility = View.GONE }
-        form.addView(paymentNumber); form.addView(copyPaymentNumber)
-        val trx=field("বিকাশ/নগদ TrxID (অনলাইন পেমেন্টে)")
-        val summary=TextView(this).apply {
-            setPadding(14,12,14,12)
-            setTextColor(getColor(R.color.gold_dark))
-            textSize = 14f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            background = getDrawable(R.drawable.bg_card)
-        };form.addView(summary)
-        val waAvailable=toggles.optBoolean("f_s_wa_checkout",true)&&settings.optString("whatsapp",settings.optString("phone")).filter{it.isDigit()}.length>=10
-        if(waAvailable)form.addView(TextView(this).apply{text="WhatsApp-এ অর্ডার পাঠানো যাবে";setTextColor(getColor(R.color.success));setPadding(0,4,0,4)})
-        fun updateSummary(){
-            currentZone=if(zone.selectedItemPosition==0)"in" else "out"
-            selectedPayment=payMethods[pay.selectedItemPosition.coerceIn(0,payMethods.lastIndex)].first
-            val after=(subtotal()-discountPreview).coerceAtLeast(0.0)
-            val free=settings.optDouble("free_delivery_threshold",0.0)>0&&after>=settings.optDouble("free_delivery_threshold",0.0)
-            val delivery=if(free)0.0 else settings.optDouble(if(currentZone=="in")"del_in" else "del_out",if(currentZone=="in")60.0 else 120.0)
-            val tax=(after*settings.optDouble("tax",0.0)/100.0).roundToInt().toDouble()
-            val total=after+delivery+tax
-            val number=when(selectedPayment){"bkash"->settings.optString("bkash");"nagad"->settings.optString("nagad");else->""}
-            paymentNumber.visibility=if(number.isNotBlank())View.VISIBLE else View.GONE
-            copyPaymentNumber.visibility=if(number.isNotBlank())View.VISIBLE else View.GONE
-            trx.visibility=if(selectedPayment=="cod")View.GONE else View.VISIBLE
-            paymentNumber.text=if(number.isNotBlank())"${if(selectedPayment=="bkash")"বিকাশ" else "নগদ"} নম্বর: $number" else ""
-            summary.text="সাবটোটাল: ৳${money(subtotal())}\nকুপন ছাড়: -৳${money(discountPreview)}\nডেলিভারি: ৳${money(delivery)}\nট্যাক্স: ৳${money(tax)}\nসর্বমোট: ৳${money(total)}"
-        }
-        copyPaymentNumber.setOnClickListener {
-            val number=if(selectedPayment=="bkash")settings.optString("bkash") else settings.optString("nagad")
-            if(number.isNotBlank()){
-                val clipboard=getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Payment number",number))
-                toast("পেমেন্ট নম্বর কপি হয়েছে")
-            }
-        }
-        zone.onItemSelectedListener=spinnerListener{updateSummary()};pay.onItemSelectedListener=spinnerListener{updateSummary()};applyCouponButton.setOnClickListener{val code=coupon.text.toString().trim().uppercase();if(code.isBlank()){toast("কুপন কোড লিখুন")}else lifecycleScope.launch{runCatching{val a=api.select("coupons","select=*&code=eq.${Uri.encode(code)}&is_active=eq.true");if(a.length()==0)throw IllegalArgumentException("অবৈধ কুপন কোড");val c=a.getJSONObject(0);if(c.optString("expires_at").isNotBlank()&&(parseIsoMillis(c.optString("expires_at"))?.let{it<System.currentTimeMillis()} ?: (c.optString("expires_at").take(19)<SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US).format(Date()))))throw IllegalArgumentException("কুপনের মেয়াদ শেষ");val usageLimit=c.optInt("usage_limit",0);if(usageLimit>0&&usageLimit<=c.optInt("used_count",0))throw IllegalArgumentException("কুপনের ব্যবহার সীমা শেষ");if(subtotal()<c.optDouble("min_order",0.0))throw IllegalArgumentException("ন্যূনতম অর্ডার ৳${money(c.optDouble("min_order"))}");discountPreview=couponDiscount(code,subtotal(),c);appliedCoupon=code;updateSummary();toast("কুপন প্রয়োগ হয়েছে")} .onFailure{discountPreview=0.0;appliedCoupon="";updateSummary();toast(it.message?:"কুপন যাচাই ব্যর্থ")}}};updateSummary()
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(form) }
-        val pageContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        pageContent.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(12, 8, 12, 12) }
-        val confirm = Button(this).apply { text = "অর্ডার নিশ্চিত করুন"; styleActionButton(this, true) }
-        actions.addView(confirm, LinearLayout.LayoutParams(0, dpForMainPage(52), 1f).apply { setMargins(3, 0, 3, 0) })
-        val whatsapp = if (waAvailable) Button(this).apply { text = "WhatsApp"; styleActionButton(this, false) } else null
-        whatsapp?.let { actions.addView(it, LinearLayout.LayoutParams(0, dpForMainPage(52), 1f).apply { setMargins(3, 0, 3, 0) }) }
-        pageContent.addView(actions)
-        confirm.setOnClickListener {
-            val nm=name.text.toString().trim(); val ph=phone.text.toString().filter{it.isDigit()}; val ad=address.text.toString().trim()
-            if(nm.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(ph)||ad.isBlank()){toast("নাম, সঠিক ১১ ডিজিটের নম্বর ও ঠিকানা দিন");return@setOnClickListener}
-            if(selectedPayment!="cod"&&toggles.optBoolean("f_s_trx_required",true)&&trx.text.isNullOrBlank()){toast("TrxID দিন");return@setOnClickListener}
-            lifecycleScope.launch { placeOrder(nm,ph,ad,notes.text.toString(),currentZone,selectedPayment,trx.text.toString(),coupon.text.toString().trim().uppercase(),confirm) }
-        }
-        whatsapp?.setOnClickListener {
-            val nm=name.text.toString().trim(); val ph=phone.text.toString().filter{it.isDigit()}; val ad=address.text.toString().trim()
-            if(nm.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(ph)||ad.isBlank()){toast("নাম, সঠিক ফোন ও ঠিকানা দিন");return@setOnClickListener}
-            openWhatsApp(nm,ph,ad,notes.text.toString())
-        }
-        createMainPage("অর্ডার নিশ্চিত করুন", pageContent, "checkout") { showCart() }
+        openCheckoutFeature()
     }
 
-    private suspend fun placeOrder(name:String,phone:String,address:String,notes:String,zone:String,method:String,trx:String,couponCode:String,submitButton:Button) {
-        if (isOrderSubmitting) return
-        isOrderSubmitting = true
-        submitButton.isEnabled = false
-        submitButton.text = "অর্ডার হচ্ছে…" 
-        try {
-            if (settings.optBoolean("maintenance", false)) { toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে"); return }
-            if (!toggles.optBoolean("f_s_guest_checkout", true) && api.userId == null) { toast("অর্ডার করতে আগে লগইন করুন"); return }
-            if (api.userId != null && userData.optBoolean("is_blocked", false)) { toast("আপনার অ্যাকাউন্ট ব্লক করা হয়েছে"); return }
-            if (method == "cod" && !settings.optBoolean("cod_on", true)) { toast("ক্যাশ অন ডেলিভারি বন্ধ আছে"); return }
-            if (method == "bkash" && (!settings.optBoolean("bkash_on", true) || settings.optString("bkash").isBlank())) { toast("বিকাশ পেমেন্ট বর্তমানে চালু নেই"); return }
-            if (method == "nagad" && (!settings.optBoolean("nagad_on", true) || settings.optString("nagad").isBlank())) { toast("নগদ পেমেন্ট বর্তমানে চালু নেই"); return }
-            val sub=subtotal();var discount=0.0
-            if(couponCode.isNotBlank()){val cs=api.select("coupons","select=*&code=eq.${Uri.encode(couponCode)}&is_active=eq.true");if(cs.length()==0){toast("কুপন সঠিক নয় বা বন্ধ");return};val c=cs.getJSONObject(0);if(sub<c.optDouble("min_order",0.0)){toast("এই কুপনের ন্যূনতম অর্ডার ৳${money(c.optDouble("min_order"))}");return};val usageLimit=c.optInt("usage_limit",0);if(usageLimit>0&&usageLimit<=c.optInt("used_count",0)){toast("কুপনের ব্যবহার সীমা শেষ");return};val exp=c.optString("expires_at");if(exp.isNotBlank()&&(parseIsoMillis(exp)?.let{it<System.currentTimeMillis()} ?: (exp.take(19)<SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US).format(Date())))){toast("কুপনের মেয়াদ শেষ");return};discount=couponDiscount(couponCode,sub,c)}
-            val after=(sub-discount).coerceAtLeast(0.0);val free=settings.optDouble("free_delivery_threshold",0.0)>0&&after>=settings.optDouble("free_delivery_threshold",0.0);val del=if(free)0.0 else settings.optDouble(if(zone=="in")"del_in" else "del_out",if(zone=="in")60.0 else 120.0);val tax=(after*settings.optDouble("tax",0.0)/100.0).roundToInt().toDouble();val total=after+del+tax
-            if(total<settings.optDouble("min_order",0.0)){toast("ন্যূনতম অর্ডার ৳${money(settings.optDouble("min_order"))}");return}
-            val items=JSONArray();cart.values.forEach{items.put(JSONObject().put("id",it.product.optString("id")).put("qty",it.qty).put("selectedSize",it.size).put("selectedColor",it.color))}
-            val payload=JSONObject().put("p_customer_name",name).put("p_phone",phone).put("p_address",address).put("p_notes",notes).put("p_delivery_zone",zone).put("p_delivery_charge",del).put("p_tax",tax).put("p_payment_method",method).put("p_trx_id",trx).put("p_coupon_code",couponCode).put("p_items",items)
-            val result=api.rpc("place_order_with_guest_token",payload);val response=JSONObject(result);val orderId=response.optString("order_id");val accessToken=response.optString("access_token")
-            if (api.userId == null && orderId.isNotBlank()) {
-                if (accessToken.isNotBlank()) guestOrderTokens[orderId] = accessToken
-                guestOrderIds.remove(orderId)
-                guestOrderIds.add(0, orderId)
-                while (guestOrderIds.size > 15) { val removed = guestOrderIds.removeAt(guestOrderIds.lastIndex); guestOrderTokens.remove(removed) }
-            }
-            cart.clear();appliedCoupon="";discountPreview=0.0;saveLocal();if(api.userId!=null)refreshUserData()
-            showOrderSuccess(orderId)
-        }catch(e:Exception){toast("অর্ডার করা যায়নি: ${e.message}")} finally {
-            isOrderSubmitting = false
-            submitButton.isEnabled = true
-            submitButton.text = "অর্ডার নিশ্চিত করুন"
-        }
-    }
-
-    private fun openWhatsApp(name:String,phone:String,address:String,notes:String) {
+        private fun openWhatsApp(name:String,phone:String,address:String,notes:String) {
         if (settings.optBoolean("maintenance", false)) { toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে"); return }
         if (!toggles.optBoolean("f_s_wa_checkout", true)) { toast("WhatsApp checkout Admin থেকে বন্ধ রাখা হয়েছে"); return }
         val number=settings.optString("whatsapp").ifBlank{settings.optString("phone")}.filter{it.isDigit()};if(number.isBlank()){toast("WhatsApp নম্বর সেট করা নেই");return}
@@ -1830,12 +1870,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun showOrders() {
         if (api.userId == null && guestOrderIds.isEmpty()) { showAuth(); return }
+        if (!api.userId.isNullOrBlank()) {
+            showFeaturePage("আমার অর্ডারসমূহ", OrdersFragment(), "profile") { showProfile() }
+            return
+        }
         lifecycleScope.launch {
             try {
-                val rows = if (api.userId != null) {
-                    api.selectAll("rpc/get_my_orders_safe", "select=*")
-                } else {
-                    JSONArray().apply { guestOrderIds.forEach { id -> guestOrderTokens[id]?.takeIf { it.isNotBlank() }?.let { token -> val result = JSONArray(api.rpc("get_guest_orders_with_token", JSONObject().put("p_order_id", id).put("p_access_token", token))); for (j in 0 until result.length()) put(result.getJSONObject(j)) } } }
+                val rows = JSONArray().apply {
+                    guestOrderIds.forEach { id ->
+                        guestOrderTokens[id]?.takeIf { it.isNotBlank() }?.let { token ->
+                            featureContainer.getGuestOrders(id, token).forEach { put(it.toLegacyJson()) }
+                        }
+                    }
                 }
                 val content = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(14, 8, 14, 8) }
                 if (rows.length() == 0) {
@@ -1904,7 +1950,7 @@ class MainActivity : AppCompatActivity() {
                                     AlertDialog.Builder(this@MainActivity).setMessage("আপনি কি এই অর্ডারটি বাতিল করতে চান?")
                                         .setPositiveButton("হ্যাঁ, বাতিল করুন") { _, _ ->
                                             lifecycleScope.launch {
-                                                runCatching { api.rpc("cancel_guest_order_with_token", JSONObject().put("p_order_id", orderId).put("p_access_token", guestOrderTokens[orderId] ?: JSONObject.NULL)) }
+                                                runCatching { featureContainer.cancelOrder(orderId, guestOrderTokens[orderId]) }
                                                     .onSuccess { toast("অর্ডার বাতিলের অনুরোধ সফল"); showOrders() }
                                                     .onFailure { toast("অর্ডার বাতিল হয়নি: ${it.message}") }
                                             }
@@ -1969,40 +2015,32 @@ class MainActivity : AppCompatActivity() {
                 dialog.dismiss()
                 lifecycleScope.launch {
                     runCatching {
-                        val rows = JSONArray(api.rpc(
-                            "track_order_by_phone_and_code",
-                            JSONObject().put("p_phone", phone).put("p_order_code", orderCode)
-                        ))
+                        val order = featureContainer.trackOrderByPhoneAndCode(phone, orderCode)
                         val content = LinearLayout(this@MainActivity).apply {
                             orientation = LinearLayout.VERTICAL
                             setPadding(14, 8, 14, 8)
                         }
-                        if (rows.length() == 0) {
+                        if (order == null) {
                             content.addView(TextView(this@MainActivity).apply {
                                 text = "কোনো অর্ডার পাওয়া যায়নি"
                                 gravity = Gravity.CENTER
                                 setPadding(12, 24, 12, 24)
                             })
                         } else {
-                            val order = rows.getJSONObject(0)
-                            val items = order.optJSONArray("items")
-                            val summary = if (items == null) "" else (0 until items.length()).joinToString(", ") { index ->
-                                val item = items.optJSONObject(index) ?: JSONObject()
-                                "${item.optString("title", "পণ্য")} × ${item.optInt("qty", 1)}"
-                            }
+                            val summary = order.items.joinToString(", ") { "${it.title} × ${it.quantity}" }
                             val card = LinearLayout(this@MainActivity).apply {
                                 orientation = LinearLayout.VERTICAL
                                 setPadding(12, 10, 12, 10)
                                 background = getDrawable(R.drawable.bg_card)
                             }
                             card.addView(TextView(this@MainActivity).apply {
-                                text = "#${order.optString("id").take(8)}  •  ${order.optString("status")}"
+                                text = "#${order.id.take(8)}  •  ${order.status}"
                                 setTextColor(getColor(R.color.text_main))
                                 textSize = 15f
                                 setTypeface(null, android.graphics.Typeface.BOLD)
                             })
                             card.addView(TextView(this@MainActivity).apply {
-                                text = "তারিখ: ${order.optString("created_at")}\nমোট: ৳${money(order.optDouble("total_amount"))}"
+                                text = "তারিখ: ${order.createdAt}\nমোট: ৳${money(order.totalAmount)}"
                                 setTextColor(getColor(R.color.text_secondary))
                                 textSize = 12f
                                 setPadding(0, 5, 0, 5)
@@ -2012,10 +2050,9 @@ class MainActivity : AppCompatActivity() {
                                 setTextColor(getColor(R.color.text_secondary))
                                 textSize = 12f
                             })
-                            val courier = order.optJSONObject("courier_info")
-                            val tracking = courier?.optString("trackingId").orEmpty()
+                            val tracking = order.trackingId.orEmpty()
                             if (tracking.isNotBlank()) card.addView(TextView(this@MainActivity).apply {
-                                text = "ট্র্যাকিং: ${courier?.optString("service").orEmpty()} - $tracking"
+                                text = "ট্র্যাকিং: ${order.courierService.orEmpty()} - $tracking"
                                 setTextColor(getColor(R.color.success))
                                 setPadding(0, 6, 0, 0)
                             })
@@ -2115,8 +2152,9 @@ class MainActivity : AppCompatActivity() {
         }
         section(if (loggedIn) "অ্যাকাউন্ট" else "শুরু করুন")
         if (loggedIn) {
-            action("প্রোফাইল সম্পাদনা", { editProfile() })
+            action("প্রোফাইল ও ঠিকানা", { showFeaturePage("প্রোফাইল ও ঠিকানা", AccountFragment(), "profile") })
             action("আমার অর্ডার", { showOrders() })
+            action("নোটিফিকেশন", { showFeaturePage("নোটিফিকেশন", NotificationsFragment(), "profile") })
             action("অর্ডার ট্র্যাক করুন", { trackByPhone() })
             action("কাস্টমার সাপোর্ট চ্যাট", { openChat() })
         } else {
@@ -2156,8 +2194,7 @@ class MainActivity : AppCompatActivity() {
     private fun callHelpline(){ val phone=settings.optString("phone","01937175424").filter{it.isDigit()}; runCatching { startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:$phone"))) }.onFailure { toast("ফোন অ্যাপ খোলা যায়নি") } }
     private fun showPolicy(key:String,title:String){ AlertDialog.Builder(this).setTitle(title).setMessage(settings.optString(key).ifBlank{"তথ্য পাওয়া যায়নি"}).setPositiveButton("বন্ধ",null).show() }
 
-    private fun editProfile(){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)};val name=EditText(this).apply{hint="নাম";inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS;setText(userData.optString("name"));styleFormField(this)};val phone=EditText(this).apply{hint="মোবাইল";inputType=InputType.TYPE_CLASS_PHONE;filters=arrayOf(android.text.InputFilter.LengthFilter(11));setText(userData.optString("phone"));styleFormField(this)};val address=EditText(this).apply{hint="ঠিকানা";minLines=2;setText(userData.optString("address"));styleFormField(this)};box.addView(name);box.addView(phone);box.addView(address);val d=AlertDialog.Builder(this).setTitle("প্রোফাইল আপডেট").setView(box).setPositiveButton("সংরক্ষণ",null).setNegativeButton("বাতিল",null).create();d.setOnShowListener{styleDialogButtons(d);d.getButton(-1).setOnClickListener{val ph=phone.text.toString().filter{it.isDigit()};if(!Regex("^01[3-9][0-9]{8}$").matches(ph)){toast("সঠিক ১১ ডিজিটের ফোন দিন");return@setOnClickListener};lifecycleScope.launch{runCatching{api.update("users","id=eq.${api.userId}",JSONObject().put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim()));userData.put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim());d.dismiss();toast("প্রোফাইল আপডেট হয়েছে")}.onFailure{toast("আপডেট হয়নি: ${it.message}")}}}};d.show()}
-    private fun showOrderSuccess(orderId: String) {
+        private fun showOrderSuccess(orderId: String) {
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(28, 28, 28, 28) }
         content.addView(TextView(this).apply { text = "✓"; textSize = 54f; gravity = Gravity.CENTER; setTextColor(getColor(R.color.success)) })
         content.addView(TextView(this).apply { text = "আপনার অর্ডার গ্রহণ করা হয়েছে"; textSize = 20f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(getColor(R.color.text_main)); setPadding(0, 12, 0, 8) })
@@ -2170,76 +2207,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showAuth() {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(20, 8, 20, 0)
-        }
-        var signupMode = false
-        val name = EditText(this).apply { hint = "নাম (নতুন অ্যাকাউন্ট)"; visibility = View.GONE; styleFormField(this) }
-        val phone = EditText(this).apply { hint = "মোবাইল (নতুন অ্যাকাউন্ট)"; inputType = InputType.TYPE_CLASS_PHONE; filters = arrayOf(android.text.InputFilter.LengthFilter(11)); visibility = View.GONE; styleFormField(this) }
-        val email = EditText(this).apply { hint = "ইমেইল"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS; styleFormField(this) }
-        val pass = EditText(this).apply { hint = "পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"; inputType = 129; styleFormField(this) }
-        val forgot = TextView(this).apply {
-            text = "পাসওয়ার্ড ভুলে গেছেন?"
-            setTextColor(getColor(R.color.gold_dark))
-            setPadding(0, 12, 0, 4)
-            setOnClickListener {
-                val address = email.text.toString().trim()
-                if (address.isBlank()) toast("আগে ইমেইল লিখুন") else lifecycleScope.launch {
-                    runCatching { api.resetPasswordForEmail(address); toast("পাসওয়ার্ড রিসেট লিংক পাঠানো হয়েছে") }
-                        .onFailure { toast(it.message ?: "ব্যর্থ") }
-                }
+        val returnTab = activeMainTab
+        showFeaturePage("লগইন / রেজিস্ট্রেশন", AuthFragment(), returnTab) {
+            when (returnTab) {
+                "cart" -> showCart()
+                "profile" -> showProfile()
+                "checkout" -> showCart()
+                else -> showHomeTab()
             }
         }
-        box.addView(name); box.addView(phone); box.addView(email); box.addView(pass); box.addView(forgot)
-        val returnTab = activeMainTab
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(box) }
-        val pageContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        pageContent.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(16, 8, 16, 12) }
-        val submit = Button(this).apply { text = "লগইন করুন"; styleActionButton(this, true) }
-        val switch = Button(this).apply { text = "নতুন অ্যাকাউন্ট খুলুন"; styleActionButton(this, false) }
-        actions.addView(submit, LinearLayout.LayoutParams(0, dpForMainPage(50), 1f).apply { setMargins(3, 0, 5, 0) })
-        actions.addView(switch, LinearLayout.LayoutParams(0, dpForMainPage(50), 1f).apply { setMargins(5, 0, 3, 0) })
-        pageContent.addView(actions)
-        fun updateMode() {
-            name.visibility = if (signupMode) View.VISIBLE else View.GONE
-            phone.visibility = if (signupMode) View.VISIBLE else View.GONE
-            forgot.visibility = if (signupMode) View.GONE else View.VISIBLE
-            submit.text = if (signupMode) "রেজিস্ট্রেশন করুন" else "লগইন করুন"
-            switch.text = if (signupMode) "লগইনে ফিরে যান" else "নতুন অ্যাকাউন্ট খুলুন"
-        }
-        submit.setOnClickListener { doAuth(email.text.toString(), pass.text.toString(), name.text.toString(), phone.text.toString(), signupMode, submit) }
-        switch.setOnClickListener { signupMode = !signupMode; updateMode() }
-        updateMode()
-        createMainPage("লগইন / রেজিস্ট্রেশন", pageContent, returnTab) {
-            when (returnTab) { "cart" -> showCart(); "profile" -> showProfile(); "checkout" -> showCart(); else -> showHomeTab() }
-        }
     }
-    private fun doAuth(email:String,password:String,name:String,phone:String,signup:Boolean,submit:Button){
-        if(isAuthSubmitting)return
-        val cleanEmail=email.trim()
-        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()){toast("সঠিক ইমেইল ঠিকানা দিন");return}
-        if(password.isBlank()){toast("পাসওয়ার্ড লিখুন");return}
-        isAuthSubmitting=true
-        submit.isEnabled=false
-        lifecycleScope.launch {
-            runCatching {
-                if(signup){
-                    if(name.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(phone.filter{it.isDigit()}))throw IllegalArgumentException("নাম ও সঠিক ১১ ডিজিটের ফোন দিন")
-                    if(password.length<6)throw IllegalArgumentException("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে")
-                    api.signUp(cleanEmail,password,name.trim(),phone.filter{it.isDigit()})
-                } else api.signIn(cleanEmail,password)
-                refreshUserData()
-                toast(if(signup)"অ্যাকাউন্ট তৈরি হয়েছে" else "লগইন সফল")
-                showProfile()
-            }.onFailure{toast(it.message?: "লগইন ব্যর্থ")}
-            isAuthSubmitting=false
-            submit.isEnabled=true
-            submit.text=if(signup)"রেজিস্ট্রেশন করুন" else "লগইন করুন"
-        }
-    }
-    private fun openReview(p:JSONObject){
+
+        private fun openReview(p:JSONObject){
         if(api.userId==null){showAuth();return}
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)}
         val rating=RatingBar(this).apply{numStars=5;stepSize=1f;rating=5f}
@@ -2250,7 +2229,7 @@ class MainActivity : AppCompatActivity() {
             val comment=text.text.toString().trim()
             if(comment.isBlank()){toast("রিভিউ লিখুন");return@setOnClickListener}
             lifecycleScope.launch{runCatching{
-                api.rpc("submit_review_atomic",JSONObject().put("p_product_id",p.optString("id")).put("p_user_name",userData.optString("name","গ্রাহক")).put("p_rating",rating.rating.toDouble()).put("p_text",comment))
+                featureContainer.submitReview(p.optString("id"), rating.rating.toInt(), comment)
                 toast("রিভিউ জমা হয়েছে");dialog.dismiss()
                 val reviewView = activeReviewView
                 if (reviewView != null && activeReviewProductId == p.optString("id")) loadProductReviews(p.optString("id"), reviewView)
@@ -2323,61 +2302,7 @@ class MainActivity : AppCompatActivity() {
         val uid = api.userId
         if (uid.isNullOrBlank()) { showAuth(); return }
         val returnTab = activeMainTab
-        requestChatNotificationPermission()
-        lifecycleScope.launch { runCatching { api.update("chats", "id=eq.$uid", JSONObject().put("unread_for_user", false)) }; refreshChatBadge() }
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 8, 12, 8) }
-        val messages = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(10, 12, 10, 12)
-            addView(TextView(this@MainActivity).apply {
-                text = "চ্যাট লোড হচ্ছে…"
-                setTextColor(getColor(R.color.text_secondary))
-                gravity = Gravity.CENTER
-                setPadding(12, 24, 12, 24)
-            })
-        }
-        val chatScroll = ScrollView(this).apply { isFillViewport = true; addView(messages) }
-        content.addView(chatScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 8, 0, 4) }
-        val input = EditText(this).apply {
-            hint = "মেসেজ লিখুন"
-            minLines = 1
-            maxLines = 4
-            gravity = Gravity.TOP
-            styleFormField(this)
-        }
-        val send = ImageButton(this).apply {
-            setImageResource(R.drawable.ic_chat_send)
-            background = getDrawable(R.drawable.bg_card_ripple)
-            contentDescription = "মেসেজ পাঠান"
-            setColorFilter(getColor(R.color.gold_dark))
-            layoutParams = LinearLayout.LayoutParams(dpForMainPage(52), dpForMainPage(52)).apply { setMargins(8, 0, 0, 0) }
-        }
-        composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
-        composer.addView(send)
-        content.addView(composer)
-        send.setOnClickListener {
-            val msg = input.text.toString().trim()
-            if (msg.isNotBlank()) {
-                send.isEnabled = false
-                lifecycleScope.launch {
-                    runCatching {
-                        val now = nowIso()
-                        api.upsert("chats", JSONObject().put("id", uid).put("user_id", uid)
-                            .put("user_name", userData.optString("name", api.email))
-                            .put("phone", userData.optString("phone")).put("email", api.email)
-                            .put("last_message", msg).put("unread_for_admin", true)
-                            .put("unread_for_user", false).put("updated_at", now))
-                        api.insert("chat_messages", JSONObject().put("chat_id", uid)
-                            .put("sender_id", uid).put("text", msg).put("timestamp", now))
-                        input.text.clear()
-                        loadChat(uid, messages)
-                    }.onFailure { toast("মেসেজ পাঠানো যায়নি: ${it.message}") }
-                    send.isEnabled = true
-                }
-            }
-        }
-        createMainPage("কাস্টমার সাপোর্ট", content, returnTab) {
+        showFeaturePage("কাস্টমার সাপোর্ট", SupportFragment(), returnTab) {
             activeChatView = null
             when (returnTab) {
                 "catalog" -> showCategoryPage()
@@ -2387,8 +2312,6 @@ class MainActivity : AppCompatActivity() {
                 else -> showHomeTab()
             }
         }
-        activeChatView = messages
-        loadChat(uid, messages)
     }
 
     private fun loadChat(uid:String,target:LinearLayout){
