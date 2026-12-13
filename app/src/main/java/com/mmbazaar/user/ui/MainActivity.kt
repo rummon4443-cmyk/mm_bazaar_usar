@@ -947,7 +947,7 @@ class MainActivity : AppCompatActivity() {
             b.tvProductCount.text = "${list.size} টি পণ্য"
             b.tvEmpty.text = "কোনো পণ্য পাওয়া যায়নি"
             b.tvEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
-            if (q.isNotBlank() && list.isEmpty() && productServerHasMore && !productServerLoading) {
+            if (q.isNotBlank() && productServerHasMore && !productServerLoading) {
                 loadNextProductPage()
             }
         }
@@ -989,6 +989,14 @@ class MainActivity : AppCompatActivity() {
                 toast("আরও পণ্য লোড করা যায়নি: ${error.message}")
             } finally {
                 productServerLoading = false
+                if (!isFinishing) {
+                    val homeSearchActive = b.etSearch.text?.toString()?.isNotBlank() == true
+                    if (homeSearchActive && productServerHasMore) {
+                        homeRecycler.post { loadNextProductPage() }
+                    } else {
+                        catalogDataChanged?.invoke()
+                    }
+                }
             }
         }
     }
@@ -1230,6 +1238,9 @@ class MainActivity : AppCompatActivity() {
             catalogProductAdapter.replace(rows.take(catalogDisplayedCount))
             count.text = rows.size.toString() + " টি পণ্য পাওয়া গেছে"
             if (!preservePosition) grid.scrollToPosition(0)
+            if (query.isNotBlank() && productServerHasMore && !productServerLoading) {
+                loadNextProductPage()
+            }
         }
 
         fun renderCategoryChips() {
