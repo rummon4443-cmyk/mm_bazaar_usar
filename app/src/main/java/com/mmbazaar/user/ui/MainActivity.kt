@@ -65,7 +65,6 @@ class MainActivity : AppCompatActivity() {
     private var maxPrice = Double.MAX_VALUE
     private var onlyInStock = false
     private var sortMode = "newest"
-    private val productPageSize = 100
     private val guestOrderIds = mutableListOf<String>()
     private val guestOrderTokens = mutableMapOf<String, String>()
     private var userData = JSONObject()
@@ -80,7 +79,6 @@ class MainActivity : AppCompatActivity() {
     private var storeLoadInProgress = false
     private var storeReloadPending = false
     private var homeFilteredProducts: List<JSONObject> = emptyList()
-    private var homeShownCount = 20
     private var lastBackPressedAt = 0L
     private var isOrderSubmitting = false
     private var isAuthSubmitting = false
@@ -816,7 +814,6 @@ class MainActivity : AppCompatActivity() {
             }
             if (requestVersion != searchRequestVersion || isFinishing) return@launch
             homeFilteredProducts = list
-            homeShownCount = list.size
             productAdapter.replace(list)
             b.tvProductCount.text = "${list.size} টি পণ্য"
             b.tvEmpty.text = "কোনো পণ্য পাওয়া যায়নি"
