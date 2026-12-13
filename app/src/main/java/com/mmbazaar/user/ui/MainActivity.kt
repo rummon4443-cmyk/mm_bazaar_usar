@@ -639,8 +639,29 @@ class MainActivity : AppCompatActivity() {
         frame.addView(image, FrameLayout.LayoutParams(-1, -1))
         frame.addView(counter, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = (18*density).toInt() })
         frame.addView(close, FrameLayout.LayoutParams((48*density).toInt(), (48*density).toInt(), Gravity.TOP or Gravity.END).apply { topMargin = (12*density).toInt(); marginEnd = (12*density).toInt() })
-        fun resetZoom() { zoomMatrix.reset(); image.imageMatrix = zoomMatrix; image.invalidate() }
-        fun showIndex() { image.load(urls[index]) { crossfade(true) }; resetZoom(); counter.text = "${index + 1} / ${urls.size}"; counter.visibility = if (urls.size > 1) View.VISIBLE else View.GONE }
+        var scale = 1f
+        fun fitImage() {
+            val drawable = image.drawable ?: return
+            val viewWidth = image.width.toFloat()
+            val viewHeight = image.height.toFloat()
+            if (viewWidth <= 0f || viewHeight <= 0f || drawable.intrinsicWidth <= 0 || drawable.intrinsicHeight <= 0) return
+            val fit = minOf(viewWidth / drawable.intrinsicWidth, viewHeight / drawable.intrinsicHeight)
+            zoomMatrix.reset()
+            zoomMatrix.setScale(fit, fit)
+            zoomMatrix.postTranslate((viewWidth - drawable.intrinsicWidth * fit) / 2f, (viewHeight - drawable.intrinsicHeight * fit) / 2f)
+            image.imageMatrix = zoomMatrix
+            scale = 1f
+            image.invalidate()
+        }
+        fun resetZoom() = fitImage()
+        fun showIndex() {
+            image.load(urls[index]) {
+                crossfade(true)
+                listener(onSuccess = { _, _ -> image.post { fitImage() } })
+            }
+            counter.text = "${index + 1} / ${urls.size}"
+            counter.visibility = if (urls.size > 1) View.VISIBLE else View.GONE
+        }
         val dialog = AlertDialog.Builder(this).setView(frame).create()
         close.setOnClickListener { dialog.dismiss() }
         var downX = 0f
@@ -648,7 +669,6 @@ class MainActivity : AppCompatActivity() {
         var lastX = 0f
         var lastY = 0f
         var previousTap = 0L
-        var scale = 1f
         val scaleDetector = android.view.ScaleGestureDetector(this, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: android.view.ScaleGestureDetector): Boolean {
                 val next = (scale * detector.scaleFactor).coerceIn(1f, 5f)
@@ -691,13 +711,13 @@ class MainActivity : AppCompatActivity() {
                 else -> true
             }
         }
-        showIndex()
         dialog.show()
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.black)
             setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT)
             decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
         }
+        showIndex()
     }
     private fun handleDeepLink(i:Intent?) {
         val uri=i?.data ?: return
