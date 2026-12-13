@@ -1012,14 +1012,29 @@ class MainActivity : AppCompatActivity() {
             addView(search, LinearLayout.LayoutParams(-1, dp(46)))
             setBackgroundColor(getColor(R.color.surface))
         }
-        page.addView(searchBox, LinearLayout.LayoutParams(-1, -2))
+        // The toolbar stays pinned. Everything below it, including search,
+        // category chips, filters and products, participates in one vertical
+        // nested-scroll area.
+        val scrollContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        scrollContent.addView(searchBox, LinearLayout.LayoutParams(-1, -2))
+
+        val scrollArea = androidx.core.widget.NestedScrollView(this).apply {
+            isFillViewport = true
+            isNestedScrollingEnabled = true
+            clipToPadding = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(scrollContent, android.view.ViewGroup.LayoutParams(-1, -1))
+        }
+        page.addView(scrollArea, LinearLayout.LayoutParams(-1, 0, 1f))
 
         // Keep the two-column grid inside its parent's clipping bounds.
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(10), dp(8), dp(4))
         }
-        page.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+        scrollContent.addView(body, LinearLayout.LayoutParams(-1, -1))
 
         fun title(text: String) = TextView(this).apply {
             this.text = text
