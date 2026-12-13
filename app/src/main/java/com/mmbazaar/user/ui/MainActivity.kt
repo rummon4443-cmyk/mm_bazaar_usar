@@ -83,6 +83,7 @@ class MainActivity : AppCompatActivity() {
     private var isOrderSubmitting = false
     private var isAuthSubmitting = false
     private var profileDialog: AlertDialog? = null
+    private var activeMainTab = "home"
     private var initialDeepLinkHandled = false
     private var maintenanceDialog: AlertDialog? = null
     private val bannerSlideHandler = Handler(Looper.getMainLooper())
@@ -125,6 +126,10 @@ class MainActivity : AppCompatActivity() {
         b = ActivityMainBinding.inflate(layoutInflater); setContentView(b.root)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (activeMainTab != "home") {
+                    showHomeTab()
+                    return
+                }
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (b.mainScroll.scrollY > 0) {
                     b.mainScroll.smoothScrollTo(0, 0)
@@ -190,7 +195,7 @@ class MainActivity : AppCompatActivity() {
         b.tvHeaderWhatsApp.setOnClickListener { openStoreWhatsApp() }
         b.tvHeaderCart.setOnClickListener { showCart() }
         b.tvTheme.setOnClickListener { val dark = !prefs.getBoolean("dark_mode", false); prefs.edit().putBoolean("dark_mode", dark).apply(); recreate() }
-        b.navHome.setOnClickListener { categoryFilter = "all"; b.tvProductHeading.text = "সকল পণ্য"; applyFilter() }
+        b.navHome.setOnClickListener { showHomeTab() }
         b.btnFilter.setOnClickListener { showFilters() }
         b.tvProductHeading.setOnClickListener { showCategoryPage() }
         b.navCatalog.setOnClickListener { showCategoryPage() }
@@ -199,6 +204,47 @@ class MainActivity : AppCompatActivity() {
         b.navProfile.setOnClickListener { showProfile() }
         updateHeaderCartCount()
         loadStore()
+    }
+
+    private fun showMainScreen(view: View, tab: String) {
+        b.swipeRefresh.isRefreshing = false
+        b.swipeRefresh.isEnabled = tab == "home"
+        b.swipeRefresh.removeAllViews()
+        b.swipeRefresh.addView(view, androidx.swiperefreshlayout.widget.SwipeRefreshLayout.LayoutParams(-1, -1))
+        activeMainTab = tab
+        val selected = getColor(R.color.gold)
+        val normal = getColor(R.color.text_secondary)
+        b.navHome.setTextColor(if (tab == "home") selected else normal)
+        b.navCatalog.setTextColor(if (tab == "catalog") selected else normal)
+        b.navCart.setTextColor(if (tab == "cart") selected else normal)
+        b.navWishlist.setTextColor(if (tab == "wishlist") selected else normal)
+        b.navProfile.setTextColor(if (tab == "profile") selected else normal)
+    }
+
+    private fun showHomeTab() {
+        b.swipeRefresh.removeAllViews()
+        b.swipeRefresh.addView(b.mainScroll, androidx.swiperefreshlayout.widget.SwipeRefreshLayout.LayoutParams(-1, -1))
+        b.swipeRefresh.isEnabled = true
+        activeMainTab = "home"
+        categoryFilter = "all"
+        b.tvProductHeading.text = "সকল পণ্য"
+        applyFilter()
+        showMainScreen(b.mainScroll, "home")
+    }
+
+    private fun createMainPage(title: String, content: View, tab: String): View {
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(getColor(R.color.surface_sub)) }
+        val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)); setBackgroundColor(getColor(R.color.surface)); elevation = dp(2).toFloat() }
+        val heading = TextView(this).apply { text = title; textSize = 19f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(getColor(R.color.text_main)); layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f); gravity = Gravity.CENTER_VERTICAL }
+        val back = TextView(this).apply { text = "‹"; textSize = 34f; gravity = Gravity.CENTER; setTextColor(getColor(R.color.text_main)); layoutParams = LinearLayout.LayoutParams(dp(42), dp(48)); contentDescription = "হোমে ফিরে যান"; setOnClickListener { showHomeTab() } }
+        toolbar.addView(back); toolbar.addView(heading)
+        page.addView(toolbar)
+        if (content.parent is android.view.ViewGroup) (content.parent as android.view.ViewGroup).removeView(content)
+        page.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        showMainScreen(page, tab)
+        return page
     }
 
     private fun startVoiceSearch() {
@@ -694,10 +740,8 @@ class MainActivity : AppCompatActivity() {
             AlertDialog.Builder(this).setTitle("ফিল্টার ও সাজান").setView(panel).setPositiveButton("প্রয়োগ করুন") { _, _ -> minPrice = min.text.toString().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0; maxPrice = max.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: Double.MAX_VALUE; onlyInStock = stock.isChecked; sortMode = when (sort.selectedItemPosition) { 1 -> "price_asc"; 2 -> "price_desc"; else -> "newest" }; refresh() }.setNeutralButton("রিসেট") { _, _ -> minPrice = 0.0; maxPrice = Double.MAX_VALUE; onlyInStock = false; sortMode = "newest"; refresh() }.setNegativeButton("বন্ধ", null).show()
         }
         refresh()
-        val dialog = AlertDialog.Builder(this).setView(page).create()
-        back.setOnClickListener { dialog.dismiss() }
-        dialog.setOnShowListener { dialog.window?.setLayout(-1, -1) }
-        dialog.show(); dialog.window?.setLayout(-1, -1)
+        back.setOnClickListener { showHomeTab() }
+        showMainScreen(page, "catalog")
     }
     private fun hasVariantStock(p:JSONObject)=p.optJSONObject("variant_stock")!=null
     private fun availableStock(p:JSONObject,size:String,color:String):Int {
@@ -745,12 +789,20 @@ class MainActivity : AppCompatActivity() {
     private fun toggleWish(p:JSONObject) { if(!toggles.optBoolean("f_s_wishlist",true)){toast("পছন্দের তালিকা Admin থেকে বন্ধ রাখা হয়েছে");return}; val id=p.optString("id"); if(!wishlist.add(id)) wishlist.remove(id); saveLocal(); toast(if(wishlist.contains(id)) "পছন্দের তালিকায় যোগ হয়েছে" else "পছন্দের তালিকা থেকে সরানো হয়েছে") }
     private fun showWishlist() {
         if (!toggles.optBoolean("f_s_wishlist", true)) { toast("পছন্দের তালিকা Admin থেকে বন্ধ রাখা হয়েছে"); return }
+        val density = resources.displayMetrics.density
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((10*density).toInt(), (12*density).toInt(), (10*density).toInt(), (18*density).toInt()) }
         val rows = products.filter { wishlist.contains(it.optString("id")) }
-        productAdapter.replace(rows)
-        b.tvProductHeading.text = "পছন্দের তালিকা"
-        b.tvProductCount.text = "${wishlist.size} টি পণ্য"
-        b.tvEmpty.text = "আপনার পছন্দের তালিকা খালি"
-        b.tvEmpty.visibility = if (wishlist.isEmpty()) View.VISIBLE else View.GONE
+        val summary = TextView(this).apply { text = "${rows.size} টি সংরক্ষিত পণ্য"; textSize = 12f; setTextColor(getColor(R.color.text_secondary)); setPadding((6*density).toInt(), 0, 0, (10*density).toInt()) }
+        content.addView(summary)
+        if (rows.isEmpty()) content.addView(TextView(this).apply { text = "আপনার পছন্দের তালিকা খালি\\nপছন্দের পণ্যে হৃদয় আইকন চাপলে এখানে পাওয়া যাবে।"; gravity = Gravity.CENTER; textSize = 14f; setTextColor(getColor(R.color.text_secondary)); setPadding(20, 48, 20, 48) })
+        else {
+            val grid = WrapContentRecyclerView(this).apply { layoutManager = GridLayoutManager(this@MainActivity, 2); isNestedScrollingEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER }
+            val adapter = ProductAdapter(rows.toMutableList(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
+            grid.adapter = adapter
+            content.addView(grid, LinearLayout.LayoutParams(-1, -2))
+        }
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(content) }
+        createMainPage("পছন্দের তালিকা", scroll, "wishlist")
     }
 
     private fun showProduct(p:JSONObject) {
@@ -816,7 +868,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showCart() {
-        if (cart.isEmpty()) { AlertDialog.Builder(this).setMessage("আপনার কার্ট খালি।").setPositiveButton("শপিং করুন") { _, _ -> b.mainScroll.smoothScrollTo(0,0) }.setNegativeButton("বন্ধ",null).show(); return }
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16,8,16,8) }
         val rowsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         var checkoutButton: Button? = null
@@ -927,24 +978,24 @@ class MainActivity : AppCompatActivity() {
         }
         remove.setOnClickListener { appliedCoupon=""; discountPreview=0.0; couponInput.text.clear(); updateSummary(); toast("কুপন সরানো হয়েছে") }
         redraw(); updateSummary()
-        val cartDialog = AlertDialog.Builder(this).setTitle("আপনার কার্ট (${cart.values.sumOf { it.qty }})").setView(ScrollView(this).apply { addView(box) }).setPositiveButton("চেকআউট", null).setNegativeButton("বন্ধ",null).create()
-        cartDialog.setOnShowListener {
-            styleDialogButtons(cartDialog)
-            cartDialog.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .84f).toInt())
-            checkoutButton = cartDialog.getButton(AlertDialog.BUTTON_POSITIVE)
-            updateCheckoutAvailability()
-            checkoutButton?.setOnClickListener {
-                if (cart.isEmpty()) {
-                    cartDialog.dismiss()
-                    b.mainScroll.smoothScrollTo(0, 0)
-                } else if (subtotal() >= settings.optDouble("min_order", 0.0)) {
-                    cartDialog.dismiss()
-                    showCheckout()
-                }
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(getColor(R.color.surface_sub)) }
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        scroll.addView(box)
+        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        checkoutButton = Button(this).apply {
+            text = "চেকআউট"
+            styleActionButton(this, true)
+            setOnClickListener {
+                if (cart.isEmpty()) showHomeTab()
+                else if (subtotal() >= settings.optDouble("min_order", 0.0)) showCheckout()
             }
         }
-        cartDialog.show()
+        page.addView(checkoutButton, LinearLayout.LayoutParams(-1, dpForMainPage(52)).apply { setMargins(dpForMainPage(16), dpForMainPage(8), dpForMainPage(16), dpForMainPage(12)) })
+        updateCheckoutAvailability()
+        createMainPage("আপনার কার্ট (${cart.values.sumOf { it.qty }})", page, "cart")
     }
+    private fun dpForMainPage(value: Int) = (value * resources.displayMetrics.density).toInt()
+
     private fun subtotal()=cart.values.sumOf{it.product.optDouble("price")*it.qty}
     private fun couponDiscount(code:String, sub:Double, c:JSONObject):Double { var d=if(c.optString("type")=="percent") (sub*c.optDouble("value")/100.0).roundToInt().toDouble() else c.optDouble("value"); if(c.has("max_discount")&&!c.isNull("max_discount")) d=minOf(d,c.optDouble("max_discount")); return d.coerceIn(0.0,sub) }
     private fun totals():Triple<Double,Double,Double> { val sub=subtotal(); val discount=if(appliedCoupon.isBlank())0.0 else discountPreview; val after=(sub-discount).coerceAtLeast(0.0); val free=settings.optDouble("free_delivery_threshold",0.0)>0&&after>=settings.optDouble("free_delivery_threshold",0.0); val delivery=if(free)0.0 else settings.optDouble(if(currentZone=="in")"del_in" else "del_out",if(currentZone=="in")60.0 else 120.0); val tax=(after*settings.optDouble("tax",0.0)/100.0).roundToInt().toDouble(); return Triple(delivery,tax,after+delivery+tax) }
@@ -1080,7 +1131,6 @@ class MainActivity : AppCompatActivity() {
                 } else {
                     JSONArray().apply { guestOrderIds.forEach { id -> guestOrderTokens[id]?.takeIf { it.isNotBlank() }?.let { token -> val result = JSONArray(api.rpc("get_guest_orders_with_token", JSONObject().put("p_order_id", id).put("p_access_token", token))); for (j in 0 until result.length()) put(result.getJSONObject(j)) } } }
                 }
-                var ordersDialog: AlertDialog? = null
                 val content = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(14, 8, 14, 8) }
                 if (rows.length() == 0) {
                     content.addView(TextView(this@MainActivity).apply { text = "আপনি এখনো কোনো অর্ডার করেননি।"; setPadding(12, 24, 12, 24); gravity = Gravity.CENTER; setTextColor(getColor(R.color.text_secondary)) })
@@ -1149,7 +1199,7 @@ class MainActivity : AppCompatActivity() {
                                         .setPositiveButton("হ্যাঁ, বাতিল করুন") { _, _ ->
                                             lifecycleScope.launch {
                                                 runCatching { api.rpc("cancel_guest_order_with_token", JSONObject().put("p_order_id", orderId).put("p_access_token", guestOrderTokens[orderId] ?: JSONObject.NULL)) }
-                                                    .onSuccess { ordersDialog?.dismiss(); toast("অর্ডার বাতিলের অনুরোধ সফল"); showOrders() }
+                                                    .onSuccess { toast("অর্ডার বাতিলের অনুরোধ সফল"); showOrders() }
                                                     .onFailure { toast("অর্ডার বাতিল হয়নি: ${it.message}") }
                                             }
                                         }.setNegativeButton("ফিরে যান", null).show()
@@ -1159,14 +1209,8 @@ class MainActivity : AppCompatActivity() {
                         content.addView(card)
                     }
                 }
-                ordersDialog = AlertDialog.Builder(this@MainActivity).setTitle("আমার অর্ডারসমূহ")
-                    .setView(ScrollView(this@MainActivity).apply { addView(content) })
-                    .setPositiveButton("বন্ধ", null)
-                    .setNeutralButton("ফোন দিয়ে ট্র্যাক") { _, _ -> trackByPhone() }
-                    .create()
-                ordersDialog?.show()
-                ordersDialog?.let { styleDialogButtons(it) }
-                ordersDialog?.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .78f).toInt())
+                val scroll = ScrollView(this@MainActivity).apply { isFillViewport = true; addView(content) }
+                createMainPage("আমার অর্ডারসমূহ", scroll, "profile")
             } catch (e: Exception) {
                 toast("অর্ডার লোড হয়নি: ${e.message}")
             }
@@ -1401,19 +1445,8 @@ class MainActivity : AppCompatActivity() {
                 }
             }, true)
         }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("প্রোফাইল")
-            .setView(ScrollView(this).apply { addView(content) })
-            .setPositiveButton("বন্ধ", null)
-            .create()
-        profileDialog = dialog
-        dialog.setOnDismissListener { if (profileDialog === dialog) profileDialog = null }
-        dialog.setOnShowListener {
-            styleDialogButtons(dialog)
-            dialog.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .82f).toInt())
-        }
-        dialog.show()
-        dialog.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .82f).toInt())
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(content) }
+        createMainPage("প্রোফাইল", scroll, "profile")
     }
 
     private fun openExternal(url:String){ runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.onFailure { toast("লিংক খোলা যায়নি") } }
