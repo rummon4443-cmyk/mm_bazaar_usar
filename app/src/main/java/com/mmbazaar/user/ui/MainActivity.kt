@@ -854,7 +854,6 @@ class MainActivity : AppCompatActivity() {
         activeReviewView = reviews
         activeReviewProductId = p.optString("id")
         loadProductReviews(p.optString("id"), reviews)
-        val buy = Button(this).apply { text = "এখনই কিনুন"; styleActionButton(this, true) }; box.addView(buy)
         val returnTab = activeMainTab
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(box) }
         val pageContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1089,19 +1088,35 @@ class MainActivity : AppCompatActivity() {
             }
         }
         zone.onItemSelectedListener=spinnerListener{updateSummary()};pay.onItemSelectedListener=spinnerListener{updateSummary()};applyCouponButton.setOnClickListener{val code=coupon.text.toString().trim().uppercase();if(code.isBlank()){toast("কুপন কোড লিখুন")}else lifecycleScope.launch{runCatching{val a=api.select("coupons","select=*&code=eq.${Uri.encode(code)}&is_active=eq.true");if(a.length()==0)throw IllegalArgumentException("অবৈধ কুপন কোড");val c=a.getJSONObject(0);if(c.optString("expires_at").isNotBlank()&&(parseIsoMillis(c.optString("expires_at"))?.let{it<System.currentTimeMillis()} ?: (c.optString("expires_at").take(19)<SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US).format(Date()))))throw IllegalArgumentException("কুপনের মেয়াদ শেষ");val usageLimit=c.optInt("usage_limit",0);if(usageLimit>0&&usageLimit<=c.optInt("used_count",0))throw IllegalArgumentException("কুপনের ব্যবহার সীমা শেষ");if(subtotal()<c.optDouble("min_order",0.0))throw IllegalArgumentException("ন্যূনতম অর্ডার ৳${money(c.optDouble("min_order"))}");discountPreview=couponDiscount(code,subtotal(),c);appliedCoupon=code;updateSummary();toast("কুপন প্রয়োগ হয়েছে")} .onFailure{discountPreview=0.0;appliedCoupon="";updateSummary();toast(it.message?:"কুপন যাচাই ব্যর্থ")}}};updateSummary()
-        val d=AlertDialog.Builder(this).setTitle("অর্ডার নিশ্চিত করুন").setView(ScrollView(this).apply{addView(form)}).setPositiveButton("অর্ডার নিশ্চিত করুন",null).setNeutralButton(if(waAvailable)"WhatsApp" else "",null).setNegativeButton("বাতিল",null).create()
-        d.setOnShowListener {
-            styleDialogButtons(d)
-            d.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .90f).toInt())
-            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { val nm=name.text.toString().trim();val ph=phone.text.toString().filter{it.isDigit()};val ad=address.text.toString().trim();if(nm.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(ph)||ad.isBlank()){toast("নাম, সঠিক ১১ ডিজিটের নম্বর ও ঠিকানা দিন");return@setOnClickListener};if(selectedPayment!="cod"&&toggles.optBoolean("f_s_trx_required",true)&&trx.text.isNullOrBlank()){toast("TrxID দিন");return@setOnClickListener};lifecycleScope.launch{placeOrder(nm,ph,ad,notes.text.toString(),currentZone,selectedPayment,trx.text.toString(),coupon.text.toString().trim().uppercase(),d)} }
-            if(waAvailable)d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener{val nm=name.text.toString().trim();val ph=phone.text.toString().filter{it.isDigit()};val ad=address.text.toString().trim();if(nm.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(ph)||ad.isBlank()){toast("নাম, সঠিক ফোন ও ঠিকানা দিন");return@setOnClickListener};openWhatsApp(nm,ph,ad,notes.text.toString());d.dismiss()}
-        };d.show()
+        val returnTab = activeMainTab
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(form) }
+        val pageContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        pageContent.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(12, 8, 12, 12) }
+        val confirm = Button(this).apply { text = "অর্ডার নিশ্চিত করুন"; styleActionButton(this, true) }
+        actions.addView(confirm, LinearLayout.LayoutParams(0, dpForMainPage(52), 1f).apply { setMargins(3, 0, 3, 0) })
+        val whatsapp = if (waAvailable) Button(this).apply { text = "WhatsApp"; styleActionButton(this, false) } else null
+        whatsapp?.let { actions.addView(it, LinearLayout.LayoutParams(0, dpForMainPage(52), 1f).apply { setMargins(3, 0, 3, 0) }) }
+        pageContent.addView(actions)
+        confirm.setOnClickListener {
+            val nm=name.text.toString().trim(); val ph=phone.text.toString().filter{it.isDigit()}; val ad=address.text.toString().trim()
+            if(nm.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(ph)||ad.isBlank()){toast("নাম, সঠিক ১১ ডিজিটের নম্বর ও ঠিকানা দিন");return@setOnClickListener}
+            if(selectedPayment!="cod"&&toggles.optBoolean("f_s_trx_required",true)&&trx.text.isNullOrBlank()){toast("TrxID দিন");return@setOnClickListener}
+            lifecycleScope.launch { placeOrder(nm,ph,ad,notes.text.toString(),currentZone,selectedPayment,trx.text.toString(),coupon.text.toString().trim().uppercase(),confirm) }
+        }
+        whatsapp?.setOnClickListener {
+            val nm=name.text.toString().trim(); val ph=phone.text.toString().filter{it.isDigit()}; val ad=address.text.toString().trim()
+            if(nm.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(ph)||ad.isBlank()){toast("নাম, সঠিক ফোন ও ঠিকানা দিন");return@setOnClickListener}
+            openWhatsApp(nm,ph,ad,notes.text.toString())
+        }
+        createMainPage("অর্ডার নিশ্চিত করুন", pageContent, "checkout") { showCart() }
     }
 
-    private suspend fun placeOrder(name:String,phone:String,address:String,notes:String,zone:String,method:String,trx:String,couponCode:String,dialog:AlertDialog) {
+    private suspend fun placeOrder(name:String,phone:String,address:String,notes:String,zone:String,method:String,trx:String,couponCode:String,submitButton:Button) {
         if (isOrderSubmitting) return
         isOrderSubmitting = true
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply { isEnabled = false; text = "অর্ডার হচ্ছে…" }
+        submitButton.isEnabled = false
+        submitButton.text = "অর্ডার হচ্ছে…" 
         try {
             if (settings.optBoolean("maintenance", false)) { toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে"); return }
             if (!toggles.optBoolean("f_s_guest_checkout", true) && api.userId == null) { toast("অর্ডার করতে আগে লগইন করুন"); return }
@@ -1122,11 +1137,12 @@ class MainActivity : AppCompatActivity() {
                 guestOrderIds.add(0, orderId)
                 while (guestOrderIds.size > 15) { val removed = guestOrderIds.removeAt(guestOrderIds.lastIndex); guestOrderTokens.remove(removed) }
             }
-            cart.clear();appliedCoupon="";discountPreview=0.0;saveLocal();dialog.dismiss();if(api.userId!=null)refreshUserData()
-            AlertDialog.Builder(this).setTitle("অর্ডার সফল হয়েছে").setMessage("আপনার অর্ডার গ্রহণ করা হয়েছে।\nঅর্ডার আইডি: ${orderId.take(18)}").setPositiveButton("আমার অর্ডার"){_,_->showOrders()}.setNegativeButton("ঠিক আছে",null).show()
+            cart.clear();appliedCoupon="";discountPreview=0.0;saveLocal();if(api.userId!=null)refreshUserData()
+            showOrderSuccess(orderId)
         }catch(e:Exception){toast("অর্ডার করা যায়নি: ${e.message}")} finally {
             isOrderSubmitting = false
-            if (dialog.isShowing) dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply { isEnabled = true; text = "অর্ডার নিশ্চিত করুন" }
+            submitButton.isEnabled = true
+            submitButton.text = "অর্ডার নিশ্চিত করুন"
         }
     }
 
@@ -1480,6 +1496,18 @@ class MainActivity : AppCompatActivity() {
     private fun showPolicy(key:String,title:String){ AlertDialog.Builder(this).setTitle(title).setMessage(settings.optString(key).ifBlank{"তথ্য পাওয়া যায়নি"}).setPositiveButton("বন্ধ",null).show() }
 
     private fun editProfile(){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)};val name=EditText(this).apply{hint="নাম";inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS;setText(userData.optString("name"));styleFormField(this)};val phone=EditText(this).apply{hint="মোবাইল";inputType=InputType.TYPE_CLASS_PHONE;filters=arrayOf(android.text.InputFilter.LengthFilter(11));setText(userData.optString("phone"));styleFormField(this)};val address=EditText(this).apply{hint="ঠিকানা";minLines=2;setText(userData.optString("address"));styleFormField(this)};box.addView(name);box.addView(phone);box.addView(address);val d=AlertDialog.Builder(this).setTitle("প্রোফাইল আপডেট").setView(box).setPositiveButton("সংরক্ষণ",null).setNegativeButton("বাতিল",null).create();d.setOnShowListener{styleDialogButtons(d);d.getButton(-1).setOnClickListener{val ph=phone.text.toString().filter{it.isDigit()};if(!Regex("^01[3-9][0-9]{8}$").matches(ph)){toast("সঠিক ১১ ডিজিটের ফোন দিন");return@setOnClickListener};lifecycleScope.launch{runCatching{api.update("users","id=eq.${api.userId}",JSONObject().put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim()));userData.put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim());d.dismiss();toast("প্রোফাইল আপডেট হয়েছে")}.onFailure{toast("আপডেট হয়নি: ${it.message}")}}}};d.show()}
+    private fun showOrderSuccess(orderId: String) {
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(28, 28, 28, 28) }
+        content.addView(TextView(this).apply { text = "✓"; textSize = 54f; gravity = Gravity.CENTER; setTextColor(getColor(R.color.success)) })
+        content.addView(TextView(this).apply { text = "আপনার অর্ডার গ্রহণ করা হয়েছে"; textSize = 20f; setTypeface(null, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setTextColor(getColor(R.color.text_main)); setPadding(0, 12, 0, 8) })
+        content.addView(TextView(this).apply { text = "অর্ডার আইডি: ${orderId.take(18)}"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(getColor(R.color.text_secondary)); setPadding(0, 8, 0, 24) })
+        val orders = Button(this).apply { text = "আমার অর্ডারসমূহ"; styleActionButton(this, true); setOnClickListener { showOrders() } }
+        val home = Button(this).apply { text = "হোমে ফিরুন"; styleActionButton(this, false); setOnClickListener { showHomeTab() } }
+        content.addView(orders, LinearLayout.LayoutParams(-1, dpForMainPage(50)).apply { setMargins(0, 8, 0, 4) })
+        content.addView(home, LinearLayout.LayoutParams(-1, dpForMainPage(50)).apply { setMargins(0, 4, 0, 8) })
+        createMainPage("অর্ডার সফল হয়েছে", content, "checkout") { showHomeTab() }
+    }
+
     private fun showAuth() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
