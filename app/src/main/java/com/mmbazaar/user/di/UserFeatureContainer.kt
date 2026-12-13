@@ -41,6 +41,7 @@ import com.mmbazaar.user.checkout.data.SupabaseCheckoutRepository
 import com.mmbazaar.user.checkout.ui.CheckoutViewModel
 import com.mmbazaar.user.orders.GetOrderDetailsUseCase
 import com.mmbazaar.user.orders.CancelOrderUseCase
+import com.mmbazaar.user.orders.TrackOrderByPhoneAndCodeUseCase
 import com.mmbazaar.user.orders.GetOrdersUseCase
 import com.mmbazaar.user.orders.data.SupabaseOrdersRepository
 import com.mmbazaar.user.orders.ui.OrdersViewModel
@@ -97,6 +98,9 @@ class UserFeatureContainer(context: Context) {
     fun createCheckoutViewModel() = CheckoutViewModel(
         GetCheckoutQuoteUseCase(checkoutRepository), SubmitCheckoutUseCase(checkoutRepository)
     )
+
+    suspend fun trackOrderByPhoneAndCode(phone: String, orderCode: String) =
+        TrackOrderByPhoneAndCodeUseCase(ordersRepository)(phone, orderCode)
 
     fun createOrdersViewModel() = OrdersViewModel(
         GetOrdersUseCase(ordersRepository), GetOrderDetailsUseCase(ordersRepository),
