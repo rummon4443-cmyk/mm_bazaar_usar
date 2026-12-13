@@ -895,7 +895,12 @@ class MainActivity : AppCompatActivity() {
         }
         val catalogProductAdapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
         grid.adapter = catalogProductAdapter
-        body.addView(grid, LinearLayout.LayoutParams(-1, -2))
+        // Let the catalog grid use almost the full screen width while keeping
+        // the surrounding catalog controls comfortably inset.
+        val gridParams = LinearLayout.LayoutParams(-1, -2).apply {
+            setMargins(-dp(14), 0, -dp(14), 0)
+        }
+        body.addView(grid, gridParams)
         var query = ""; var rows: List<JSONObject> = emptyList()
         var catalogDisplayedCount = 0
         val catalogBatchSize = 20
