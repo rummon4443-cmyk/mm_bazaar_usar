@@ -606,13 +606,96 @@ class MainActivity : AppCompatActivity() {
         for(pattern in formats){ val parsed=runCatching{SimpleDateFormat(pattern,Locale.US).apply{timeZone=java.util.TimeZone.getTimeZone("UTC")}.parse(raw)?.time}.getOrNull(); if(parsed!=null)return parsed }
         return null
     }
-    private fun showImageZoom(url:String, gallery:List<String>) {
-        if(url.isBlank()) return
-        val image=ImageView(this).apply { layoutParams=LinearLayout.LayoutParams(-1,(resources.displayMetrics.heightPixels*.62f).toInt()); scaleType=ImageView.ScaleType.FIT_CENTER; load(url) }
-        val dialog=AlertDialog.Builder(this).setView(image).setPositiveButton("বন্ধ",null).create()
-        var index=gallery.indexOf(url).coerceAtLeast(0)
-        image.setOnTouchListener(object: View.OnTouchListener { var down=0f; override fun onTouch(v:View,e:MotionEvent):Boolean { when(e.action){MotionEvent.ACTION_DOWN->{down=e.x;return true};MotionEvent.ACTION_UP->{val dx=e.x-down;if(kotlin.math.abs(dx)>70 && gallery.isNotEmpty()){index=(index+(if(dx<0) 1 else -1)+gallery.size)%gallery.size;image.load(gallery[index]);return true}}};return true} })
+    private fun showImageZoom(url: String, gallery: List<String>) {
+        if (url.isBlank()) return
+        val urls = gallery.filter(String::isNotBlank).distinct().ifEmpty { listOf(url) }
+        var index = urls.indexOf(url).coerceAtLeast(0)
+        val density = resources.displayMetrics.density
+        val imageMatrix = android.graphics.Matrix()
+        val image = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.MATRIX
+            setBackgroundColor(android.graphics.Color.BLACK)
+            contentDescription = "বড় করে পণ্যের ছবি দেখুন"
+            load(urls[index]) { crossfade(true) }
+            imageMatrix.reset()
+            matrix = imageMatrix
+        }
+        val counter = TextView(this).apply {
+            setTextColor(android.graphics.Color.WHITE)
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding((12*density).toInt(), (8*density).toInt(), (12*density).toInt(), (8*density).toInt())
+            setBackgroundColor(0x66000000)
+        }
+        val close = TextView(this).apply {
+            text = "✕"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.WHITE)
+            contentDescription = "ছবি বন্ধ করুন"
+            setBackgroundColor(0x66000000)
+        }
+        val frame = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
+        frame.addView(image, FrameLayout.LayoutParams(-1, -1))
+        frame.addView(counter, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = (18*density).toInt() })
+        frame.addView(close, FrameLayout.LayoutParams((48*density).toInt(), (48*density).toInt(), Gravity.TOP or Gravity.END).apply { topMargin = (12*density).toInt(); marginEnd = (12*density).toInt() })
+        fun resetZoom() { imageMatrix.reset(); image.imageMatrix = imageMatrix; image.invalidate() }
+        fun showIndex() { image.load(urls[index]) { crossfade(true) }; resetZoom(); counter.text = "${index + 1} / ${urls.size}"; counter.visibility = if (urls.size > 1) View.VISIBLE else View.GONE }
+        val dialog = AlertDialog.Builder(this).setView(frame).create()
+        close.setOnClickListener { dialog.dismiss() }
+        var downX = 0f
+        var downY = 0f
+        var previousTap = 0L
+        var scale = 1f
+        val scaleDetector = android.view.ScaleGestureDetector(this, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: android.view.ScaleGestureDetector): Boolean {
+                val next = (scale * detector.scaleFactor).coerceIn(1f, 5f)
+                val factor = next / scale
+                imageMatrix.postScale(factor, factor, detector.focusX, detector.focusY)
+                scale = next
+                image.imageMatrix = imageMatrix
+                return true
+            }
+        })
+        image.setOnTouchListener { _, event ->
+            scaleDetector.onTouchEvent(event)
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { downX = event.x; downY = event.y; true }
+                MotionEvent.ACTION_POINTER_DOWN -> true
+                MotionEvent.ACTION_MOVE -> {
+                    if (!scaleDetector.isInProgress && scale > 1.01f && event.pointerCount == 1) {
+                        imageMatrix.postTranslate(event.x - downX, event.y - downY)
+                        image.imageMatrix = imageMatrix
+                    }
+                    downX = event.x; downY = event.y
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (now - previousTap < 320L) {
+                        if (scale > 1.01f) { scale = 1f; resetZoom() }
+                        else { scale = 2.5f; imageMatrix.postScale(2.5f, 2.5f, event.x, event.y); image.imageMatrix = imageMatrix }
+                        previousTap = 0L
+                    } else {
+                        previousTap = now
+                        val dx = event.x - downX
+                        if (scale <= 1.01f && urls.size > 1 && kotlin.math.abs(dx) > 70f) {
+                            index = (index + if (dx < 0) 1 else -1 + urls.size) % urls.size
+                            showIndex()
+                        }
+                    }
+                    true
+                }
+                else -> true
+            }
+        }
+        showIndex()
         dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.black)
+            setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT)
+            decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+        }
     }
     private fun handleDeepLink(i:Intent?) {
         val uri=i?.data ?: return
@@ -1469,16 +1552,13 @@ class MainActivity : AppCompatActivity() {
                 styleActionButton(this, false)
                 setTextColor(getColor(if (destructive) R.color.danger else R.color.text_main))
                 contentDescription = title
-                val icon = when {
-                    title.contains("অর্ডার") -> R.drawable.ic_nav_cart
-                    title.contains("চ্যাট") || title.contains("সাপোর্ট") -> R.drawable.ic_header_chat
-                    title.contains("প্রোফাইল") || title.contains("অ্যাকাউন্ট") || title.contains("লগইন") -> R.drawable.ic_nav_profile
-                    title.contains("হটলাইন") -> R.drawable.ic_header_phone
-                    title.contains("পলিসি") || title.contains("সম্পর্কে") -> R.drawable.ic_nav_catalog
-                    else -> R.drawable.ic_nav_home
+                val icon = actionIconFor(title)
+                if (icon != 0) {
+                    val drawable = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, icon)?.mutate()
+                    drawable?.setBounds(0, 0, dp(20), dp(20))
+                    setCompoundDrawables(drawable, null, null, null)
+                    compoundDrawablePadding = dp(12)
                 }
-                setCompoundDrawablesWithIntrinsicBounds(icon, 0, 0, 0)
-                compoundDrawablePadding = dp(12)
                 setOnClickListener { onClick() }
             }
             content.addView(button, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
@@ -1804,13 +1884,48 @@ class MainActivity : AppCompatActivity() {
 
     private fun stringArray(a:JSONArray?):List<String> = if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.isNotBlank()}
     private fun spinnerAdapter(items:List<String>)=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,items)
+    private fun actionIconFor(label: String): Int {
+        val value = label.lowercase(Locale.ROOT)
+        return when {
+            "কার্টে যোগ" in value || "কার্টে যোগ" in value -> R.drawable.ic_product_add
+            "এখনই কিনুন" in value -> R.drawable.ic_product_buy
+            "শেয়ার" in value -> R.drawable.ic_action_share
+            "রিভিউ" in value || "রেটিং" in value -> R.drawable.ic_action_review
+            "চেকআউট" in value || "শপিং করুন" in value -> R.drawable.ic_action_checkout
+            "কুপন" in value -> R.drawable.ic_action_coupon
+            "কপি" in value -> R.drawable.ic_action_copy
+            "নিশ্চিত" in value || "জমা দিন" in value -> R.drawable.ic_action_confirm
+            "whatsapp" in value -> R.drawable.ic_action_whatsapp
+            "বাতিল" in value || "বাদ দিন" in value -> R.drawable.ic_action_cancel
+            "সম্পাদনা" in value || "আপডেট" in value -> R.drawable.ic_action_edit
+            "অর্ডার" in value -> R.drawable.ic_action_orders
+            "ট্র্যাক" in value || "খুঁজুন" in value -> R.drawable.ic_action_track
+            "চ্যাট" in value || "সাপোর্ট" in value -> R.drawable.ic_header_chat
+            "লগইন" in value || "অ্যাকাউন্ট খুলুন" in value || "রেজিস্ট্রেশন" in value -> R.drawable.ic_action_login
+            "রিটার্ন" in value -> R.drawable.ic_action_return
+            "প্রাইভেসি" in value -> R.drawable.ic_action_privacy
+            "সম্পর্কে" in value || "তথ্য" in value -> R.drawable.ic_action_info
+            "হটলাইন" in value || "ফোন" in value || "কল" in value -> R.drawable.ic_header_phone
+            "facebook" in value -> R.drawable.ic_action_facebook
+            "youtube" in value -> R.drawable.ic_action_youtube
+            "tiktok" in value -> R.drawable.ic_action_tiktok
+            "google business" in value || "লোকেশন" in value || "ঠিকানা" in value -> R.drawable.ic_action_location
+            "লগআউট" in value -> R.drawable.ic_action_logout
+            "হোমে ফিরুন" in value || "হোম" == value -> R.drawable.ic_nav_home
+            "ফিল্টার" in value || "সাজান" in value -> R.drawable.ic_action_filter
+            "রিসেট" in value || "রিফ্রেশ" in value -> R.drawable.ic_action_refresh
+            else -> 0
+        }
+    }
+
     private fun styleActionButton(button: Button, primary: Boolean = true) {
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
         button.isAllCaps = false
         button.minHeight = dp(48)
-        button.setPadding(dp(16), dp(10), dp(16), dp(10))
-        button.textSize = 14f
+        button.minimumHeight = dp(48)
+        button.setPadding(dp(12), dp(9), dp(12), dp(9))
+        button.textSize = 13f
         button.typeface = android.graphics.Typeface.DEFAULT_BOLD
         button.background = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.RECTANGLE
@@ -1819,6 +1934,13 @@ class MainActivity : AppCompatActivity() {
             setStroke(dp(1), getColor(if (primary) R.color.gold_dark else R.color.border))
         }
         button.setTextColor(getColor(if (primary) R.color.surface else R.color.text_main))
+        val iconRes = actionIconFor(button.text?.toString().orEmpty())
+        if (iconRes != 0) {
+            val icon = androidx.core.content.ContextCompat.getDrawable(this, iconRes)?.mutate()
+            icon?.setBounds(0, 0, dp(18), dp(18))
+            button.setCompoundDrawables(icon, null, null, null)
+            button.compoundDrawablePadding = dp(7)
+        }
         button.stateListAnimator = null
     }
 
