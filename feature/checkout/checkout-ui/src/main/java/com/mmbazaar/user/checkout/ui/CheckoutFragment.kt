@@ -26,6 +26,7 @@ class CheckoutFragment : Fragment() {
     }
     private var lines: List<CheckoutLine> = emptyList()
     private val paymentCodes = listOf("cod", "bkash", "nagad")
+    private var resultDelivered = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,6 +39,9 @@ class CheckoutFragment : Fragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        binding.etRecipientName.setText(requireArguments().getString(ARG_NAME).orEmpty())
+        binding.etPhone.setText(requireArguments().getString(ARG_PHONE).orEmpty())
+        binding.etAddress.setText(requireArguments().getString(ARG_ADDRESS).orEmpty())
         binding.spDeliveryZone.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, listOf("ঢাকার ভিতরে", "ঢাকার বাইরে"))
         binding.spPaymentMethod.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, listOf("ক্যাশ অন ডেলিভারি", "বিকাশ", "নগদ"))
         binding.btnRefreshQuote.setOnClickListener { refreshQuote() }
@@ -52,7 +56,8 @@ class CheckoutFragment : Fragment() {
                     }
                     binding.tvCheckoutError.text = state.error.orEmpty()
                     binding.tvCheckoutError.visibility = if (state.error == null) View.GONE else View.VISIBLE
-                    state.submission?.let {
+                    state.submission?.takeIf { !resultDelivered }?.let {
+                        resultDelivered = true
                         parentFragmentManager.setFragmentResult(RESULT_ORDER, Bundle().apply {
                             putString(KEY_ORDER_ID, it.orderId)
                             putString(KEY_GUEST_TOKEN, it.guestAccessToken)
@@ -87,7 +92,7 @@ class CheckoutFragment : Fragment() {
                 lines = lines,
                 address = address(),
                 paymentMethod = payment,
-                customerNote = null,
+                customerNote = binding.etCustomerNote.text.toString().trim().takeIf(String::isNotBlank),
                 paymentCode = code,
                 transactionId = binding.etTransactionId.text.toString().trim(),
                 couponCode = binding.etCoupon.text.toString().trim().uppercase()
@@ -119,6 +124,9 @@ class CheckoutFragment : Fragment() {
 
     companion object {
         const val ARG_LINES = "checkout_lines_json"
+        const val ARG_NAME = "checkout_recipient_name"
+        const val ARG_PHONE = "checkout_recipient_phone"
+        const val ARG_ADDRESS = "checkout_recipient_address"
         const val RESULT_ORDER = "checkout_order_result"
         const val KEY_ORDER_ID = "order_id"
         const val KEY_GUEST_TOKEN = "guest_access_token"
