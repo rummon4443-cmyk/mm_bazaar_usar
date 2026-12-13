@@ -26,6 +26,11 @@ class SupportFragment:Fragment(){
    state.messages.forEach{message->messages.addView(TextView(requireContext()).apply{text=message.text;setPadding(8,10,8,10)})}
    send.isEnabled=!state.sending
   }}}
+  (requireActivity() as SupportActionsOwner).onSupportOpened(messages)
   vm.refresh()
+ }
+ override fun onDestroyView(){
+  (requireActivity() as? SupportActionsOwner)?.onSupportClosed()
+  super.onDestroyView()
  }
 }
