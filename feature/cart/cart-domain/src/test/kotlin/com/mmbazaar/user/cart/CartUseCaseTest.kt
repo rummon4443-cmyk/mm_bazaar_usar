@@ -22,7 +22,7 @@ class CartUseCaseTest {
                 price = 1200.0,
                 imageUrl = "",
                 stock = 0,
-                variantStock = mapOf("Black|" to 3)
+                variantStock = mapOf("|Black" to 3)
             ),
             quantity = 1,
             color = "Black"
