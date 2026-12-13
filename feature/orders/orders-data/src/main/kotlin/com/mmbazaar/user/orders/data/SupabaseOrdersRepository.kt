@@ -28,6 +28,15 @@ class SupabaseOrdersRepository(private val supabase: Supabase) : OrdersRepositor
         }
     }
 
+    override suspend fun cancelOrder(orderId: String, guestAccessToken: String?) {
+        supabase.rpc(
+            "cancel_guest_order_with_token",
+            JSONObject()
+                .put("p_order_id", orderId)
+                .put("p_access_token", guestAccessToken ?: JSONObject.NULL)
+        )
+    }
+
     override suspend fun getOrder(orderId: String): OrderDetails? {
         if (supabase.userId.isNullOrBlank()) return null
         val rows = supabase.selectAll("rpc/get_my_orders_safe", "select=*")
