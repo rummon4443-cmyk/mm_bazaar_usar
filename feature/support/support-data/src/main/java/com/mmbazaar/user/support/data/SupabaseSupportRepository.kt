@@ -13,7 +13,11 @@ class SupabaseSupportRepository(private val api:Supabase):SupportRepository {
  override suspend fun sendMessage(text:String) {
   val uid=api.userId?:error("লগইন প্রয়োজন")
   val now=java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",java.util.Locale.US).apply { timeZone=java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date())
-  api.upsert("chats",JSONObject().put("id",uid).put("user_id",uid).put("last_message",text).put("unread_for_admin",true).put("unread_for_user",false).put("updated_at",now))
+  val profile=api.select("users","select=name,phone&id=eq.$uid&limit=1").optJSONObject(0)?:JSONObject()
+  api.upsert("chats",JSONObject().put("id",uid).put("user_id",uid)
+   .put("user_name",profile.optString("name",api.email.orEmpty()))
+   .put("phone",profile.optString("phone")).put("email",api.email)
+   .put("last_message",text).put("unread_for_admin",true).put("unread_for_user",false).put("updated_at",now))
   api.insert("chat_messages",JSONObject().put("chat_id",uid).put("sender_id",uid).put("text",text).put("timestamp",now))
  }
 }
