@@ -29,6 +29,15 @@
             android:hint="সম্পূর্ণ ঠিকানা"
             android:inputType="textPostalAddress"
             android:minLines="2" />
+        <EditText
+            android:id="@+id/etCustomerNote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="top"
+            android:hint="অর্ডার নোট (ঐচ্ছিক)"
+            android:inputType="textMultiLine"
+            android:maxLength="500"
+            android:minLines="2" />
         <Spinner
             android:id="@+id/spDeliveryZone"
             android:layout_width="match_parent"
