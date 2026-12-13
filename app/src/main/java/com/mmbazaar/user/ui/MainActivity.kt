@@ -922,38 +922,7 @@ class MainActivity : AppCompatActivity() {
             clipToOutline = true
             contentDescription = "MM BAZAAR: $headline"
         }
-        val glow = View(this).apply {
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(accent)
-                alpha = 42
-            }
-            rotation = 18f
-        }
-        root.addView(glow, FrameLayout.LayoutParams(dp(190), dp(190), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-            rightMargin = -dp(44)
-        })
-        val ring = View(this).apply {
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(android.graphics.Color.TRANSPARENT)
-                setStroke(dp(2), 0x66FFFFFF)
-            }
-            rotation = -12f
-        }
-        root.addView(ring, FrameLayout.LayoutParams(dp(132), dp(132), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-            rightMargin = dp(18)
-        })
-        // Use the actual MM BAZAAR logo as a subtle watermark instead of a text monogram.
-        val logoWatermark = android.widget.ImageView(this).apply {
-            setImageResource(R.drawable.mm_logo)
-            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-            imageAlpha = 52
-            contentDescription = null
-        }
-        root.addView(logoWatermark, FrameLayout.LayoutParams(dp(122), dp(122), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-            rightMargin = dp(22)
-        })
+        // Keep the right side clean: no decorative glow, gold circle/ring, or logo watermark.
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
