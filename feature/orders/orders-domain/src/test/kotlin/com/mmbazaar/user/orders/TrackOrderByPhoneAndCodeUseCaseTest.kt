@@ -11,6 +11,7 @@ class TrackOrderByPhoneAndCodeUseCaseTest {
         var phone: String? = null
         var code: String? = null
         override suspend fun getOrders() = emptyList<OrderSummary>()
+        override suspend fun getGuestOrders(orderId: String, accessToken: String) = emptyList<OrderSummary>()
         override suspend fun getOrder(orderId: String): OrderDetails? = null
         override suspend fun cancelOrder(orderId: String, guestAccessToken: String?) {}
         override suspend fun trackByPhoneAndCode(phone: String, orderCode: String): PhoneTrackedOrder? {
