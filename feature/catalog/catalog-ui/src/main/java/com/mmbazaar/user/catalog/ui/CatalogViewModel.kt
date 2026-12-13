@@ -7,6 +7,8 @@ import com.mmbazaar.user.catalog.GetCatalogProductsUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class CatalogViewModel(
@@ -16,12 +18,19 @@ class CatalogViewModel(
     val state: StateFlow<CatalogUiState> = _state.asStateFlow()
 
     private var query = CatalogQuery()
+    private var searchJob: Job? = null
 
-    fun load() = search(query)
+    fun load() = executeSearch(query, debounceMillis = 0L)
 
     fun search(value: CatalogQuery) {
         query = value
-        viewModelScope.launch {
+        executeSearch(value, debounceMillis = 250L)
+    }
+
+    private fun executeSearch(value: CatalogQuery, debounceMillis: Long) {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            if (debounceMillis > 0L) delay(debounceMillis)
             _state.value = _state.value.copy(isLoading = true, errorMessage = null)
             runCatching { getCatalogProducts(value) }
                 .onSuccess { _state.value = CatalogUiState(products = it) }

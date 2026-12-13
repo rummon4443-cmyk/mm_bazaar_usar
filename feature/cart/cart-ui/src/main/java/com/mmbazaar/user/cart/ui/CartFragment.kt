@@ -33,10 +33,23 @@ class CartFragment : Fragment() {
                     binding.tvCartEmpty.visibility = if (!state.isLoading && state.items.isEmpty()) View.VISIBLE else View.GONE
                     binding.cartRows.removeAllViews()
                     state.items.forEach { item ->
-                        binding.cartRows.addView(TextView(requireContext()).apply {
+                        val row = android.widget.LinearLayout(requireContext()).apply {
+                            orientation = android.widget.LinearLayout.HORIZONTAL
+                            gravity = android.view.Gravity.CENTER_VERTICAL
+                        }
+                        row.addView(TextView(requireContext()).apply {
                             text = "${item.product.title}  × ${item.quantity}\n৳ ${String.format(Locale.US, "%,.0f", item.lineTotal)}"
                             setPadding(10, 14, 10, 14)
+                        }, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
+                        row.addView(android.widget.Button(requireContext()).apply {
+                            text = "−"
+                            setOnClickListener { viewModel.update(item.key, item.quantity - 1) }
                         })
+                        row.addView(android.widget.Button(requireContext()).apply {
+                            text = "+"
+                            setOnClickListener { viewModel.update(item.key, item.quantity + 1) }
+                        })
+                        binding.cartRows.addView(row)
                     }
                     binding.tvCartSubtotal.text = "মোট: ৳ ${String.format(Locale.US, "%,.0f", state.subtotal)}"
                 }
