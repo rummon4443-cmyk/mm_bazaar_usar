@@ -46,11 +46,33 @@ class CheckoutFragment : Fragment() {
         binding.spPaymentMethod.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, listOf("ক্যাশ অন ডেলিভারি", "বিকাশ", "নগদ"))
         binding.btnRefreshQuote.setOnClickListener { refreshQuote() }
         binding.btnSubmitCheckout.setOnClickListener { submit() }
+        val actions = requireActivity() as? CheckoutActionsOwner
+        binding.btnWhatsAppCheckout.visibility = if (actions?.isCheckoutWhatsAppEnabled() == true) View.VISIBLE else View.GONE
+        binding.btnWhatsAppCheckout.setOnClickListener {
+            val quote = viewModel.state.value.quote
+            if (quote == null) {
+                refreshQuote()
+                binding.tvCheckoutError.text = "WhatsApp অর্ডারের আগে হিসাব আপডেট করুন"
+                binding.tvCheckoutError.visibility = View.VISIBLE
+                return@setOnClickListener
+            }
+            actions?.sendCheckoutWhatsApp(
+                binding.etRecipientName.text.toString().trim(),
+                binding.etPhone.text.toString().filter(Char::isDigit),
+                binding.etAddress.text.toString().trim(),
+                binding.etCustomerNote.text.toString().trim(),
+                paymentCodes.getOrElse(binding.spPaymentMethod.selectedItemPosition) { "cod" },
+                binding.etCoupon.text.toString().trim().uppercase(),
+                quote.discount,
+                if (binding.spDeliveryZone.selectedItemPosition == 0) "in" else "out"
+            )
+        }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.state.collect { state ->
                     binding.btnSubmitCheckout.isEnabled = !state.isLoading
                     binding.btnRefreshQuote.isEnabled = !state.isLoading
+                    binding.btnWhatsAppCheckout.isEnabled = !state.isLoading
                     state.quote?.let { quote ->
                         binding.tvCheckoutQuote.text = "সাবটোটাল: ৳${quote.itemSubtotal.toLong()}\nডেলিভারি: ৳${quote.deliveryFee.toLong()}\nডিসকাউন্ট: -৳${quote.discount.toLong()}\nট্যাক্স: ৳${quote.tax.toLong()}\nসর্বমোট: ৳${quote.payableTotal.toLong()}"
                     }
