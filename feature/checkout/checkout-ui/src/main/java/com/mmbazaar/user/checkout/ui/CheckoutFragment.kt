@@ -5,6 +5,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
+import android.widget.AdapterView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -44,6 +45,19 @@ class CheckoutFragment : Fragment() {
         binding.etAddress.setText(requireArguments().getString(ARG_ADDRESS).orEmpty())
         binding.spDeliveryZone.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, listOf("ঢাকার ভিতরে", "ঢাকার বাইরে"))
         binding.spPaymentMethod.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, listOf("ক্যাশ অন ডেলিভারি", "বিকাশ", "নগদ"))
+        binding.spPaymentMethod.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = updatePaymentInfo()
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        binding.btnCopyPaymentNumber.setOnClickListener {
+            val number = binding.tvPaymentNumber.text.toString().substringAfter(": ").trim()
+            if (number.isNotBlank()) {
+                val clipboard = requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Payment number", number))
+                binding.tvCheckoutError.text = "পেমেন্ট নম্বর কপি হয়েছে"
+                binding.tvCheckoutError.visibility = View.VISIBLE
+            }
+        }
         binding.btnRefreshQuote.setOnClickListener { refreshQuote() }
         binding.btnSubmitCheckout.setOnClickListener { submit() }
         val actions = requireActivity() as? CheckoutActionsOwner
@@ -93,6 +107,16 @@ class CheckoutFragment : Fragment() {
             binding.tvCheckoutError.visibility = View.VISIBLE
             binding.btnSubmitCheckout.isEnabled = false
         }
+    }
+
+    private fun updatePaymentInfo() {
+        val code = paymentCodes.getOrElse(binding.spPaymentMethod.selectedItemPosition) { "cod" }
+        val number = (requireActivity() as? CheckoutActionsOwner)?.paymentNumberFor(code).orEmpty()
+        val visible = code != "cod" && number.isNotBlank()
+        binding.tvPaymentNumber.visibility = if (visible) View.VISIBLE else View.GONE
+        binding.btnCopyPaymentNumber.visibility = if (visible) View.VISIBLE else View.GONE
+        binding.tvPaymentNumber.text = if (visible) "${if (code == "bkash") "বিকাশ" else "নগদ"} নম্বর: $number" else ""
+        binding.etTransactionId.visibility = if (code == "cod") View.GONE else View.VISIBLE
     }
 
     private fun address() = DeliveryAddress(
