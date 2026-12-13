@@ -1920,12 +1920,13 @@ class MainActivity : AppCompatActivity() {
             "চেকআউট" in value || "শপিং করুন" in value -> R.drawable.ic_action_checkout
             "কুপন" in value -> R.drawable.ic_action_coupon
             "কপি" in value -> R.drawable.ic_action_copy
-            "নিশ্চিত" in value || "জমা দিন" in value -> R.drawable.ic_action_confirm
+            "নিশ্চিত" in value || "জমা দিন" in value || "সংরক্ষণ" in value -> R.drawable.ic_action_confirm
             "whatsapp" in value -> R.drawable.ic_action_whatsapp
             "বাতিল" in value || "বাদ দিন" in value -> R.drawable.ic_action_cancel
+            "ট্র্যাক" in value -> R.drawable.ic_action_track
             "সম্পাদনা" in value || "আপডেট" in value -> R.drawable.ic_action_edit
             "অর্ডার" in value -> R.drawable.ic_action_orders
-            "ট্র্যাক" in value || "খুঁজুন" in value -> R.drawable.ic_action_track
+            "খুঁজুন" in value -> R.drawable.ic_action_track
             "চ্যাট" in value || "সাপোর্ট" in value -> R.drawable.ic_header_chat
             "লগইন" in value || "অ্যাকাউন্ট খুলুন" in value || "রেজিস্ট্রেশন" in value -> R.drawable.ic_action_login
             "রিটার্ন" in value -> R.drawable.ic_action_return
