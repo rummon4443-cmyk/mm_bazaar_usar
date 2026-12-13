@@ -922,11 +922,24 @@ class MainActivity : AppCompatActivity() {
             clipToOutline = true
             contentDescription = "MM BAZAAR: $headline"
         }
-        // Keep the right side clean: no decorative glow, gold circle/ring, or logo watermark.
+        // A restrained brand watermark: correctly scaled, softly faded, and kept clear of the copy.
+        val logoWatermark = ImageView(this).apply {
+            setImageResource(R.drawable.mm_logo)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            imageAlpha = 24
+            contentDescription = null
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        root.addView(
+            logoWatermark,
+            FrameLayout.LayoutParams(dp(102), dp(102), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+                marginEnd = dp(18)
+            }
+        )
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(12), dp(112), dp(23))
+            setPadding(dp(18), dp(12), dp(126), dp(23))
         }
         val brand = TextView(this).apply {
             text = "MM BAZAAR"
