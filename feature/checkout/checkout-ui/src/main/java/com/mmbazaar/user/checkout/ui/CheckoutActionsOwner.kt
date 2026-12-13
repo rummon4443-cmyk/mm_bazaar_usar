@@ -2,6 +2,7 @@ package com.mmbazaar.user.checkout.ui
 
 interface CheckoutActionsOwner {
     fun isCheckoutWhatsAppEnabled(): Boolean
+    fun paymentNumberFor(paymentCode: String): String?
     fun sendCheckoutWhatsApp(
         name: String,
         phone: String,
