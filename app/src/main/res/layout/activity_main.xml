@@ -501,20 +501,31 @@
             android:paddingTop="5dp"
             android:paddingBottom="5dp">
 
+            
+
+            
+
+            
+
+            
+
+            
+        
+
             <TextView
-                android:id="@+id/navHome"
+                android:id="@+id/navCart"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
+                android:layout_gravity="center_vertical"
                 android:gravity="center"
                 android:includeFontPadding="false"
-                android:text="হোম"
-                android:textColor="@color/gold_dark"
-                android:textStyle="bold"
+                android:text="কার্ট"
+                android:textColor="@color/text_secondary"
                 android:textSize="10sp"
-                android:drawableTop="@drawable/ic_nav_home"
+                android:drawableTop="@drawable/ic_nav_cart"
                 android:drawablePadding="4dp"
-                android:background="@drawable/bg_nav_item_selected"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:clickable="true"
                 android:focusable="true" />
 
@@ -535,24 +546,21 @@
                 android:focusable="true" />
 
             <TextView
-                android:id="@+id/navCart"
+                android:id="@+id/navHome"
                 android:layout_width="0dp"
                 android:layout_height="62dp"
                 android:layout_weight="1"
-                android:layout_gravity="center_vertical"
-                android:layout_marginStart="3dp"
-                android:layout_marginEnd="3dp"
-                android:translationY="-6dp"
                 android:gravity="center"
                 android:includeFontPadding="false"
-                android:text="কার্ট"
+                android:text="হোম"
                 android:textColor="#FFFFFF"
                 android:textStyle="bold"
                 android:textSize="10sp"
-                android:drawableTop="@drawable/ic_nav_cart"
-                android:drawableTint="#FFFFFF"
+                android:drawableTop="@drawable/ic_nav_home"
                 android:drawablePadding="3dp"
+                android:drawableTint="#FFFFFF"
                 android:background="@drawable/bg_nav_cart_button"
+                android:translationY="-6dp"
                 android:elevation="7dp"
                 android:clickable="true"
                 android:focusable="true" />
