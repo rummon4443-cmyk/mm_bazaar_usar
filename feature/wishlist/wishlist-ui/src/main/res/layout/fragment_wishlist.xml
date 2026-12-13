@@ -21,9 +21,9 @@
         android:text="আপনার পছন্দের তালিকা খালি"
         android:visibility="gone" />
 
-    <TextView
-        android:id="@+id/tvWishlistProducts"
+    <LinearLayout
+        android:id="@+id/wishlistRows"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="8dp" />
+        android:orientation="vertical" />
 </LinearLayout>
