@@ -13,10 +13,15 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 class HomeFragment:Fragment(){
  private val vm:HomeViewModel by viewModels { (requireActivity() as HomeViewModelFactoryOwner).homeViewModelFactory() }
+ private lateinit var progress:ProgressBar
+ private lateinit var content:LinearLayout
  override fun onCreateView(inflater:android.view.LayoutInflater,container:ViewGroup?,savedInstanceState:Bundle?):View {
   val root=LinearLayout(requireContext()).apply{orientation=LinearLayout.VERTICAL;setPadding(20,16,20,16)}
-  val progress=ProgressBar(requireContext());root.addView(progress)
-  val content=LinearLayout(requireContext()).apply{orientation=LinearLayout.VERTICAL};root.addView(content)
+  progress=ProgressBar(requireContext());root.addView(progress)
+  content=LinearLayout(requireContext()).apply{orientation=LinearLayout.VERTICAL};root.addView(content)
+  return root
+ }
+ override fun onViewCreated(view:View,savedInstanceState:Bundle?){
   viewLifecycleOwner.lifecycleScope.launch { viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED){vm.state.collect{state->
    progress.visibility=if(state.loading)View.VISIBLE else View.GONE;content.removeAllViews()
    state.error?.let{content.addView(TextView(requireContext()).apply{text=it})}
@@ -28,6 +33,5 @@ class HomeFragment:Fragment(){
    }
   }}}
   vm.refresh()
-  return root
  }
 }
