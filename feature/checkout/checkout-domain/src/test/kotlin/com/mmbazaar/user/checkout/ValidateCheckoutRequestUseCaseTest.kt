@@ -31,6 +31,19 @@ class ValidateCheckoutRequestUseCaseTest {
     }
 
     @Test
+    fun rejectsLegacyInvalidBangladeshPhoneAndUnsupportedPaymentCode() {
+        assertFailsWith<IllegalArgumentException> {
+            validate(validRequest().copy(address = validRequest().address.copy(phone = "0171234567")))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            validate(validRequest().copy(paymentCode = "rocket"))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            validate(validRequest().copy(address = validRequest().address.copy(deliveryZone = "unknown")))
+        }
+    }
+
+    @Test
     fun rejectsIncompleteAddressAndLongNote() {
         assertFailsWith<IllegalArgumentException> {
             validate(validRequest().copy(address = validRequest().address.copy(phone = "123")))
