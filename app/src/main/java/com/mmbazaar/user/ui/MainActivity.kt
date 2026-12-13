@@ -57,6 +57,8 @@ import com.mmbazaar.user.account.ui.AccountViewModelFactoryOwner
 import com.mmbazaar.user.reviews.ui.ReviewsViewModelFactoryOwner
 import com.mmbazaar.user.notifications.ui.NotificationsViewModelFactoryOwner
 import com.mmbazaar.user.support.ui.SupportViewModelFactoryOwner
+import com.mmbazaar.user.support.ui.SupportActionsOwner
+import com.mmbazaar.user.support.ui.SupportFragment
 import com.mmbazaar.user.account.ui.AccountFragment
 import com.mmbazaar.user.notifications.ui.NotificationsFragment
 import com.mmbazaar.user.orders.ui.OrdersFragment
@@ -75,7 +77,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Fully native Kotlin/XML customer UI. No WebView is used. */
-class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, CartActionsOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, AuthActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner {
+class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, CartActionsOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, AuthActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner, SupportActionsOwner {
     companion object { private const val VOICE_SEARCH_REQUEST = 731 }
     private lateinit var b: ActivityMainBinding
     private lateinit var api: Supabase
@@ -159,6 +161,19 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     override fun reviewsViewModelFactory() = featureContainer.reviewsViewModelFactory()
     override fun notificationsViewModelFactory() = featureContainer.notificationsViewModelFactory()
     override fun supportViewModelFactory() = featureContainer.supportViewModelFactory()
+    override fun onSupportOpened(messageContainer: LinearLayout) {
+        activeChatView = messageContainer
+        requestChatNotificationPermission()
+        val uid = api.userId ?: return
+        lifecycleScope.launch {
+            runCatching { api.update("chats", "id=eq.$uid", JSONObject().put("unread_for_user", false)) }
+            refreshChatBadge()
+        }
+    }
+
+    override fun onSupportClosed() {
+        activeChatView = null
+    }
 
     override fun isCheckoutWhatsAppEnabled(): Boolean =
         toggles.optBoolean("f_s_wa_checkout", true) &&
@@ -2276,61 +2291,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         val uid = api.userId
         if (uid.isNullOrBlank()) { showAuth(); return }
         val returnTab = activeMainTab
-        requestChatNotificationPermission()
-        lifecycleScope.launch { runCatching { api.update("chats", "id=eq.$uid", JSONObject().put("unread_for_user", false)) }; refreshChatBadge() }
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 8, 12, 8) }
-        val messages = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(10, 12, 10, 12)
-            addView(TextView(this@MainActivity).apply {
-                text = "চ্যাট লোড হচ্ছে…"
-                setTextColor(getColor(R.color.text_secondary))
-                gravity = Gravity.CENTER
-                setPadding(12, 24, 12, 24)
-            })
-        }
-        val chatScroll = ScrollView(this).apply { isFillViewport = true; addView(messages) }
-        content.addView(chatScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 8, 0, 4) }
-        val input = EditText(this).apply {
-            hint = "মেসেজ লিখুন"
-            minLines = 1
-            maxLines = 4
-            gravity = Gravity.TOP
-            styleFormField(this)
-        }
-        val send = ImageButton(this).apply {
-            setImageResource(R.drawable.ic_chat_send)
-            background = getDrawable(R.drawable.bg_card_ripple)
-            contentDescription = "মেসেজ পাঠান"
-            setColorFilter(getColor(R.color.gold_dark))
-            layoutParams = LinearLayout.LayoutParams(dpForMainPage(52), dpForMainPage(52)).apply { setMargins(8, 0, 0, 0) }
-        }
-        composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
-        composer.addView(send)
-        content.addView(composer)
-        send.setOnClickListener {
-            val msg = input.text.toString().trim()
-            if (msg.isNotBlank()) {
-                send.isEnabled = false
-                lifecycleScope.launch {
-                    runCatching {
-                        val now = nowIso()
-                        api.upsert("chats", JSONObject().put("id", uid).put("user_id", uid)
-                            .put("user_name", userData.optString("name", api.email))
-                            .put("phone", userData.optString("phone")).put("email", api.email)
-                            .put("last_message", msg).put("unread_for_admin", true)
-                            .put("unread_for_user", false).put("updated_at", now))
-                        api.insert("chat_messages", JSONObject().put("chat_id", uid)
-                            .put("sender_id", uid).put("text", msg).put("timestamp", now))
-                        input.text.clear()
-                        loadChat(uid, messages)
-                    }.onFailure { toast("মেসেজ পাঠানো যায়নি: ${it.message}") }
-                    send.isEnabled = true
-                }
-            }
-        }
-        createMainPage("কাস্টমার সাপোর্ট", content, returnTab) {
+        showFeaturePage("কাস্টমার সাপোর্ট", SupportFragment(), returnTab) {
             activeChatView = null
             when (returnTab) {
                 "catalog" -> showCategoryPage()
@@ -2340,8 +2301,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                 else -> showHomeTab()
             }
         }
-        activeChatView = messages
-        loadChat(uid, messages)
     }
 
     private fun loadChat(uid:String,target:LinearLayout){
