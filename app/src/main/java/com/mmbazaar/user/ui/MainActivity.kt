@@ -41,6 +41,7 @@ import com.mmbazaar.user.di.UserFeatureContainer
 import com.mmbazaar.user.auth.ui.AuthViewModelFactoryOwner
 import com.mmbazaar.user.orders.ui.OrdersViewModelFactoryOwner
 import com.mmbazaar.user.checkout.ui.CheckoutViewModelFactoryOwner
+import com.mmbazaar.user.checkout.ui.CheckoutActionsOwner
 import com.mmbazaar.user.checkout.ui.CheckoutFragment
 import com.mmbazaar.user.catalog.ui.CatalogViewModelFactoryOwner
 import com.mmbazaar.user.productdetails.ui.ProductDetailsViewModelFactoryOwner
@@ -60,7 +61,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Fully native Kotlin/XML customer UI. No WebView is used. */
-class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner {
+class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner {
     companion object { private const val VOICE_SEARCH_REQUEST = 731 }
     private lateinit var b: ActivityMainBinding
     private lateinit var api: Supabase
@@ -134,6 +135,27 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     override fun wishlistViewModelFactory() = featureContainer.wishlistViewModelFactory()
     override fun ordersViewModelFactory() = featureContainer.ordersViewModelFactory()
     override fun checkoutViewModelFactory() = featureContainer.checkoutViewModelFactory()
+
+    override fun isCheckoutWhatsAppEnabled(): Boolean =
+        toggles.optBoolean("f_s_wa_checkout", true) &&
+            settings.optString("whatsapp", settings.optString("phone")).filter(Char::isDigit).length >= 10
+
+    override fun sendCheckoutWhatsApp(
+        name: String,
+        phone: String,
+        address: String,
+        notes: String,
+        paymentCode: String,
+        couponCode: String,
+        discount: Double,
+        deliveryZone: String
+    ) {
+        selectedPayment = paymentCode
+        appliedCoupon = couponCode
+        discountPreview = discount
+        currentZone = deliveryZone
+        openWhatsApp(name, phone, address, notes)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val dark = getSharedPreferences("mmb_user_local", MODE_PRIVATE).getBoolean("dark_mode", false); AppCompatDelegate.setDefaultNightMode(if (dark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
