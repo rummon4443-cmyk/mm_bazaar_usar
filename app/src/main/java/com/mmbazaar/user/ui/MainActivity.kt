@@ -222,7 +222,6 @@ class MainActivity : AppCompatActivity() {
         b.tvStoreName.setOnClickListener { categoryFilter = "all"; b.tvProductHeading.text = "সকল পণ্য"; applyFilter() }
         b.tvHeaderChat.setOnClickListener { openChat() }
         b.tvHeaderWhatsApp.setOnClickListener { openStoreWhatsApp() }
-        b.tvHeaderCart.setOnClickListener { showCart() }
         b.tvTheme.setOnClickListener { val dark = !prefs.getBoolean("dark_mode", false); prefs.edit().putBoolean("dark_mode", dark).apply(); recreate() }
         b.navHome.setOnClickListener { showHomeTab() }
         b.btnFilter.setOnClickListener { showFilters() }
@@ -368,8 +367,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateHeaderCartCount() {
         if (!::b.isInitialized) return
-        val count = cart.values.sumOf { it.qty }
-        b.tvHeaderCart.text = count.toString()
         b.navWishlist.text = "পছন্দ (${wishlist.size})"
     }
 
