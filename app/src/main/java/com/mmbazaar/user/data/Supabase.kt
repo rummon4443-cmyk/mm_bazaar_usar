@@ -110,17 +110,30 @@ class Supabase(context: Context) {
         JSONArray(execute(request("$URL/rest/v1/$table?$query", range = range)))
 
     suspend fun selectAll(table: String, query: String = "select=*"): JSONArray {
-        // Supabase may cap each response below the requested Range size (for example,
-        // a project configured with a 20-row API limit). Keep paging by the number
-        // actually returned instead of treating a short page as the final page.
+        // Use PostgREST's explicit limit/offset query parameters. Some hosted
+        // projects cap response pages (for example, at 20 rows), so a short
+        // non-empty page is not evidence that the table has ended.
         val pageSize = 500
         val all = JSONArray()
+        val seenIds = HashSet<String>()
         var offset = 0
         while (true) {
-            val page = select(table, query, "$offset-${offset + pageSize - 1}")
+            val separator = if (query.isBlank()) "" else "&"
+            val pageQuery = "$query${separator}limit=$pageSize&offset=$offset"
+            val page = select(table, pageQuery)
             val received = page.length()
             if (received == 0) break
-            for (index in 0 until received) all.put(page.getJSONObject(index))
+
+            var newRows = 0
+            for (index in 0 until received) {
+                val row = page.getJSONObject(index)
+                val id = row.optString("id")
+                if (id.isNotBlank() && !seenIds.add(id)) continue
+                all.put(row)
+                newRows++
+            }
+            // Avoid an endless loop if a proxy/API ignores offset and repeats a page.
+            if (newRows == 0) break
             offset += received
         }
         return all
