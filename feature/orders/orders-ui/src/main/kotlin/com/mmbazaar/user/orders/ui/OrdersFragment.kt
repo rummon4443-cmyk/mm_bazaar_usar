@@ -5,6 +5,8 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.fragment.app.Fragment
+import androidx.appcompat.app.AlertDialog
+import android.widget.Button
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -26,6 +28,16 @@ class OrdersFragment:Fragment(){
    state.selectedOrder?.let{details->
     root.addView(TextView(requireContext()).apply{text="অর্ডার #"+details.summary.orderNumber+"\nস্ট্যাটাস: "+details.summary.status+"\nমোট: ৳"+String.format(Locale.US,"%,.0f",details.summary.total)+"\nঠিকানা: "+details.deliveryAddress.orEmpty()+"\nপেমেন্ট: "+details.paymentMethod.orEmpty()+"\nনোট: "+details.customerNote.orEmpty();setPadding(8,12,8,12);textSize=15f})
     details.trackingEvents.forEach{event->root.addView(TextView(requireContext()).apply{text=event.status+"  "+event.description.orEmpty()+"  "+event.occurredAt.orEmpty();setPadding(8,8,8,8)})}
+    if(details.summary.status.equals("pending",true)){
+     root.addView(Button(requireContext()).apply{
+      text="অর্ডার বাতিল করুন"
+      setOnClickListener{
+       AlertDialog.Builder(requireContext()).setMessage("আপনি কি এই অর্ডারটি বাতিল করতে চান?")
+        .setPositiveButton("হ্যাঁ, বাতিল করুন"){_,_->vm.cancel(details.summary.id)}
+        .setNegativeButton("ফিরে যান",null).show()
+      }
+     })
+    }
    }else{
     if(!state.isLoading&&state.orders.isEmpty())root.addView(TextView(requireContext()).apply{text="এখনো কোনো অর্ডার নেই";setPadding(8,24,8,24)})
     state.orders.forEach{order->root.addView(TextView(requireContext()).apply{text="#"+order.orderNumber+"\n"+order.status+"  •  ৳"+String.format(Locale.US,"%,.0f",order.total)+"\n"+order.createdAt;setPadding(10,14,10,14);setOnClickListener{vm.loadDetails(order.id)}})}
