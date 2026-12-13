@@ -1,17 +1,17 @@
 package com.mmbazaar.user.checkout
 
 /**
- * Keeps validation at the domain boundary and delegates order creation to the
- * repository, which must use the existing server-side checkout contract.
+ * Validates customer-controlled input before delegating to the existing
+ * server-side order RPC. Server-side pricing and stock checks remain authoritative.
  */
 class SubmitCheckoutUseCase(
     private val repository: CheckoutRepository,
     private val validate: ValidateCheckoutRequestUseCase = ValidateCheckoutRequestUseCase()
 ) {
-    suspend operator fun invoke(request: CheckoutRequest): String {
+    suspend operator fun invoke(request: CheckoutRequest): CheckoutSubmission {
         validate(request)
-        return repository.submit(request).also { orderId ->
-            check(orderId.isNotBlank()) { "অর্ডার নম্বর পাওয়া যায়নি" }
+        return repository.submit(request).also { submission ->
+            check(submission.orderId.isNotBlank()) { "অর্ডার নম্বর পাওয়া যায়নি" }
         }
     }
 }
