@@ -42,9 +42,9 @@ class SupabaseOrdersRepository(private val supabase: Supabase) : OrdersRepositor
         )
     }
 
-    private fun JSONObject.toOrderSummary(): OrderSummary {
+    private fun JSONObject.toOrderSummary(): OrderSummary? {
         val orderId = optString("id")
-        if (orderId.isBlank()) return OrderSummary("", "", "", 0.0, "", 0)
+        if (orderId.isBlank()) return null
         val itemsJson = optJSONArray("items") ?: JSONArray()
         val items = (0 until itemsJson.length()).mapNotNull { index ->
             itemsJson.optJSONObject(index)?.let { item ->
