@@ -168,21 +168,12 @@ class MainActivity : AppCompatActivity() {
         b.rvFlash.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         b.rvFlash.setHasFixedSize(true); b.rvFlash.setItemViewCacheSize(3); b.rvFlash.adapter = flashAdapter
         b.rvProducts.layoutManager = GridLayoutManager(this, 2)
-        b.rvProducts.setHasFixedSize(true); b.rvProducts.setItemViewCacheSize(2); b.rvProducts.itemAnimator = null; b.rvProducts.adapter = productAdapter
+        b.rvProducts.setHasFixedSize(true); b.rvProducts.setItemViewCacheSize(4); b.rvProducts.itemAnimator = null; b.rvProducts.isNestedScrollingEnabled = false; b.rvProducts.adapter = productAdapter
         b.rvCategories.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         b.rvCategories.setHasFixedSize(true); b.rvCategories.setItemViewCacheSize(3); b.rvCategories.adapter = categoryAdapter
         b.swipeRefresh.setOnRefreshListener { loadStore() }
-        b.btnHomeMore.setIconResource(R.drawable.ic_action_more_products)
-        b.btnHomeMore.iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
         b.btnFilter.setIconResource(R.drawable.ic_action_filter)
         b.btnFilter.iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
-        b.btnHomeMore.setOnClickListener {
-            val nextCount = (homeShownCount + 100).coerceAtMost(homeFilteredProducts.size)
-            productAdapter.append(homeFilteredProducts.subList(homeShownCount, nextCount))
-            homeShownCount = nextCount
-            b.btnHomeMore.visibility = if (homeShownCount < homeFilteredProducts.size) View.VISIBLE else View.GONE
-            b.btnHomeMore.text = "আরও পণ্য দেখুন (${(homeFilteredProducts.size - homeShownCount).coerceAtLeast(0)} বাকি)"
-        }
         b.etSearch.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = applyFilter()
@@ -825,10 +816,8 @@ class MainActivity : AppCompatActivity() {
             }
             if (requestVersion != searchRequestVersion || isFinishing) return@launch
             homeFilteredProducts = list
-            homeShownCount = minOf(20, list.size)
-            productAdapter.replace(list.take(homeShownCount))
-            b.btnHomeMore.visibility = if (list.size > homeShownCount) View.VISIBLE else View.GONE
-            b.btnHomeMore.text = "আরও পণ্য দেখুন (${(list.size - homeShownCount).coerceAtLeast(0)} বাকি)"
+            homeShownCount = list.size
+            productAdapter.replace(list)
             b.tvProductCount.text = "${list.size} টি পণ্য"
             b.tvEmpty.text = "কোনো পণ্য পাওয়া যায়নি"
             b.tvEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
@@ -883,8 +872,6 @@ class MainActivity : AppCompatActivity() {
         val catalogProductAdapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
         grid.adapter = catalogProductAdapter
         body.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
-        val more = android.widget.Button(this).apply { text = "আরও পণ্য দেখুন"; styleActionButton(this, true); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_action_more_products, 0, 0, 0); compoundDrawablePadding = dp(7) }
-        body.addView(more, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
         var query = ""; var rows: List<JSONObject> = emptyList(); var shown = productPageSize
         var pendingCatalogFilter: Runnable? = null
         fun refresh() {
@@ -894,8 +881,7 @@ class MainActivity : AppCompatActivity() {
                 (selected == "all" || p.optString("category_id") == selected) && (query.isBlank() || hay.contains(query.lowercase(Locale.ROOT))) && p.optDouble("price") >= minPrice && p.optDouble("price") <= maxPrice && (!onlyInStock || availableStock(p, "", "") > 0)
             }.toMutableList()
             when (sortMode) { "price_asc" -> rows = rows.sortedBy { it.optDouble("price") }; "price_desc" -> rows = rows.sortedByDescending { it.optDouble("price") }; else -> rows = rows.sortedByDescending { it.optString("created_at") } }
-            shown = productPageSize; catalogProductAdapter.replace(rows.take(shown)); count.text = rows.size.toString() + " টি পণ্য পাওয়া গেছে"
-            more.visibility = if (rows.size > shown) View.VISIBLE else View.GONE; more.text = "আরও পণ্য দেখুন  (" + (rows.size - shown).coerceAtLeast(0) + " বাকি)"
+            catalogProductAdapter.replace(rows); count.text = rows.size.toString() + " টি পণ্য পাওয়া গেছে"
         }
         fun renderCategoryChips() {
             categoryRow.removeAllViews()
@@ -913,13 +899,6 @@ class MainActivity : AppCompatActivity() {
             pendingCatalogFilter = task
             searchHandler.postDelayed(task, 180L)
         }; override fun afterTextChanged(s: android.text.Editable?) {} })
-        more.setOnClickListener {
-            val nextShown = (shown + productPageSize).coerceAtMost(rows.size)
-            catalogProductAdapter.append(rows.subList(shown, nextShown))
-            shown = nextShown
-            more.visibility = if (shown < rows.size) View.VISIBLE else View.GONE
-            more.text = "আরও পণ্য দেখুন  (" + (rows.size - shown).coerceAtLeast(0) + " বাকি)"
-        }
         filter.setOnClickListener {
             val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
             val min = EditText(this).apply { hint = "সর্বনিম্ন দাম (৳)"; inputType = InputType.TYPE_CLASS_NUMBER; setText(if (minPrice > 0) minPrice.toInt().toString() else ""); styleFormField(this) }
