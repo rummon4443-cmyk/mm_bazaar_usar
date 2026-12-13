@@ -804,7 +804,7 @@ class MainActivity : AppCompatActivity() {
         loadProductReviews(p.optString("id"), reviews)
         val buy = Button(this).apply { text = "এখনই কিনুন"; styleActionButton(this, true) }; box.addView(buy)
         val d=AlertDialog.Builder(this).setTitle("পণ্যের বিবরণ").setView(ScrollView(this).apply{addView(box)}).setPositiveButton("কার্টে যোগ করুন",null).setNeutralButton("রিভিউ লিখুন",null).setNegativeButton("বন্ধ",null).create()
-        buy.setOnClickListener { val sz=if(sizes.isNotEmpty() && toggles.optBoolean("f_p_size",true)) sizeSpin.selectedItem?.toString().orEmpty() else ""; val co=if(colors.isNotEmpty() && toggles.optBoolean("f_p_color",true)) colorSpin.selectedItem?.toString().orEmpty() else ""; if(availableStock(p,sz,co)>0){ addLine(p,sz,co); d.dismiss(); showCheckout() } else toast("স্টক নেই") }
+        buy.setOnClickListener { val sz=if(sizes.isNotEmpty() && toggles.optBoolean("f_p_size",true)) sizeSpin.selectedItem?.toString().orEmpty() else ""; val co=if(colors.isNotEmpty() && toggles.optBoolean("f_p_color",true)) colorSpin.selectedItem?.toString().orEmpty() else ""; val before=cart[cartKey(p.optString("id"),sz,co)]?.qty ?: 0; addLine(p,sz,co); if((cart[cartKey(p.optString("id"),sz,co)]?.qty ?: 0)>before){d.dismiss();showCheckout()} }
         d.setOnShowListener { styleDialogButtons(d); d.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .88f).toInt()); d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { val sz=if(sizes.isNotEmpty() && toggles.optBoolean("f_p_size",true)) sizeSpin.selectedItem?.toString().orEmpty() else ""; val co=if(colors.isNotEmpty() && toggles.optBoolean("f_p_color",true)) colorSpin.selectedItem?.toString().orEmpty() else ""; val before=cart[cartKey(p.optString("id"),sz,co)]?.qty ?: 0; addLine(p,sz,co); if((cart[cartKey(p.optString("id"),sz,co)]?.qty ?: 0)>before) d.dismiss() }; d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { d.dismiss(); openReview(p) } }
         d.setOnDismissListener { if (activeReviewView === reviews) { activeReviewView = null; activeReviewProductId = null } }
         d.show()
@@ -1352,6 +1352,16 @@ class MainActivity : AppCompatActivity() {
                 styleActionButton(this, false)
                 setTextColor(getColor(if (destructive) R.color.danger else R.color.text_main))
                 contentDescription = title
+                val icon = when {
+                    title.contains("অর্ডার") -> R.drawable.ic_nav_cart
+                    title.contains("চ্যাট") || title.contains("সাপোর্ট") -> R.drawable.ic_header_chat
+                    title.contains("প্রোফাইল") || title.contains("অ্যাকাউন্ট") || title.contains("লগইন") -> R.drawable.ic_nav_profile
+                    title.contains("হটলাইন") -> R.drawable.ic_header_phone
+                    title.contains("পলিসি") || title.contains("সম্পর্কে") -> R.drawable.ic_nav_catalog
+                    else -> R.drawable.ic_nav_home
+                }
+                setCompoundDrawablesWithIntrinsicBounds(icon, 0, 0, 0)
+                compoundDrawablePadding = dp(12)
                 setOnClickListener { onClick() }
             }
             content.addView(button, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
@@ -1410,7 +1420,7 @@ class MainActivity : AppCompatActivity() {
     private fun callHelpline(){ val phone=settings.optString("phone","01937175424").filter{it.isDigit()}; runCatching { startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:$phone"))) }.onFailure { toast("ফোন অ্যাপ খোলা যায়নি") } }
     private fun showPolicy(key:String,title:String){ AlertDialog.Builder(this).setTitle(title).setMessage(settings.optString(key).ifBlank{"তথ্য পাওয়া যায়নি"}).setPositiveButton("বন্ধ",null).show() }
 
-    private fun editProfile(){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)};val name=EditText(this).apply{hint="নাম";setText(userData.optString("name"));styleFormField(this)};val phone=EditText(this).apply{hint="মোবাইল";inputType=InputType.TYPE_CLASS_PHONE;setText(userData.optString("phone"));styleFormField(this)};val address=EditText(this).apply{hint="ঠিকানা";minLines=2;setText(userData.optString("address"));styleFormField(this)};box.addView(name);box.addView(phone);box.addView(address);val d=AlertDialog.Builder(this).setTitle("প্রোফাইল আপডেট").setView(box).setPositiveButton("সংরক্ষণ",null).setNegativeButton("বাতিল",null).create();d.setOnShowListener{styleDialogButtons(d);d.getButton(-1).setOnClickListener{val ph=phone.text.toString().filter{it.isDigit()};if(!Regex("^01[3-9][0-9]{8}$").matches(ph)){toast("সঠিক ১১ ডিজিটের ফোন দিন");return@setOnClickListener};lifecycleScope.launch{runCatching{api.update("users","id=eq.${api.userId}",JSONObject().put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim()));userData.put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim());d.dismiss();toast("প্রোফাইল আপডেট হয়েছে")}.onFailure{toast("আপডেট হয়নি: ${it.message}")}}}};d.show()}
+    private fun editProfile(){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)};val name=EditText(this).apply{hint="নাম";inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS;setText(userData.optString("name"));styleFormField(this)};val phone=EditText(this).apply{hint="মোবাইল";inputType=InputType.TYPE_CLASS_PHONE;filters=arrayOf(android.text.InputFilter.LengthFilter(11));setText(userData.optString("phone"));styleFormField(this)};val address=EditText(this).apply{hint="ঠিকানা";minLines=2;setText(userData.optString("address"));styleFormField(this)};box.addView(name);box.addView(phone);box.addView(address);val d=AlertDialog.Builder(this).setTitle("প্রোফাইল আপডেট").setView(box).setPositiveButton("সংরক্ষণ",null).setNegativeButton("বাতিল",null).create();d.setOnShowListener{styleDialogButtons(d);d.getButton(-1).setOnClickListener{val ph=phone.text.toString().filter{it.isDigit()};if(!Regex("^01[3-9][0-9]{8}$").matches(ph)){toast("সঠিক ১১ ডিজিটের ফোন দিন");return@setOnClickListener};lifecycleScope.launch{runCatching{api.update("users","id=eq.${api.userId}",JSONObject().put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim()));userData.put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim());d.dismiss();toast("প্রোফাইল আপডেট হয়েছে")}.onFailure{toast("আপডেট হয়নি: ${it.message}")}}}};d.show()}
     private fun showAuth() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
