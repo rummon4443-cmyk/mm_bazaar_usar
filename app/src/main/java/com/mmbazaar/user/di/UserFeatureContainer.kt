@@ -43,6 +43,7 @@ import com.mmbazaar.user.orders.GetOrderDetailsUseCase
 import com.mmbazaar.user.orders.CancelOrderUseCase
 import com.mmbazaar.user.orders.TrackOrderByPhoneAndCodeUseCase
 import com.mmbazaar.user.orders.GetOrdersUseCase
+import com.mmbazaar.user.orders.GetGuestOrdersUseCase
 import com.mmbazaar.user.orders.data.SupabaseOrdersRepository
 import com.mmbazaar.user.orders.ui.OrdersViewModel
 import com.mmbazaar.user.productdetails.GetProductDetailsUseCase
@@ -101,6 +102,12 @@ class UserFeatureContainer(context: Context) {
 
     suspend fun trackOrderByPhoneAndCode(phone: String, orderCode: String) =
         TrackOrderByPhoneAndCodeUseCase(ordersRepository)(phone, orderCode)
+
+    suspend fun getGuestOrders(orderId: String, accessToken: String) =
+        GetGuestOrdersUseCase(ordersRepository)(orderId, accessToken)
+
+    suspend fun cancelOrder(orderId: String, accessToken: String? = null) =
+        CancelOrderUseCase(ordersRepository)(orderId, accessToken)
 
     fun createOrdersViewModel() = OrdersViewModel(
         GetOrdersUseCase(ordersRepository), GetOrderDetailsUseCase(ordersRepository),
