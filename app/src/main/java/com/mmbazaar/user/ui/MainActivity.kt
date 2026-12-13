@@ -79,6 +79,8 @@ class MainActivity : AppCompatActivity() {
     private var storeLoadInProgress = false
     private var storeReloadPending = false
     private var homeFilteredProducts: List<JSONObject> = emptyList()
+    private var homeDisplayedCount = 0
+    private val homeBatchSize = 20
     private var lastBackPressedAt = 0L
     private var isOrderSubmitting = false
     private var isAuthSubmitting = false
@@ -190,7 +192,10 @@ class MainActivity : AppCompatActivity() {
         b.tvSearchClear.setOnClickListener { b.etSearch.text?.clear(); b.etSearch.requestFocus(); renderSearchHistory() }
         b.tvVoiceSearch.setOnClickListener { startVoiceSearch() }
         b.btnScrollTop.setOnClickListener { b.mainScroll.smoothScrollTo(0, 0) }
-        b.mainScroll.setOnScrollChangeListener { _, _, y, _, _ -> b.btnScrollTop.visibility = if (y > 320) View.VISIBLE else View.GONE }
+        b.mainScroll.setOnScrollChangeListener { _, _, y, _, _ ->
+            b.btnScrollTop.visibility = if (y > 320) View.VISIBLE else View.GONE
+            loadMoreHomeProductsIfNeeded(y)
+        }
         renderSearchHistory()
         b.tvStoreName.setOnClickListener { categoryFilter = "all"; b.tvProductHeading.text = "সকল পণ্য"; applyFilter() }
         b.tvHeaderChat.setOnClickListener { openChat() }
@@ -814,11 +819,29 @@ class MainActivity : AppCompatActivity() {
             }
             if (requestVersion != searchRequestVersion || isFinishing) return@launch
             homeFilteredProducts = list
-            productAdapter.replace(list)
+            homeDisplayedCount = minOf(homeBatchSize, list.size)
+            productAdapter.replace(list.take(homeDisplayedCount))
             b.tvProductCount.text = "${list.size} টি পণ্য"
             b.tvEmpty.text = "কোনো পণ্য পাওয়া যায়নি"
             b.tvEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
         }
+    }
+
+    /**
+     * The home RecyclerView sits inside a NestedScrollView. A wrap-content RecyclerView
+     * eagerly measures every row, so render products in small batches as the parent scrolls.
+     * This keeps only a small number of product cards and image requests active on 2 GB devices.
+     */
+    private fun loadMoreHomeProductsIfNeeded(scrollY: Int) {
+        if (activeMainTab != "home" || homeDisplayedCount >= homeFilteredProducts.size) return
+        val content = b.mainScroll.getChildAt(0) ?: return
+        val threshold = (560 * resources.displayMetrics.density).toInt()
+        if (scrollY + b.mainScroll.height < content.height - threshold) return
+        val start = homeDisplayedCount
+        val end = minOf(start + homeBatchSize, homeFilteredProducts.size)
+        if (end <= start) return
+        homeDisplayedCount = end
+        productAdapter.append(homeFilteredProducts.subList(start, end))
     }
 
     private fun showFilters() {
