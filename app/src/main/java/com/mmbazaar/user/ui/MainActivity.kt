@@ -876,19 +876,23 @@ class MainActivity : AppCompatActivity() {
 
     private fun showCurrentBanner() {
         val item = banners.getOrNull(bannerIndex) ?: return
-        val imageValue = item.optString("image_url")
+        val imageValue = item.optString("image_url").trim()
         generatedBannerView?.let { b.bannerFrame.removeView(it) }
         generatedBannerView = null
-        if (imageValue.startsWith("mmbazaar-banner://")) {
-            b.ivBanner.visibility = View.GONE
-            b.tvBanner.visibility = View.GONE
-            val generated = createBrandBanner(item, imageValue)
-            generatedBannerView = generated
-            b.bannerFrame.addView(generated, 0, FrameLayout.LayoutParams(-1, -1))
+
+        // The 20 seeded campaign banners use category-matched catalogue photography.
+        // A real image URL saved by Admin still takes precedence.
+        val imageUrl = if (imageValue.startsWith("mmbazaar-banner://")) {
+            resolveBannerImage(item)
         } else {
-            b.ivBanner.visibility = View.VISIBLE
-            if (imageValue.isNotBlank()) b.ivBanner.load(imageValue) { crossfade(false) }
+            imageValue
         }
+        b.ivBanner.visibility = View.GONE
+        b.tvBanner.visibility = View.GONE
+        val photoBanner = createPhotoBanner(item, imageUrl)
+        generatedBannerView = photoBanner
+        b.bannerFrame.addView(photoBanner, 0, FrameLayout.LayoutParams(-1, -1))
+
         b.bannerDots.removeAllViews()
         if (banners.size > 1) {
             banners.indices.forEach { index ->
@@ -908,105 +912,133 @@ class MainActivity : AppCompatActivity() {
         b.bannerDots.bringToFront()
     }
 
-    private fun createBrandBanner(item: JSONObject, template: String): View {
+    private fun resolveBannerImage(item: JSONObject): String {
+        val order = item.optInt("sort_order", bannerIndex + 1)
+        val preferredCategories = when (order) {
+            1 -> listOf("man fashion", "women fashion", "mobile")
+            2 -> listOf("bags", "women fashion", "shoes")
+            3 -> listOf("mobile", "electronics", "watches")
+            4 -> listOf("women fashion", "man fashion")
+            5 -> listOf("man fashion", "shoes")
+            6 -> listOf("personal care", "beauty", "jewelry")
+            7 -> listOf("man fashion", "shoes", "watches")
+            8 -> listOf("home", "kitchen", "women fashion")
+            9 -> listOf("mobile", "electronics")
+            10 -> listOf("kitchen", "home appliances", "home & living")
+            11 -> listOf("sports", "bags", "mobile")
+            12 -> listOf("jewelry", "watches", "beauty")
+            13 -> listOf("man fashion", "shoes")
+            14 -> listOf("women fashion", "bags")
+            15 -> listOf("kitchen", "home appliances", "electronics")
+            16 -> listOf("baby fashion", "books", "home")
+            17 -> listOf("baby fashion", "bags", "women fashion")
+            18 -> listOf("watches", "jewelry", "man fashion")
+            19 -> listOf("mobile", "women fashion", "man fashion")
+            else -> listOf("bags", "mobile", "electronics")
+        }
+        val safeProducts = products.filter { product ->
+            val title = product.optString("title").lowercase(Locale.ROOT)
+            val image = product.optString("image_url").trim()
+            image.startsWith("http") &&
+                !title.contains("penis") &&
+                !title.contains("adult") &&
+                !title.contains("sex")
+        }
+        val preferred = safeProducts.filter { product ->
+            val categoryId = product.optString("category_id")
+            val categoryName = categories.firstOrNull {
+                it.optString("id") == categoryId
+            }?.optString("name").orEmpty().lowercase(Locale.ROOT)
+            preferredCategories.any { categoryName.contains(it) }
+        }
+        val choices = if (preferred.isNotEmpty()) preferred else safeProducts
+        if (choices.isEmpty()) return ""
+        return choices[(order - 1).coerceAtLeast(0) % choices.size].optString("image_url")
+    }
+
+    private fun createPhotoBanner(item: JSONObject, imageUrl: String): View {
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
-        val kind = template.substringAfter("mmbazaar-banner://").lowercase(Locale.ROOT)
-        val palette = when (kind) {
-            "collection" -> intArrayOf(0xFF073B4C.toInt(), 0xFF087E8B.toInt())
-            "deals" -> intArrayOf(0xFF311047.toInt(), 0xFF8E3158.toInt())
-            else -> intArrayOf(0xFF101D36.toInt(), 0xFF254B70.toInt())
+        val headlineText = item.optString("title").ifBlank {
+            settings.optString("store_name", "MM BAZAAR")
         }
-        val accent = when (kind) {
-            "collection" -> 0xFF9CE8D2.toInt()
-            "deals" -> 0xFFFFC078.toInt()
-            else -> 0xFFFFD36A.toInt()
-        }
-        val headline = item.optString("title").ifBlank {
-            when (kind) {
-                "collection" -> "নতুন কালেকশন"
-                "deals" -> "সেরা দামে সেরা পছন্দ"
-                else -> "স্টাইলের নতুন ঠিকানা"
-            }
-        }
-        val subtitle = when (kind) {
+        val order = item.optInt("sort_order", bannerIndex + 1)
+        val kind = item.optString("image_url").substringAfter("mmbazaar-banner://", "signature")
+        val subtitleText = when (kind) {
             "collection" -> "নতুন ট্রেন্ড, নতুন পছন্দ। সব এক জায়গায়।"
             "deals" -> "পছন্দের পণ্যে দারুণ সাশ্রয়, প্রতিদিন।"
-            else -> "আপনার প্রতিদিনের পছন্দ, আরও সুন্দর দামে।"
+            else -> if (order == 20) "নির্ভরযোগ্য পণ্য, সহজ অনলাইন কেনাকাটা।"
+                else "আপনার প্রতিদিনের পছন্দ, আরও সুন্দর দামে।"
         }
         val root = FrameLayout(this).apply {
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR, palette
-            ).apply { cornerRadius = dp(16).toFloat() }
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(0xFF17243A.toInt())
+            }
             clipToOutline = true
-            contentDescription = "MM BAZAAR: $headline"
+            contentDescription = headlineText
         }
-        // A restrained brand watermark: correctly scaled, softly faded, and kept clear of the copy.
-        val logoWatermark = ImageView(this).apply {
-            setImageResource(R.drawable.mm_logo)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            imageAlpha = 24
+        val photo = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
             contentDescription = null
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        root.addView(
-            logoWatermark,
-            FrameLayout.LayoutParams(dp(102), dp(102), Gravity.END or Gravity.CENTER_VERTICAL).apply {
-                marginEnd = dp(18)
+            if (imageUrl.isNotBlank()) {
+                load(imageUrl) { crossfade(false) }
             }
-        )
+        }
+        root.addView(photo, FrameLayout.LayoutParams(-1, -1))
+
+        val shade = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0xE6101929.toInt(), 0xA6101929.toInt(), 0x12101929)
+            ).apply { cornerRadius = dp(16).toFloat() }
+        }
+        root.addView(shade, FrameLayout.LayoutParams(-1, -1))
+
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(12), dp(126), dp(23))
+            setPadding(dp(16), dp(10), dp(88), dp(22))
         }
-        val brand = TextView(this).apply {
-            text = "MM BAZAAR"
-            textSize = 11f
-            letterSpacing = 0.16f
-            setTextColor(accent)
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-        }
-        content.addView(brand)
         val heading = TextView(this).apply {
-            text = headline
-            textSize = 21f
+            text = headlineText
+            textSize = 16f
             maxLines = 2
             includeFontPadding = false
             setLineSpacing(0f, 1.02f)
+            ellipsize = TextUtils.TruncateAt.END
             setTextColor(android.graphics.Color.WHITE)
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setPadding(0, dp(7), 0, dp(4))
         }
         content.addView(heading)
+
         val description = TextView(this).apply {
-            text = subtitle
-            textSize = 11f
+            text = subtitleText
+            textSize = 10f
             maxLines = 2
+            includeFontPadding = false
             setTextColor(0xFFE8EEF5.toInt())
-            setLineSpacing(dp(2).toFloat(), 1f)
+            setLineSpacing(dp(1).toFloat(), 1f)
+            setPadding(0, dp(5), 0, 0)
         }
         content.addView(description)
+
         val cta = TextView(this).apply {
-            text = when (kind) {
-                "collection" -> "NEW ARRIVALS  ›"
-                "deals" -> "SHOP OFFERS  ›"
-                else -> "EXPLORE NOW  ›"
-            }
-            textSize = 9f
-            letterSpacing = 0.06f
-            setTextColor(palette[0])
+            text = "এখনই দেখুন  ›"
+            textSize = 8.5f
+            letterSpacing = 0.03f
+            setTextColor(0xFF17243A.toInt())
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setPadding(dp(12), dp(7), dp(12), dp(7))
+            setPadding(dp(10), dp(5), dp(10), dp(5))
             background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                cornerRadius = dp(20).toFloat()
-                setColor(accent)
+                cornerRadius = dp(18).toFloat()
+                setColor(0xFFFFD36A.toInt())
             }
-            val params = LinearLayout.LayoutParams(-2, -2)
-            params.topMargin = dp(11)
-            content.addView(this, params)
         }
+        content.addView(cta, LinearLayout.LayoutParams(-2, -2).apply {
+            topMargin = dp(8)
+        })
         root.addView(content, FrameLayout.LayoutParams(-1, -1))
         return root
     }
