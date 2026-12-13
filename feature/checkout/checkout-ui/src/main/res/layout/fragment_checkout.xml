@@ -46,6 +46,18 @@
             android:id="@+id/spPaymentMethod"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
+        <TextView
+            android:id="@+id/tvPaymentNumber"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="10dp"
+            android:visibility="gone" />
+        <Button
+            android:id="@+id/btnCopyPaymentNumber"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="পেমেন্ট নম্বর কপি করুন"
+            android:visibility="gone" />
         <EditText
             android:id="@+id/etTransactionId"
             android:layout_width="match_parent"
