@@ -40,7 +40,7 @@ class WishlistFragment : Fragment() {
                             setPadding(4, 10, 4, 10)
                         }
                         row.addView(android.widget.TextView(requireContext()).apply {
-                            text = (info?.title ?: productId) + (info?.let { "\\n৳ ${it.price}" } ?: "")
+                            text = (info?.title ?: productId) + (info?.let { "\n৳ ${it.price}" } ?: "")
                             setPadding(6, 4, 6, 4)
                         }, android.widget.LinearLayout.LayoutParams(0, -2, 1f))
                         row.addView(android.widget.Button(requireContext()).apply {
