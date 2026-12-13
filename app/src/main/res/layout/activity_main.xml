@@ -181,7 +181,6 @@
             android:text=""
             android:drawableStart="@drawable/ic_action_clear"
             android:drawableTint="@color/text_secondary"
-            android:gravity="center"
             android:textSize="16sp"
             android:textColor="@color/text_secondary"
             android:visibility="gone"
