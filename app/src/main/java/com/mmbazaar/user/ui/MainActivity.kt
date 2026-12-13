@@ -46,6 +46,8 @@ import com.mmbazaar.user.checkout.ui.CheckoutFragment
 import com.mmbazaar.user.catalog.ui.CatalogViewModelFactoryOwner
 import com.mmbazaar.user.productdetails.ui.ProductDetailsViewModelFactoryOwner
 import com.mmbazaar.user.cart.ui.CartViewModelFactoryOwner
+import com.mmbazaar.user.cart.ui.CartActionsOwner
+import com.mmbazaar.user.cart.ui.CartFragment
 import com.mmbazaar.user.wishlist.ui.WishlistViewModelFactoryOwner
 import com.mmbazaar.user.home.ui.HomeViewModelFactoryOwner
 import com.mmbazaar.user.account.ui.AccountViewModelFactoryOwner
@@ -69,7 +71,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Fully native Kotlin/XML customer UI. No WebView is used. */
-class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner {
+class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, CartActionsOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner {
     companion object { private const val VOICE_SEARCH_REQUEST = 731 }
     private lateinit var b: ActivityMainBinding
     private lateinit var api: Supabase
@@ -140,6 +142,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     override fun catalogViewModelFactory() = featureContainer.catalogViewModelFactory()
     override fun productDetailsViewModelFactory() = featureContainer.productDetailsViewModelFactory()
     override fun cartViewModelFactory() = featureContainer.cartViewModelFactory()
+    override fun onCartCheckoutRequested() = openCheckoutFeature()
     override fun wishlistViewModelFactory() = featureContainer.wishlistViewModelFactory()
     override fun ordersViewModelFactory() = featureContainer.ordersViewModelFactory()
     override fun checkoutViewModelFactory() = featureContainer.checkoutViewModelFactory()
@@ -1659,132 +1662,9 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
 
     private fun showCart() {
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16,8,16,8) }
-        val rowsContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        var checkoutButton: Button? = null
-        fun updateCheckoutAvailability() {
-            val minimum = settings.optDouble("min_order", 0.0)
-            checkoutButton?.apply {
-                isEnabled = cart.isEmpty() || subtotal() >= minimum
-                text = when {
-                    cart.isEmpty() -> "শপিং করুন"
-                    isEnabled -> "চেকআউট"
-                    else -> "ন্যূনতম ৳${money(minimum)} অর্ডার করুন"
-                }
-            }
-        }
-        fun redraw() {
-            rowsContainer.removeAllViews()
-            if (cart.isEmpty()) {
-                rowsContainer.addView(TextView(this).apply {
-                    text = "আপনার কার্ট খালি। পছন্দের পণ্য খুঁজে শপিং শুরু করুন।"
-                    gravity = Gravity.CENTER
-                    setPadding(18, 28, 18, 28)
-                    setTextColor(getColor(R.color.text_secondary))
-                })
-            }
-            cart.values.toList().forEach { line ->
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(10,10,10,10)
-                    background = getDrawable(R.drawable.bg_card_ripple)
-                    contentDescription = "কার্টের পণ্য: ${line.product.optString("title")}"
-                }
-                val image = ImageView(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(76,76).apply { setMargins(4,4,4,4) }
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    contentDescription = "কার্ট পণ্যের ছবি"
-                    setBackgroundColor(getColor(R.color.image_placeholder))
-                    load(line.product.optString("image_url"))
-                }
-                val info = TextView(this).apply { text = "${line.product.optString("title")}\n${if(line.size.isNotBlank()) "সাইজ: ${line.size}  " else ""}${if(line.color.isNotBlank()) "কালার: ${line.color}" else ""}\n৳${money(line.product.optDouble("price")*line.qty)}"; layoutParams = LinearLayout.LayoutParams(0,-2,1f); setPadding(8,0,4,0); setTextColor(getColor(R.color.text_main)); textSize = 13f; setLineSpacing(2f, 1f) }
-                val controls = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; minimumWidth=(44*resources.displayMetrics.density).toInt() }
-                val plus = Button(this).apply { text=""; minWidth=40; styleActionButton(this, false); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_qty_plus,0,0,0); setOnClickListener { if(line.qty<availableStock(line.product,line.size,line.color)){line.qty++;saveLocal();redraw()}else toast("স্টক সীমা অতিক্রম করা যাবে না") } }
-                val count = TextView(this).apply { text=line.qty.toString(); gravity=Gravity.CENTER; setTextColor(getColor(R.color.text_main)); setPadding(4,2,4,2) }
-                val minus = Button(this).apply { text=""; minWidth=40; styleActionButton(this, false); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_qty_minus,0,0,0); setOnClickListener { line.qty--; if(line.qty<=0)cart.remove(cartKey(line.product.optString("id"),line.size,line.color));saveLocal();redraw() } }
-                controls.addView(plus); controls.addView(count); controls.addView(minus)
-                val del = ImageView(this).apply { setImageResource(R.drawable.ic_cart_remove); contentDescription = "কার্ট থেকে পণ্য সরান"; setPadding(8,8,8,8); setOnClickListener { cart.remove(cartKey(line.product.optString("id"),line.size,line.color)); saveLocal(); redraw() } }
-                row.addView(image); row.addView(info); row.addView(controls); row.addView(del)
-                var downX = 0f; var downY = 0f
-                info.setOnTouchListener { _, event -> when(event.action) {
-                    MotionEvent.ACTION_DOWN -> { downX=event.rawX; downY=event.rawY; true }
-                    MotionEvent.ACTION_UP -> {
-                        val dx=event.rawX-downX; val dy=event.rawY-downY
-                        if(dx < -85 && kotlin.math.abs(dx)>kotlin.math.abs(dy)) {
-                            val key = cartKey(line.product.optString("id"),line.size,line.color)
-                            val removed = cart.remove(key)
-                            saveLocal(); redraw()
-                            Snackbar.make(box, "পণ্যটি সরানো হয়েছে", Snackbar.LENGTH_LONG)
-                                .setAction("আনডু") { if (removed != null) { cart[key] = removed; saveLocal(); redraw() } }
-                                .show()
-                        }
-                        true
-                    }
-                    else -> true
-                } }
-                rowsContainer.addView(row); rowsContainer.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(-1,8) })
-            }
-            updateCheckoutAvailability()
-        }
-        box.addView(rowsContainer)
-        val couponInput = EditText(this).apply { hint = "কুপন কোড"; setSingleLine(true); inputType = InputType.TYPE_CLASS_TEXT; setText(appliedCoupon); styleFormField(this) }
-        val couponStatus = TextView(this).apply { setPadding(0,4,0,8); setTextColor(getColor(R.color.success)) }
-        val discountBadge = TextView(this).apply { text="কুপন ছাড়"; setPadding(12,7,12,7); setTextColor(getColor(R.color.success)); background=getDrawable(R.drawable.bg_card); visibility=View.GONE }
-        val couponRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val apply = Button(this).apply { text = if(appliedCoupon.isBlank()) "কুপন প্রয়োগ" else "কুপন আপডেট"; styleActionButton(this, true) }
-        val remove = Button(this).apply { text = "বাদ দিন"; styleActionButton(this, false); visibility = if(appliedCoupon.isBlank()) View.GONE else View.VISIBLE }
-        couponRow.addView(couponInput, LinearLayout.LayoutParams(0,-2,1f)); couponRow.addView(apply); couponRow.addView(remove)
-        box.addView(label("কুপন / ডিসকাউন্ট")); box.addView(couponRow); box.addView(couponStatus); box.addView(discountBadge)
-        val zone = Spinner(this).apply { adapter = spinnerAdapter(listOf("ঢাকার ভিতরে", "ঢাকার বাইরে")); setSelection(if(currentZone=="in")0 else 1); styleSpinner(this) }
-        box.addView(label("ডেলিভারি এলাকা")); box.addView(zone)
-        val summary = TextView(this).apply { setPadding(0,10,0,8); setTextColor(getColor(R.color.text_main)); textSize=13f }
-        val progress = ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max=100 }
-        val progressText = TextView(this).apply { setPadding(0,4,0,8); setTextColor(getColor(R.color.gold_dark)); textSize=12f }
-        box.addView(summary); box.addView(progress); box.addView(progressText)
-        fun updateSummary() {
-            currentZone = if(zone.selectedItemPosition==0) "in" else "out"
-            val sub = subtotal(); val discount = discountPreview.coerceIn(0.0,sub); val after = (sub-discount).coerceAtLeast(0.0)
-            val threshold = settings.optDouble("free_delivery_threshold",0.0); val free = threshold>0 && after>=threshold
-            val delivery = if(free) 0.0 else settings.optDouble(if(currentZone=="in")"del_in" else "del_out",if(currentZone=="in")60.0 else 120.0)
-            val tax = (after*settings.optDouble("tax",0.0)/100.0).roundToInt().toDouble()
-            summary.text = "পণ্যমূল্য: ৳${money(sub)}\nছাড়: -৳${money(discount)}\nডেলিভারি: ${if(free)"ফ্রি" else "৳${money(delivery)}"}\nট্যাক্স: ৳${money(tax)}\nসর্বমোট: ৳${money(after+delivery+tax)}"
-            if(threshold>0){ progress.visibility=View.VISIBLE; progress.progress=((after/threshold)*100).toInt().coerceIn(0,100); progressText.text=if(free)"ফ্রি ডেলিভারি পেয়েছেন" else "আর ৳${money(threshold-after)} যোগ করলে ফ্রি ডেলিভারি" } else { progress.visibility=View.GONE; progressText.text="" }
-            couponStatus.text = if(appliedCoupon.isNotBlank()) "✓ $appliedCoupon কুপন প্রয়োগ হয়েছে" else ""
-            discountBadge.text = "ডিসকাউন্ট  −৳${money(discount)}"
-            discountBadge.visibility = if(discount>0) View.VISIBLE else View.GONE
-            remove.visibility=if(appliedCoupon.isBlank())View.GONE else View.VISIBLE
-        }
-        zone.onItemSelectedListener=spinnerListener{updateSummary()}
-        apply.setOnClickListener {
-            val code=couponInput.text.toString().trim().uppercase(); if(code.isBlank()){toast("কুপন কোড লিখুন");return@setOnClickListener}
-            lifecycleScope.launch { runCatching {
-                val a=api.select("coupons","select=*&code=eq.${Uri.encode(code)}&is_active=eq.true"); if(a.length()==0)throw IllegalArgumentException("অবৈধ কুপন কোড")
-                val c=a.getJSONObject(0); val expiry=c.optString("expires_at")
-                if(expiry.isNotBlank() && (parseIsoMillis(expiry)?.let{it<System.currentTimeMillis()} ?: (expiry.take(19)<SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US).format(Date()))))throw IllegalArgumentException("কুপনের মেয়াদ শেষ")
-                val usageLimit=c.optInt("usage_limit",0); if(usageLimit>0 && usageLimit<=c.optInt("used_count",0))throw IllegalArgumentException("কুপনের ব্যবহার সীমা শেষ")
-                if(subtotal()<c.optDouble("min_order",0.0))throw IllegalArgumentException("ন্যূনতম অর্ডার ৳${money(c.optDouble("min_order"))}")
-                discountPreview=couponDiscount(code,subtotal(),c); appliedCoupon=code; updateSummary(); toast("কুপন প্রয়োগ হয়েছে")
-            }.onFailure { discountPreview=0.0; appliedCoupon=""; updateSummary(); toast(it.message?:"কুপন যাচাই ব্যর্থ") } }
-        }
-        remove.setOnClickListener { appliedCoupon=""; discountPreview=0.0; couponInput.text.clear(); updateSummary(); toast("কুপন সরানো হয়েছে") }
-        redraw(); updateSummary()
-        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(getColor(R.color.surface_sub)) }
-        val scroll = ScrollView(this).apply { isFillViewport = true }
-        scroll.addView(box)
-        page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        checkoutButton = Button(this).apply {
-            text = "চেকআউট"
-            styleActionButton(this, true)
-            setOnClickListener {
-                if (cart.isEmpty()) showHomeTab()
-                else if (subtotal() >= settings.optDouble("min_order", 0.0)) showCheckout()
-            }
-        }
-        page.addView(checkoutButton, LinearLayout.LayoutParams(-1, dpForMainPage(52)).apply { setMargins(dpForMainPage(16), dpForMainPage(8), dpForMainPage(16), dpForMainPage(12)) })
-        updateCheckoutAvailability()
-        createMainPage("আপনার কার্ট (${cart.values.sumOf { it.qty }})", page, "cart")
+        showFeaturePage("আমার কার্ট", CartFragment(), "cart") { showHomeTab() }
     }
+
     private fun dpForMainPage(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private fun subtotal()=cart.values.sumOf{it.product.optDouble("price")*it.qty}
