@@ -1121,7 +1121,7 @@ class MainActivity : AppCompatActivity() {
         val categoryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val categoryScroller = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            addView(categoryRow, HorizontalScrollView.LayoutParams(-2, -2))
+            addView(categoryRow, FrameLayout.LayoutParams(-2, -2))
         }
         val count = TextView(this).apply {
             textSize = 12f
