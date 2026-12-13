@@ -80,13 +80,16 @@ class MainActivity : AppCompatActivity() {
     private var homeFilteredProducts: List<JSONObject> = emptyList()
     private var homeShownCount = 20
     private var lastBackPressedAt = 0L
+    private var isOrderSubmitting = false
+    private var isAuthSubmitting = false
+    private var profileDialog: AlertDialog? = null
     private var initialDeepLinkHandled = false
     private var maintenanceDialog: AlertDialog? = null
     private val bannerSlideHandler = Handler(Looper.getMainLooper())
     private val bannerSlideRunnable = object : Runnable { override fun run() { if (banners.size > 1 && !isFinishing) { bannerIndex = (bannerIndex + 1) % banners.size; showCurrentBanner(); bannerSlideHandler.postDelayed(this, 4500L) } } }
     private var currentZone = "in"
     private var selectedPayment = "cod"
-    private var activeChatView: TextView? = null
+    private var activeChatView: View? = null
     private var activeReviewView: TextView? = null
     private var activeReviewProductId: String? = null
     private val chatNotificationChannelId = "mmb_customer_chat"
@@ -427,7 +430,7 @@ class MainActivity : AppCompatActivity() {
                         refreshChatBadge()
                         val view = activeChatView
                         val uid = api.userId
-                        if (view != null && uid != null) loadChat(uid, view)
+                        if (view is LinearLayout && uid != null) loadChat(uid, view)
                         else if (table == "chat_messages") notifyLatestIncomingChatMessage()
                     }
                     "reviews" -> {
@@ -623,7 +626,7 @@ class MainActivity : AppCompatActivity() {
         val min=EditText(this).apply{hint="সর্বনিম্ন দাম";inputType=InputType.TYPE_CLASS_NUMBER;setText(if(minPrice>0)minPrice.toInt().toString() else "");styleFormField(this)}
         val max=EditText(this).apply{hint="সর্বোচ্চ দাম";inputType=InputType.TYPE_CLASS_NUMBER;setText(if(maxPrice<Double.MAX_VALUE)maxPrice.toInt().toString() else "");styleFormField(this)}
         val stock=CheckBox(this).apply{text="শুধু স্টকে থাকা পণ্য";isChecked=onlyInStock}
-        val sort=Spinner(this).apply{adapter=spinnerAdapter(listOf("নতুন আগে","দাম কম থেকে বেশি","দাম বেশি থেকে কম"));setSelection(when(sortMode){"price_asc"->1;"price_desc"->2;else->0})}
+        val sort=Spinner(this).apply{adapter=spinnerAdapter(listOf("নতুন আগে","দাম কম থেকে বেশি","দাম বেশি থেকে কম"));setSelection(when(sortMode){"price_asc"->1;"price_desc"->2;else->0});styleSpinner(this)}
         box.addView(min);box.addView(max);box.addView(stock);box.addView(label("সাজান"));box.addView(sort)
         AlertDialog.Builder(this).setTitle("পণ্য ফিল্টার").setView(box).setPositiveButton("প্রয়োগ করুন"){_,_->minPrice=min.text.toString().toDoubleOrNull()?.coerceAtLeast(0.0)?:0.0;maxPrice=max.text.toString().toDoubleOrNull()?.takeIf{it>0}?:Double.MAX_VALUE;onlyInStock=stock.isChecked;sortMode=when(sort.selectedItemPosition){1->"price_asc";2->"price_desc";else->"newest"};applyFilter()}.setNeutralButton("রিসেট"){_,_->minPrice=0.0;maxPrice=Double.MAX_VALUE;onlyInStock=false;sortMode="newest";applyFilter()}.setNegativeButton("বন্ধ",null).show()
     }
@@ -686,7 +689,7 @@ class MainActivity : AppCompatActivity() {
             val min = EditText(this).apply { hint = "সর্বনিম্ন দাম (৳)"; inputType = InputType.TYPE_CLASS_NUMBER; setText(if (minPrice > 0) minPrice.toInt().toString() else ""); styleFormField(this) }
             val max = EditText(this).apply { hint = "সর্বোচ্চ দাম (৳)"; inputType = InputType.TYPE_CLASS_NUMBER; setText(if (maxPrice < Double.MAX_VALUE) maxPrice.toInt().toString() else ""); styleFormField(this) }
             val stock = CheckBox(this).apply { text = "শুধু স্টকে থাকা পণ্য"; isChecked = onlyInStock }
-            val sort = Spinner(this).apply { adapter = spinnerAdapter(listOf("নতুন আগে", "দাম কম থেকে বেশি", "দাম বেশি থেকে কম")); setSelection(when (sortMode) { "price_asc" -> 1; "price_desc" -> 2; else -> 0 }) }
+            val sort = Spinner(this).apply { adapter = spinnerAdapter(listOf("নতুন আগে", "দাম কম থেকে বেশি", "দাম বেশি থেকে কম")); setSelection(when (sortMode) { "price_asc" -> 1; "price_desc" -> 2; else -> 0 }); styleSpinner(this) }
             panel.addView(min); panel.addView(max); panel.addView(stock); panel.addView(label("পণ্য সাজান")); panel.addView(sort)
             AlertDialog.Builder(this).setTitle("ফিল্টার ও সাজান").setView(panel).setPositiveButton("প্রয়োগ করুন") { _, _ -> minPrice = min.text.toString().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0; maxPrice = max.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: Double.MAX_VALUE; onlyInStock = stock.isChecked; sortMode = when (sort.selectedItemPosition) { 1 -> "price_asc"; 2 -> "price_desc"; else -> "newest" }; refresh() }.setNeutralButton("রিসেট") { _, _ -> minPrice = 0.0; maxPrice = Double.MAX_VALUE; onlyInStock = false; sortMode = "newest"; refresh() }.setNegativeButton("বন্ধ", null).show()
         }
@@ -781,9 +784,9 @@ class MainActivity : AppCompatActivity() {
             setLineSpacing(3f, 1f)
         }
         box.addView(image); if (galleryUrls.size > 1) box.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(galleryStrip) }); box.addView(title); box.addView(price)
-        val share = Button(this).apply { text = "পণ্য শেয়ার করুন"; setOnClickListener { shareProduct(p) } }; box.addView(share)
+        val share = Button(this).apply { text = "পণ্য শেয়ার করুন"; styleActionButton(this, false); setOnClickListener { shareProduct(p) } }; box.addView(share)
         val sizes=stringArray(p.optJSONArray("sizes")); val colors=stringArray(p.optJSONArray("colors"))
-        val sizeSpin=Spinner(this); val colorSpin=Spinner(this)
+        val sizeSpin=Spinner(this); val colorSpin=Spinner(this); styleSpinner(sizeSpin); styleSpinner(colorSpin)
         if(sizes.isNotEmpty() && toggles.optBoolean("f_p_size",true)) { box.addView(label("সাইজ নির্বাচন করুন")); sizeSpin.adapter=spinnerAdapter(sizes); box.addView(sizeSpin) }
         if(colors.isNotEmpty() && toggles.optBoolean("f_p_color",true)) { box.addView(label("কালার নির্বাচন করুন")); colorSpin.adapter=spinnerAdapter(colors); box.addView(colorSpin) }
         val stock=TextView(this).apply {
@@ -799,10 +802,10 @@ class MainActivity : AppCompatActivity() {
         activeReviewView = reviews
         activeReviewProductId = p.optString("id")
         loadProductReviews(p.optString("id"), reviews)
-        val buy = Button(this).apply { text = "এখনই কিনুন" }; box.addView(buy)
+        val buy = Button(this).apply { text = "এখনই কিনুন"; styleActionButton(this, true) }; box.addView(buy)
         val d=AlertDialog.Builder(this).setTitle("পণ্যের বিবরণ").setView(ScrollView(this).apply{addView(box)}).setPositiveButton("কার্টে যোগ করুন",null).setNeutralButton("রিভিউ লিখুন",null).setNegativeButton("বন্ধ",null).create()
-        buy.setOnClickListener { val sz=if(sizes.isNotEmpty() && toggles.optBoolean("f_p_size",true)) sizeSpin.selectedItem?.toString().orEmpty() else ""; val co=if(colors.isNotEmpty() && toggles.optBoolean("f_p_color",true)) colorSpin.selectedItem?.toString().orEmpty() else ""; if(availableStock(p,sz,co)>0){ addLine(p,sz,co); d.dismiss(); showCheckout() } else toast("স্টক নেই") }
-        d.setOnShowListener { d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { val sz=if(sizes.isNotEmpty() && toggles.optBoolean("f_p_size",true)) sizeSpin.selectedItem?.toString().orEmpty() else ""; val co=if(colors.isNotEmpty() && toggles.optBoolean("f_p_color",true)) colorSpin.selectedItem?.toString().orEmpty() else ""; addLine(p,sz,co); if(availableStock(p,sz,co)>0) d.dismiss() }; d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { d.dismiss(); openReview(p) } }
+        buy.setOnClickListener { val sz=if(sizes.isNotEmpty() && toggles.optBoolean("f_p_size",true)) sizeSpin.selectedItem?.toString().orEmpty() else ""; val co=if(colors.isNotEmpty() && toggles.optBoolean("f_p_color",true)) colorSpin.selectedItem?.toString().orEmpty() else ""; val before=cart[cartKey(p.optString("id"),sz,co)]?.qty ?: 0; addLine(p,sz,co); if((cart[cartKey(p.optString("id"),sz,co)]?.qty ?: 0)>before){d.dismiss();showCheckout()} }
+        d.setOnShowListener { styleDialogButtons(d); d.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .88f).toInt()); d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { val sz=if(sizes.isNotEmpty() && toggles.optBoolean("f_p_size",true)) sizeSpin.selectedItem?.toString().orEmpty() else ""; val co=if(colors.isNotEmpty() && toggles.optBoolean("f_p_color",true)) colorSpin.selectedItem?.toString().orEmpty() else ""; val before=cart[cartKey(p.optString("id"),sz,co)]?.qty ?: 0; addLine(p,sz,co); if((cart[cartKey(p.optString("id"),sz,co)]?.qty ?: 0)>before) d.dismiss() }; d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { d.dismiss(); openReview(p) } }
         d.setOnDismissListener { if (activeReviewView === reviews) { activeReviewView = null; activeReviewProductId = null } }
         d.show()
     }
@@ -854,12 +857,12 @@ class MainActivity : AppCompatActivity() {
                     load(line.product.optString("image_url"))
                 }
                 val info = TextView(this).apply { text = "${line.product.optString("title")}\n${if(line.size.isNotBlank()) "সাইজ: ${line.size}  " else ""}${if(line.color.isNotBlank()) "কালার: ${line.color}" else ""}\n৳${money(line.product.optDouble("price")*line.qty)}"; layoutParams = LinearLayout.LayoutParams(0,-2,1f); setPadding(8,0,4,0); setTextColor(getColor(R.color.text_main)); textSize = 13f; setLineSpacing(2f, 1f) }
-                val controls = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER }
-                val plus = Button(this).apply { text="+"; minWidth=40; minHeight=36; textSize=16f; backgroundTintList=android.content.res.ColorStateList.valueOf(getColor(R.color.surface_tint)); setTextColor(getColor(R.color.gold_dark)); setOnClickListener { if(line.qty<availableStock(line.product,line.size,line.color)){line.qty++;saveLocal();redraw()}else toast("স্টক সীমা অতিক্রম করা যাবে না") } }
+                val controls = LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; gravity=Gravity.CENTER; minimumWidth=(44*resources.displayMetrics.density).toInt() }
+                val plus = Button(this).apply { text=""; minWidth=40; styleActionButton(this, false); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_qty_plus,0,0,0); setOnClickListener { if(line.qty<availableStock(line.product,line.size,line.color)){line.qty++;saveLocal();redraw()}else toast("স্টক সীমা অতিক্রম করা যাবে না") } }
                 val count = TextView(this).apply { text=line.qty.toString(); gravity=Gravity.CENTER; setTextColor(getColor(R.color.text_main)); setPadding(4,2,4,2) }
-                val minus = Button(this).apply { text="−"; minWidth=40; minHeight=36; textSize=16f; backgroundTintList=android.content.res.ColorStateList.valueOf(getColor(R.color.surface_tint)); setTextColor(getColor(R.color.gold_dark)); setOnClickListener { line.qty--; if(line.qty<=0)cart.remove(cartKey(line.product.optString("id"),line.size,line.color));saveLocal();redraw() } }
+                val minus = Button(this).apply { text=""; minWidth=40; styleActionButton(this, false); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_qty_minus,0,0,0); setOnClickListener { line.qty--; if(line.qty<=0)cart.remove(cartKey(line.product.optString("id"),line.size,line.color));saveLocal();redraw() } }
                 controls.addView(plus); controls.addView(count); controls.addView(minus)
-                val del = TextView(this).apply { text = "✕"; setTextColor(getColor(R.color.danger)); setPadding(10,12,8,12); setOnClickListener { cart.remove(cartKey(line.product.optString("id"),line.size,line.color)); saveLocal(); redraw() } }
+                val del = ImageView(this).apply { setImageResource(R.drawable.ic_cart_remove); contentDescription = "কার্ট থেকে পণ্য সরান"; setPadding(8,8,8,8); setOnClickListener { cart.remove(cartKey(line.product.optString("id"),line.size,line.color)); saveLocal(); redraw() } }
                 row.addView(image); row.addView(info); row.addView(controls); row.addView(del)
                 var downX = 0f; var downY = 0f
                 info.setOnTouchListener { _, event -> when(event.action) {
@@ -887,11 +890,11 @@ class MainActivity : AppCompatActivity() {
         val couponStatus = TextView(this).apply { setPadding(0,4,0,8); setTextColor(getColor(R.color.success)) }
         val discountBadge = TextView(this).apply { text="কুপন ছাড়"; setPadding(12,7,12,7); setTextColor(getColor(R.color.success)); background=getDrawable(R.drawable.bg_card); visibility=View.GONE }
         val couponRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val apply = Button(this).apply { text = if(appliedCoupon.isBlank()) "কুপন প্রয়োগ" else "কুপন আপডেট"; minHeight=48; backgroundTintList=android.content.res.ColorStateList.valueOf(getColor(R.color.gold)); setTextColor(getColor(R.color.surface)) }
-        val remove = Button(this).apply { text = "বাদ দিন"; minHeight=48; backgroundTintList=android.content.res.ColorStateList.valueOf(getColor(R.color.surface_tint)); setTextColor(getColor(R.color.text_main)); visibility = if(appliedCoupon.isBlank()) View.GONE else View.VISIBLE }
+        val apply = Button(this).apply { text = if(appliedCoupon.isBlank()) "কুপন প্রয়োগ" else "কুপন আপডেট"; styleActionButton(this, true) }
+        val remove = Button(this).apply { text = "বাদ দিন"; styleActionButton(this, false); visibility = if(appliedCoupon.isBlank()) View.GONE else View.VISIBLE }
         couponRow.addView(couponInput, LinearLayout.LayoutParams(0,-2,1f)); couponRow.addView(apply); couponRow.addView(remove)
         box.addView(label("কুপন / ডিসকাউন্ট")); box.addView(couponRow); box.addView(couponStatus); box.addView(discountBadge)
-        val zone = Spinner(this).apply { adapter = spinnerAdapter(listOf("ঢাকার ভিতরে", "ঢাকার বাইরে")); setSelection(if(currentZone=="in")0 else 1) }
+        val zone = Spinner(this).apply { adapter = spinnerAdapter(listOf("ঢাকার ভিতরে", "ঢাকার বাইরে")); setSelection(if(currentZone=="in")0 else 1); styleSpinner(this) }
         box.addView(label("ডেলিভারি এলাকা")); box.addView(zone)
         val summary = TextView(this).apply { setPadding(0,10,0,8); setTextColor(getColor(R.color.text_main)); textSize=13f }
         val progress = ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply { max=100 }
@@ -926,6 +929,8 @@ class MainActivity : AppCompatActivity() {
         redraw(); updateSummary()
         val cartDialog = AlertDialog.Builder(this).setTitle("আপনার কার্ট (${cart.values.sumOf { it.qty }})").setView(ScrollView(this).apply { addView(box) }).setPositiveButton("চেকআউট", null).setNegativeButton("বন্ধ",null).create()
         cartDialog.setOnShowListener {
+            styleDialogButtons(cartDialog)
+            cartDialog.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .84f).toInt())
             checkoutButton = cartDialog.getButton(AlertDialog.BUTTON_POSITIVE)
             updateCheckoutAvailability()
             checkoutButton?.setOnClickListener {
@@ -955,23 +960,23 @@ class MainActivity : AppCompatActivity() {
             styleFormField(this)
             form.addView(this, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,5,0,9) })
         }
-        val name=field("আপনার নাম");val phone=field("মোবাইল নম্বর (01XXXXXXXXX)",InputType.TYPE_CLASS_PHONE);val address=field("সম্পূর্ণ ঠিকানা");val notes=field("অর্ডার নোট (ঐচ্ছিক)");val coupon=field("কুপন কোড (ঐচ্ছিক)").apply{setText(appliedCoupon)}
-        val applyCouponButton=Button(this).apply{text="কুপন প্রয়োগ করুন"};form.addView(applyCouponButton)
+        val name=field("আপনার নাম");val phone=field("মোবাইল নম্বর (01XXXXXXXXX)",InputType.TYPE_CLASS_PHONE).apply{filters=arrayOf(android.text.InputFilter.LengthFilter(11))};val address=field("সম্পূর্ণ ঠিকানা").apply{minLines=2;gravity=Gravity.TOP};val notes=field("অর্ডার নোট (ঐচ্ছিক)").apply{minLines=2;gravity=Gravity.TOP};val coupon=field("কুপন কোড (ঐচ্ছিক)").apply{setText(appliedCoupon);filters=arrayOf(android.text.InputFilter.AllCaps())}
+        val applyCouponButton=Button(this).apply{text="কুপন প্রয়োগ করুন";styleActionButton(this,false)};form.addView(applyCouponButton)
         if(api.userId!=null){name.setText(userData.optString("name"));phone.setText(userData.optString("phone"));address.setText(userData.optString("address"))}
-        val zone=Spinner(this);zone.adapter=spinnerAdapter(listOf("ঢাকার ভিতরে","ঢাকার বাইরে"));form.addView(label("ডেলিভারি এলাকা"));form.addView(zone)
+        val zone=Spinner(this);zone.adapter=spinnerAdapter(listOf("ঢাকার ভিতরে","ঢাকার বাইরে"));styleSpinner(zone);form.addView(label("ডেলিভারি এলাকা"));form.addView(zone)
         val payMethods = mutableListOf<Pair<String, String>>()
         if (settings.optBoolean("cod_on", true)) payMethods.add("cod" to "ক্যাশ অন ডেলিভারি")
         if (settings.optBoolean("bkash_on", true) && settings.optString("bkash").isNotBlank()) payMethods.add("bkash" to "বিকাশ")
         if (settings.optBoolean("nagad_on", true) && settings.optString("nagad").isNotBlank()) payMethods.add("nagad" to "নগদ")
         if (payMethods.isEmpty()) { toast("Admin থেকে কোনো বৈধ পেমেন্ট পদ্ধতি চালু নেই"); return }
-        val pay=Spinner(this);pay.adapter=spinnerAdapter(payMethods.map{it.second});form.addView(label("পেমেন্ট পদ্ধতি"));form.addView(pay)
+        val pay=Spinner(this);pay.adapter=spinnerAdapter(payMethods.map{it.second});styleSpinner(pay);form.addView(label("পেমেন্ট পদ্ধতি"));form.addView(pay)
         val paymentNumber = TextView(this).apply {
             setPadding(12, 10, 12, 10)
             setTextColor(getColor(R.color.text_main))
             background = getDrawable(R.drawable.bg_card)
             visibility = View.GONE
         }
-        val copyPaymentNumber = Button(this).apply { text = "পেমেন্ট নম্বর কপি করুন"; visibility = View.GONE }
+        val copyPaymentNumber = Button(this).apply { text = "পেমেন্ট নম্বর কপি করুন"; styleActionButton(this, false); visibility = View.GONE }
         form.addView(paymentNumber); form.addView(copyPaymentNumber)
         val trx=field("বিকাশ/নগদ TrxID (অনলাইন পেমেন্টে)")
         val summary=TextView(this).apply {
@@ -1009,12 +1014,17 @@ class MainActivity : AppCompatActivity() {
         zone.onItemSelectedListener=spinnerListener{updateSummary()};pay.onItemSelectedListener=spinnerListener{updateSummary()};applyCouponButton.setOnClickListener{val code=coupon.text.toString().trim().uppercase();if(code.isBlank()){toast("কুপন কোড লিখুন")}else lifecycleScope.launch{runCatching{val a=api.select("coupons","select=*&code=eq.${Uri.encode(code)}&is_active=eq.true");if(a.length()==0)throw IllegalArgumentException("অবৈধ কুপন কোড");val c=a.getJSONObject(0);if(c.optString("expires_at").isNotBlank()&&(parseIsoMillis(c.optString("expires_at"))?.let{it<System.currentTimeMillis()} ?: (c.optString("expires_at").take(19)<SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US).format(Date()))))throw IllegalArgumentException("কুপনের মেয়াদ শেষ");val usageLimit=c.optInt("usage_limit",0);if(usageLimit>0&&usageLimit<=c.optInt("used_count",0))throw IllegalArgumentException("কুপনের ব্যবহার সীমা শেষ");if(subtotal()<c.optDouble("min_order",0.0))throw IllegalArgumentException("ন্যূনতম অর্ডার ৳${money(c.optDouble("min_order"))}");discountPreview=couponDiscount(code,subtotal(),c);appliedCoupon=code;updateSummary();toast("কুপন প্রয়োগ হয়েছে")} .onFailure{discountPreview=0.0;appliedCoupon="";updateSummary();toast(it.message?:"কুপন যাচাই ব্যর্থ")}}};updateSummary()
         val d=AlertDialog.Builder(this).setTitle("অর্ডার নিশ্চিত করুন").setView(ScrollView(this).apply{addView(form)}).setPositiveButton("অর্ডার নিশ্চিত করুন",null).setNeutralButton(if(waAvailable)"WhatsApp" else "",null).setNegativeButton("বাতিল",null).create()
         d.setOnShowListener {
+            styleDialogButtons(d)
+            d.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .90f).toInt())
             d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { val nm=name.text.toString().trim();val ph=phone.text.toString().filter{it.isDigit()};val ad=address.text.toString().trim();if(nm.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(ph)||ad.isBlank()){toast("নাম, সঠিক ১১ ডিজিটের নম্বর ও ঠিকানা দিন");return@setOnClickListener};if(selectedPayment!="cod"&&toggles.optBoolean("f_s_trx_required",true)&&trx.text.isNullOrBlank()){toast("TrxID দিন");return@setOnClickListener};lifecycleScope.launch{placeOrder(nm,ph,ad,notes.text.toString(),currentZone,selectedPayment,trx.text.toString(),coupon.text.toString().trim().uppercase(),d)} }
             if(waAvailable)d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener{val nm=name.text.toString().trim();val ph=phone.text.toString().filter{it.isDigit()};val ad=address.text.toString().trim();if(nm.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(ph)||ad.isBlank()){toast("নাম, সঠিক ফোন ও ঠিকানা দিন");return@setOnClickListener};openWhatsApp(nm,ph,ad,notes.text.toString());d.dismiss()}
         };d.show()
     }
 
     private suspend fun placeOrder(name:String,phone:String,address:String,notes:String,zone:String,method:String,trx:String,couponCode:String,dialog:AlertDialog) {
+        if (isOrderSubmitting) return
+        isOrderSubmitting = true
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply { isEnabled = false; text = "অর্ডার হচ্ছে…" }
         try {
             if (settings.optBoolean("maintenance", false)) { toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে"); return }
             if (!toggles.optBoolean("f_s_guest_checkout", true) && api.userId == null) { toast("অর্ডার করতে আগে লগইন করুন"); return }
@@ -1037,7 +1047,10 @@ class MainActivity : AppCompatActivity() {
             }
             cart.clear();appliedCoupon="";discountPreview=0.0;saveLocal();dialog.dismiss();if(api.userId!=null)refreshUserData()
             AlertDialog.Builder(this).setTitle("অর্ডার সফল হয়েছে").setMessage("আপনার অর্ডার গ্রহণ করা হয়েছে।\nঅর্ডার আইডি: ${orderId.take(18)}").setPositiveButton("আমার অর্ডার"){_,_->showOrders()}.setNegativeButton("ঠিক আছে",null).show()
-        }catch(e:Exception){toast("অর্ডার করা যায়নি: ${e.message}")}
+        }catch(e:Exception){toast("অর্ডার করা যায়নি: ${e.message}")} finally {
+            isOrderSubmitting = false
+            if (dialog.isShowing) dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.apply { isEnabled = true; text = "অর্ডার নিশ্চিত করুন" }
+        }
     }
 
     private fun openWhatsApp(name:String,phone:String,address:String,notes:String) {
@@ -1104,6 +1117,8 @@ class MainActivity : AppCompatActivity() {
                         })
                         card.addView(TextView(this@MainActivity).apply {
                             text = statusLabel
+                            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.RECTANGLE; cornerRadius = 24f; setColor(getColor(R.color.surface_tint)) }
+                            setPadding(10, 5, 10, 5)
                             textSize = 12f
                             setTypeface(null, android.graphics.Typeface.BOLD)
                             setTextColor(getColor(when (status.lowercase()) {
@@ -1127,6 +1142,8 @@ class MainActivity : AppCompatActivity() {
                         if (status.equals("pending", true)) {
                             card.addView(Button(this@MainActivity).apply {
                                 text = "অর্ডার বাতিল করুন"
+                                styleActionButton(this, false)
+                                setTextColor(getColor(R.color.danger))
                                 setOnClickListener {
                                     AlertDialog.Builder(this@MainActivity).setMessage("আপনি কি এই অর্ডারটি বাতিল করতে চান?")
                                         .setPositiveButton("হ্যাঁ, বাতিল করুন") { _, _ ->
@@ -1148,6 +1165,7 @@ class MainActivity : AppCompatActivity() {
                     .setNeutralButton("ফোন দিয়ে ট্র্যাক") { _, _ -> trackByPhone() }
                     .create()
                 ordersDialog?.show()
+                ordersDialog?.let { styleDialogButtons(it) }
                 ordersDialog?.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .78f).toInt())
             } catch (e: Exception) {
                 toast("অর্ডার লোড হয়নি: ${e.message}")
@@ -1161,7 +1179,7 @@ class MainActivity : AppCompatActivity() {
             styleFormField(this)
         }
         val codeInput = EditText(this).apply {
-            hint = "অর্ডার আইডির প্রথম ৮ অক্ষর"
+            hint = "অর্ডার আইডি / কোড লিখুন"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
             setSingleLine(true)
             styleFormField(this)
@@ -1176,7 +1194,7 @@ class MainActivity : AppCompatActivity() {
             })
             addView(phoneInput)
             addView(TextView(this@MainActivity).apply {
-                text = "অর্ডার আইডির প্রথম ৮ অক্ষর"
+                text = "অর্ডার আইডি / কোড (কমপক্ষে ১২ অক্ষর)"
                 textSize = 13f
                 setTextColor(getColor(R.color.text_secondary))
                 setPadding(0, 12, 0, 0)
@@ -1186,6 +1204,7 @@ class MainActivity : AppCompatActivity() {
         val dialog = AlertDialog.Builder(this).setTitle("অর্ডার ট্র্যাক করুন")
             .setView(form).setPositiveButton("খুঁজুন", null).setNegativeButton("বাতিল", null).create()
         dialog.setOnShowListener {
+            styleDialogButtons(dialog)
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val phone = phoneInput.text.toString().filter { it.isDigit() }
                 val orderCode = codeInput.text.toString().filter { it.isLetterOrDigit() }.lowercase(Locale.US)
@@ -1262,49 +1281,146 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private fun showProfile(){
-        if(api.userId==null){
+    private fun showProfile() {
+        if (api.userId == null) {
             profileActions(false)
             return
         }
         lifecycleScope.launch {
-            runCatching { val u=api.select("users","select=*&id=eq.${api.userId}"); if(u.length()>0) userData=u.getJSONObject(0) }
-            val name=userData.optString("name",api.email?:"আমার অ্যাকাউন্ট")
-            AlertDialog.Builder(this@MainActivity).setTitle(name)
-                .setMessage("ইমেইল: ${api.email}\nমোবাইল: ${userData.optString("phone")}\nঠিকানা: ${userData.optString("address")}\n\nLoyalty Points: ${userData.optInt("loyalty_points")}")
-                .setItems(arrayOf("প্রোফাইল সম্পাদনা","আমার অর্ডার","অর্ডার ট্র্যাক করুন","কাস্টমার চ্যাট","রিটার্ন পলিসি","প্রাইভেসি পলিসি","আমাদের সম্পর্কে","ফেসবুক পেজ","ইউটিউব চ্যানেল","টিকটক","গুগল বিজনেস প্রোফাইল","হটলাইন কল","লগআউট")){_,which->when(which){0->editProfile();1->showOrders();2->trackByPhone();3->openChat();4->showPolicy("policy_return","রিটার্ন পলিসি");5->showPolicy("policy_privacy","প্রাইভেসি পলিসি");6->showPolicy("policy_about","আমাদের সম্পর্কে");7->openExternal("https://www.facebook.com/profile.php?id=61596001466743");8->openExternal("https://www.youtube.com/@mm-bazaar");9->openExternal("https://www.tiktok.com/@mmbazaar2026");10->openExternal("https://share.google/5HJY8f60n2tOjSrXX");11->callHelpline();12->lifecycleScope.launch{runCatching{api.signOut();userData=JSONObject();toast("লগআউট হয়েছে")}.onFailure{toast(it.message?:"লগআউট ব্যর্থ")}}}}
-                .setNegativeButton("বন্ধ",null).show()
-        }
-    }
-    private fun profileActions(loggedIn:Boolean){
-        val items = mutableListOf<String>()
-        if (loggedIn) items.add("আমার অর্ডার") else {
-            items.add("লগইন / রেজিস্ট্রেশন")
-            items.add("আমার সমস্ত অর্ডার")
-        }
-        items.addAll(listOf("অর্ডার ট্র্যাক করুন","রিটার্ন পলিসি","প্রাইভেসি পলিসি","আমাদের সম্পর্কে","ফেসবুক পেজ","ইউটিউব চ্যানেল","টিকটক","গুগল বিজনেস প্রোফাইল","হটলাইন কল"))
-        AlertDialog.Builder(this).setTitle("প্রোফাইল").setItems(items.toTypedArray()){_,which->
-            val selected = items[which]
-            when(selected){
-                "লগইন / রেজিস্ট্রেশন" -> showAuth()
-                "আমার অর্ডার", "আমার সমস্ত অর্ডার" -> showOrders()
-                "অর্ডার ট্র্যাক করুন" -> trackByPhone()
-                "রিটার্ন পলিসি" -> showPolicy("policy_return","রিটার্ন পলিসি")
-                "প্রাইভেসি পলিসি" -> showPolicy("policy_privacy","প্রাইভেসি পলিসি")
-                "আমাদের সম্পর্কে" -> showPolicy("policy_about","আমাদের সম্পর্কে")
-                "ফেসবুক পেজ" -> openExternal("https://www.facebook.com/profile.php?id=61596001466743")
-                "ইউটিউব চ্যানেল" -> openExternal("https://www.youtube.com/@mm-bazaar")
-                "টিকটক" -> openExternal("https://www.tiktok.com/@mmbazaar2026")
-                "গুগল বিজনেস প্রোফাইল" -> openExternal("https://share.google/5HJY8f60n2tOjSrXX")
-                "হটলাইন কল" -> callHelpline()
+            runCatching {
+                val rows = api.select("users", "select=*&id=eq.${api.userId}")
+                if (rows.length() > 0) userData = rows.getJSONObject(0)
             }
-        }.show()
+            profileActions(true)
+        }
     }
+
+    private fun profileActions(loggedIn: Boolean) {
+        profileDialog?.dismiss()
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(12), dp(18), dp(16))
+        }
+        val identity = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = getDrawable(R.drawable.bg_card)
+        }
+        val displayName = if (loggedIn) userData.optString("name").ifBlank { api.email ?: "আমার অ্যাকাউন্ট" } else "স্বাগতম"
+        identity.addView(TextView(this).apply {
+            text = if (loggedIn) "আপনার অ্যাকাউন্ট" else "MM BAZAAR অ্যাকাউন্ট"
+            textSize = 12f
+            setTextColor(getColor(R.color.text_secondary))
+        })
+        identity.addView(TextView(this).apply {
+            text = displayName
+            textSize = 20f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(getColor(R.color.text_main))
+            setPadding(0, dp(4), 0, dp(3))
+        })
+        identity.addView(TextView(this).apply {
+            text = if (loggedIn) listOfNotNull(api.email, userData.optString("phone").takeIf { it.isNotBlank() }).joinToString("  •  ") else "লগইন করে অর্ডার ও প্রোফাইল পরিচালনা করুন"
+            textSize = 12f
+            setTextColor(getColor(R.color.text_secondary))
+        })
+        if (loggedIn) {
+            identity.addView(TextView(this).apply {
+                text = "★  Loyalty Points: ${userData.optInt("loyalty_points")}"
+                textSize = 13f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(getColor(R.color.gold_dark))
+                setPadding(0, dp(12), 0, 0)
+            })
+        }
+        content.addView(identity)
+        fun section(title: String) {
+            content.addView(TextView(this).apply {
+                text = title
+                textSize = 12f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(getColor(R.color.text_secondary))
+                setPadding(dp(2), dp(18), 0, dp(7))
+            })
+        }
+        fun action(title: String, onClick: () -> Unit, destructive: Boolean = false) {
+            val button = Button(this).apply {
+                text = title
+                gravity = Gravity.CENTER_VERTICAL
+                styleActionButton(this, false)
+                setTextColor(getColor(if (destructive) R.color.danger else R.color.text_main))
+                contentDescription = title
+                val icon = when {
+                    title.contains("অর্ডার") -> R.drawable.ic_nav_cart
+                    title.contains("চ্যাট") || title.contains("সাপোর্ট") -> R.drawable.ic_header_chat
+                    title.contains("প্রোফাইল") || title.contains("অ্যাকাউন্ট") || title.contains("লগইন") -> R.drawable.ic_nav_profile
+                    title.contains("হটলাইন") -> R.drawable.ic_header_phone
+                    title.contains("পলিসি") || title.contains("সম্পর্কে") -> R.drawable.ic_nav_catalog
+                    else -> R.drawable.ic_nav_home
+                }
+                setCompoundDrawablesWithIntrinsicBounds(icon, 0, 0, 0)
+                compoundDrawablePadding = dp(12)
+                setOnClickListener { onClick() }
+            }
+            content.addView(button, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+        }
+        section(if (loggedIn) "অ্যাকাউন্ট" else "শুরু করুন")
+        if (loggedIn) {
+            action("প্রোফাইল সম্পাদনা", { editProfile() })
+            action("আমার অর্ডার", { showOrders() })
+            action("অর্ডার ট্র্যাক করুন", { trackByPhone() })
+            action("কাস্টমার সাপোর্ট চ্যাট", { openChat() })
+        } else {
+            action("লগইন / নতুন অ্যাকাউন্ট", { showAuth() })
+            action("আমার অর্ডারসমূহ", { showOrders() })
+            action("অর্ডার ট্র্যাক করুন", { trackByPhone() })
+        }
+        section("সহায়তা ও তথ্য")
+        action("রিটার্ন পলিসি", { showPolicy("policy_return", "রিটার্ন পলিসি") })
+        action("প্রাইভেসি পলিসি", { showPolicy("policy_privacy", "প্রাইভেসি পলিসি") })
+        action("আমাদের সম্পর্কে", { showPolicy("policy_about", "আমাদের সম্পর্কে") })
+        action("হটলাইন কল", { callHelpline() })
+        section("আমাদের সঙ্গে যুক্ত থাকুন")
+        action("Facebook পেজ", { openExternal("https://www.facebook.com/profile.php?id=61596001466743") })
+        action("YouTube চ্যানেল", { openExternal("https://www.youtube.com/@mm-bazaar") })
+        action("TikTok", { openExternal("https://www.tiktok.com/@mmbazaar2026") })
+        action("Google Business Profile", { openExternal("https://share.google/5HJY8f60n2tOjSrXX") })
+        if (loggedIn) {
+            section("সেশন")
+            action("লগআউট", {
+                lifecycleScope.launch {
+                    runCatching {
+                        api.signOut()
+                        userData = JSONObject()
+                        toast("লগআউট হয়েছে")
+                        profileDialog?.dismiss()
+                        profileActions(false)
+                    }.onFailure { toast(it.message ?: "লগআউট ব্যর্থ") }
+                }
+            }, true)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("প্রোফাইল")
+            .setView(ScrollView(this).apply { addView(content) })
+            .setPositiveButton("বন্ধ", null)
+            .create()
+        profileDialog = dialog
+        dialog.setOnDismissListener { if (profileDialog === dialog) profileDialog = null }
+        dialog.setOnShowListener {
+            styleDialogButtons(dialog)
+            dialog.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .82f).toInt())
+        }
+        dialog.show()
+        dialog.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .82f).toInt())
+    }
+
     private fun openExternal(url:String){ runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.onFailure { toast("লিংক খোলা যায়নি") } }
     private fun callHelpline(){ val phone=settings.optString("phone","01937175424").filter{it.isDigit()}; runCatching { startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:$phone"))) }.onFailure { toast("ফোন অ্যাপ খোলা যায়নি") } }
     private fun showPolicy(key:String,title:String){ AlertDialog.Builder(this).setTitle(title).setMessage(settings.optString(key).ifBlank{"তথ্য পাওয়া যায়নি"}).setPositiveButton("বন্ধ",null).show() }
 
-    private fun editProfile(){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)};val name=EditText(this).apply{hint="নাম";setText(userData.optString("name"));styleFormField(this)};val phone=EditText(this).apply{hint="মোবাইল";inputType=InputType.TYPE_CLASS_PHONE;setText(userData.optString("phone"));styleFormField(this)};val address=EditText(this).apply{hint="ঠিকানা";minLines=2;setText(userData.optString("address"));styleFormField(this)};box.addView(name);box.addView(phone);box.addView(address);val d=AlertDialog.Builder(this).setTitle("প্রোফাইল আপডেট").setView(box).setPositiveButton("সংরক্ষণ",null).setNegativeButton("বাতিল",null).create();d.setOnShowListener{d.getButton(-1).setOnClickListener{val ph=phone.text.toString().filter{it.isDigit()};if(!Regex("^01[3-9][0-9]{8}$").matches(ph)){toast("সঠিক ১১ ডিজিটের ফোন দিন");return@setOnClickListener};lifecycleScope.launch{runCatching{api.update("users","id=eq.${api.userId}",JSONObject().put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim()));userData.put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim());d.dismiss();toast("প্রোফাইল আপডেট হয়েছে")}.onFailure{toast("আপডেট হয়নি: ${it.message}")}}}};d.show()}
+    private fun editProfile(){val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)};val name=EditText(this).apply{hint="নাম";inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS;setText(userData.optString("name"));styleFormField(this)};val phone=EditText(this).apply{hint="মোবাইল";inputType=InputType.TYPE_CLASS_PHONE;filters=arrayOf(android.text.InputFilter.LengthFilter(11));setText(userData.optString("phone"));styleFormField(this)};val address=EditText(this).apply{hint="ঠিকানা";minLines=2;setText(userData.optString("address"));styleFormField(this)};box.addView(name);box.addView(phone);box.addView(address);val d=AlertDialog.Builder(this).setTitle("প্রোফাইল আপডেট").setView(box).setPositiveButton("সংরক্ষণ",null).setNegativeButton("বাতিল",null).create();d.setOnShowListener{styleDialogButtons(d);d.getButton(-1).setOnClickListener{val ph=phone.text.toString().filter{it.isDigit()};if(!Regex("^01[3-9][0-9]{8}$").matches(ph)){toast("সঠিক ১১ ডিজিটের ফোন দিন");return@setOnClickListener};lifecycleScope.launch{runCatching{api.update("users","id=eq.${api.userId}",JSONObject().put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim()));userData.put("name",name.text.toString().trim()).put("phone",ph).put("address",address.text.toString().trim());d.dismiss();toast("প্রোফাইল আপডেট হয়েছে")}.onFailure{toast("আপডেট হয়নি: ${it.message}")}}}};d.show()}
     private fun showAuth() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1312,8 +1428,8 @@ class MainActivity : AppCompatActivity() {
         }
         var signupMode = false
         val name = EditText(this).apply { hint = "নাম (নতুন অ্যাকাউন্ট)"; visibility = View.GONE; styleFormField(this) }
-        val phone = EditText(this).apply { hint = "মোবাইল (নতুন অ্যাকাউন্ট)"; inputType = InputType.TYPE_CLASS_PHONE; visibility = View.GONE; styleFormField(this) }
-        val email = EditText(this).apply { hint = "ইমেইল"; inputType = 33; styleFormField(this) }
+        val phone = EditText(this).apply { hint = "মোবাইল (নতুন অ্যাকাউন্ট)"; inputType = InputType.TYPE_CLASS_PHONE; filters = arrayOf(android.text.InputFilter.LengthFilter(11)); visibility = View.GONE; styleFormField(this) }
+        val email = EditText(this).apply { hint = "ইমেইল"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS; styleFormField(this) }
         val pass = EditText(this).apply { hint = "পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"; inputType = 129; styleFormField(this) }
         val forgot = TextView(this).apply {
             text = "পাসওয়ার্ড ভুলে গেছেন?"
@@ -1333,6 +1449,7 @@ class MainActivity : AppCompatActivity() {
             .setNeutralButton("নতুন অ্যাকাউন্ট খুলুন", null)
             .setNegativeButton("বন্ধ", null).create()
         dialog.setOnShowListener {
+            styleDialogButtons(dialog)
             val submit = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
             val switch = dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
             fun updateMode() {
@@ -1350,7 +1467,7 @@ class MainActivity : AppCompatActivity() {
         }
         dialog.show()
     }
-    private fun doAuth(email:String,password:String,name:String,phone:String,signup:Boolean,d:AlertDialog){lifecycleScope.launch{runCatching{if(signup){if(name.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(phone.filter{it.isDigit()}))throw IllegalArgumentException("নাম ও সঠিক ১১ ডিজিটের ফোন দিন");if(password.length<6)throw IllegalArgumentException("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে");api.signUp(email.trim(),password,name.trim(),phone.filter{it.isDigit()})}else api.signIn(email.trim(),password);d.dismiss();refreshUserData();toast(if(signup)"অ্যাকাউন্ট তৈরি হয়েছে" else "লগইন সফল");showProfile()}.onFailure{toast(it.message?:"লগইন ব্যর্থ")}}}
+    private fun doAuth(email:String,password:String,name:String,phone:String,signup:Boolean,d:AlertDialog){if(isAuthSubmitting)return;val cleanEmail=email.trim();if(!android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()){toast("সঠিক ইমেইল ঠিকানা দিন");return};if(password.isBlank()){toast("পাসওয়ার্ড লিখুন");return};isAuthSubmitting=true;d.getButton(AlertDialog.BUTTON_POSITIVE)?.apply{isEnabled=false;text=if(signup)"অ্যাকাউন্ট তৈরি হচ্ছে…" else "লগইন হচ্ছে…"};lifecycleScope.launch{runCatching{if(signup){if(name.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(phone.filter{it.isDigit()}))throw IllegalArgumentException("নাম ও সঠিক ১১ ডিজিটের ফোন দিন");if(password.length<6)throw IllegalArgumentException("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে");api.signUp(cleanEmail,password,name.trim(),phone.filter{it.isDigit()})}else api.signIn(cleanEmail,password);d.dismiss();refreshUserData();toast(if(signup)"অ্যাকাউন্ট তৈরি হয়েছে" else "লগইন সফল");showProfile()}.onFailure{toast(it.message?:"লগইন ব্যর্থ")};isAuthSubmitting=false;if(d.isShowing)d.getButton(AlertDialog.BUTTON_POSITIVE)?.apply{isEnabled=true;text=if(signup)"রেজিস্ট্রেশন করুন" else "লগইন করুন"}}}
     private fun openReview(p:JSONObject){
         if(api.userId==null){showAuth();return}
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)}
@@ -1358,7 +1475,7 @@ class MainActivity : AppCompatActivity() {
         val text=EditText(this).apply{hint="আপনার মন্তব্য লিখুন";minLines=3;gravity=Gravity.TOP;styleFormField(this)}
         box.addView(label("আপনার রেটিং"));box.addView(rating);box.addView(text)
         val dialog=AlertDialog.Builder(this).setTitle("রিভিউ লিখুন").setView(box).setPositiveButton("জমা দিন",null).setNegativeButton("বাতিল",null).create()
-        dialog.setOnShowListener{dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
+        dialog.setOnShowListener{styleDialogButtons(dialog);dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
             val comment=text.text.toString().trim()
             if(comment.isBlank()){toast("রিভিউ লিখুন");return@setOnClickListener}
             lifecycleScope.launch{runCatching{
@@ -1437,12 +1554,16 @@ class MainActivity : AppCompatActivity() {
         requestChatNotificationPermission()
         lifecycleScope.launch { runCatching { api.update("chats", "id=eq.$uid", JSONObject().put("unread_for_user", false)) }; refreshChatBadge() }
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,8,16,0)}
-        val messages=TextView(this).apply{minHeight=180;setTextColor(getColor(R.color.text_main));text="চ্যাট লোড হচ্ছে…"}
-        val input=EditText(this).apply{hint="মেসেজ লিখুন";styleFormField(this)}
-        box.addView(ScrollView(this).apply{addView(messages)})
+        val messages=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(10,12,10,12);minimumHeight=(220*resources.displayMetrics.density).toInt();addView(TextView(this@MainActivity).apply{text="চ্যাট লোড হচ্ছে…";setTextColor(getColor(R.color.text_secondary));gravity=Gravity.CENTER;setPadding(12,24,12,24)})}
+        val input=EditText(this).apply{hint="মেসেজ লিখুন";minLines=1;maxLines=4;gravity=Gravity.TOP;styleFormField(this)}
+        val chatScroll=ScrollView(this).apply{isFillViewport=true;addView(messages)}
+        box.addView(chatScroll)
         box.addView(input)
         val d=AlertDialog.Builder(this).setTitle("কাস্টমার সাপোর্ট").setView(box).setPositiveButton("পাঠান",null).setNegativeButton("বন্ধ",null).create()
         d.setOnShowListener {
+            styleDialogButtons(d)
+            d.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .78f).toInt())
+            d.getButton(-1).setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_chat_send, 0, 0, 0)
             d.getButton(-1).setOnClickListener {
                 val msg=input.text.toString().trim()
                 if(msg.isNotBlank()) lifecycleScope.launch {
@@ -1459,15 +1580,86 @@ class MainActivity : AppCompatActivity() {
         d.show(); activeChatView=messages; loadChat(uid,messages)
     }
 
-    private fun loadChat(uid:String,target:TextView){
+    private fun loadChat(uid:String,target:LinearLayout){
         lifecycleScope.launch{runCatching{
             val a=api.select("chat_messages","select=*&chat_id=eq.$uid&order=timestamp.desc&limit=100")
-            target.text=(a.length()-1 downTo 0).joinToString("\n\n"){i->val m=a.getJSONObject(i);(if(m.optString("sender_id")==uid)"আপনি: " else "সাপোর্ট: ")+m.optString("text")}.ifBlank{"এখনো কোনো মেসেজ নেই"}
-        }.onFailure { target.text="মেসেজ লোড করা যায়নি" }}
+            target.removeAllViews()
+            if(a.length()==0){
+                target.addView(TextView(this@MainActivity).apply{text="এখনো কোনো মেসেজ নেই";gravity=Gravity.CENTER;setTextColor(getColor(R.color.text_secondary));setPadding(12,28,12,28)})
+            } else {
+                val density=resources.displayMetrics.density
+                fun dp(value:Int)=(value*density).toInt()
+                for(i in 0 until a.length()){
+                    val message=a.getJSONObject(i)
+                    val mine=message.optString("sender_id")==uid
+                    val bubble=TextView(this@MainActivity).apply{
+                        text=message.optString("text")
+                        textSize=14f
+                        setTextColor(getColor(R.color.text_main))
+                        setPadding(dp(13),dp(10),dp(13),dp(10))
+                        maxWidth=(resources.displayMetrics.widthPixels*.72f).toInt()
+                        background=android.graphics.drawable.GradientDrawable().apply{
+                            shape=android.graphics.drawable.GradientDrawable.RECTANGLE
+                            cornerRadius=dp(16).toFloat()
+                            setColor(getColor(if(mine) R.color.surface_tint else R.color.surface))
+                            setStroke(dp(1),getColor(R.color.border))
+                        }
+                    }
+                    val row=LinearLayout(this@MainActivity).apply{
+                        orientation=LinearLayout.HORIZONTAL
+                        gravity=if(mine) Gravity.END else Gravity.START
+                        setPadding(0,dp(3),0,dp(3))
+                        addView(bubble)
+                    }
+                    target.addView(row,LinearLayout.LayoutParams(-1,-2))
+                }
+            }
+            target.post { (target.parent as? ScrollView)?.fullScroll(View.FOCUS_DOWN) }
+        }.onFailure {
+            target.removeAllViews()
+            target.addView(TextView(this@MainActivity).apply{text="মেসেজ লোড করা যায়নি";setTextColor(getColor(R.color.danger));setPadding(12,20,12,20)})
+        }}
     }
 
     private fun stringArray(a:JSONArray?):List<String> = if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.isNotBlank()}
     private fun spinnerAdapter(items:List<String>)=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,items)
+    private fun styleActionButton(button: Button, primary: Boolean = true) {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        button.isAllCaps = false
+        button.minHeight = dp(48)
+        button.setPadding(dp(16), dp(10), dp(16), dp(10))
+        button.textSize = 14f
+        button.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        button.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = dp(12).toFloat()
+            setColor(getColor(if (primary) R.color.gold else R.color.surface_tint))
+            setStroke(dp(1), getColor(if (primary) R.color.gold_dark else R.color.border))
+        }
+        button.setTextColor(getColor(if (primary) R.color.surface else R.color.text_main))
+        button.stateListAnimator = null
+    }
+
+    private fun styleDialogButtons(dialog: AlertDialog) {
+        styleActionButton(dialog.getButton(AlertDialog.BUTTON_POSITIVE), true)
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let { styleActionButton(it, false) }
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.let { styleActionButton(it, false) }
+    }
+
+    private fun styleSpinner(spinner: Spinner) {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        spinner.minimumHeight = dp(48)
+        spinner.setPadding(dp(12), dp(6), dp(12), dp(6))
+        spinner.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = dp(12).toFloat()
+            setColor(getColor(R.color.surface))
+            setStroke(dp(1), getColor(R.color.border))
+        }
+    }
+
     private fun styleFormField(field: EditText) {
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
