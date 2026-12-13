@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+        <EditText
+            android:id="@+id/etRecipientName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="আপনার নাম"
+            android:inputType="textPersonName" />
+        <EditText
+            android:id="@+id/etPhone"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="মোবাইল নম্বর"
+            android:inputType="phone"
+            android:maxLength="11" />
+        <EditText
+            android:id="@+id/etAddress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="top"
+            android:hint="সম্পূর্ণ ঠিকানা"
+            android:inputType="textPostalAddress"
+            android:minLines="2" />
+        <Spinner
+            android:id="@+id/spDeliveryZone"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+        <Spinner
+            android:id="@+id/spPaymentMethod"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+        <EditText
+            android:id="@+id/etTransactionId"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="বিকাশ/নগদ TrxID (ঐচ্ছিক)"
+            android:inputType="text" />
+        <EditText
+            android:id="@+id/etCoupon"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="কুপন কোড (ঐচ্ছিক)"
+            android:inputType="textCapCharacters" />
+        <TextView
+            android:id="@+id/tvCheckoutQuote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="12dp"
+            android:text="অর্ডারের হিসাব"
+            android:textSize="16sp" />
+        <TextView
+            android:id="@+id/tvCheckoutError"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#B3261E"
+            android:visibility="gone" />
+        <Button
+            android:id="@+id/btnRefreshQuote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="হিসাব আপডেট করুন" />
+        <Button
+            android:id="@+id/btnSubmitCheckout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="অর্ডার নিশ্চিত করুন" />
+    </LinearLayout>
+</ScrollView>
