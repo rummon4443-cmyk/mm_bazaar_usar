@@ -1614,7 +1614,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         box.addView(reviews)
         reviews.isClickable = true
         reviews.setOnClickListener {
-            val args = Bundle().putString(ReviewsFragment.ARG_PRODUCT_ID, p.optString("id"))
+            val args = Bundle().apply { putString(ReviewsFragment.ARG_PRODUCT_ID, p.optString("id")) }
             showFeaturePage("পণ্যের রিভিউ", ReviewsFragment().apply { arguments = args }, activeMainTab)
         }
         activeReviewView = reviews
