@@ -307,6 +307,61 @@
                         android:background="#55000000" />
                 </FrameLayout>
 
+                <!-- Product heading and filter -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="16dp"
+                    android:paddingBottom="10dp">
+
+                    <TextView
+                        android:id="@+id/tvProductHeading"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="সকল পণ্য"
+                        android:textColor="@color/text_main"
+                        android:textStyle="bold"
+                        android:textSize="19sp" />
+
+                    <TextView
+                        android:id="@+id/tvProductCount"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp"
+                        android:paddingEnd="8dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnFilter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:text="ফিল্টার"
+                        android:textSize="11sp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        app:cornerRadius="11dp" />
+                </LinearLayout>
+
+                <!-- Products -->
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvProducts"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:nestedScrollingEnabled="false"
+                    android:paddingHorizontal="2dp"
+                    android:clipToPadding="false" />\n<TextView
+                    android:id="@+id/tvEmpty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:padding="30dp"
+                    android:gravity="center"
+                    android:text="পণ্য পাওয়া যায়নি"
+                    android:visibility="gone"
+                    android:textColor="@color/text_secondary" />
+
                 <!-- Flash sale -->
                 <LinearLayout
                     android:id="@+id/flashSection"
@@ -368,19 +423,6 @@
                     android:clipToPadding="false"
                     android:overScrollMode="never" />
 
-                <!-- Reserved advertising placement: intentionally empty until an ad is configured -->
-                <FrameLayout
-                    android:id="@+id/adPromotionSlot"
-                    android:layout_width="match_parent"
-                    android:layout_height="150dp"
-                    android:layout_marginStart="12dp"
-                    android:layout_marginEnd="12dp"
-                    android:layout_marginTop="4dp"
-                    android:layout_marginBottom="10dp"
-                    android:background="@drawable/bg_card"
-                    android:elevation="2dp"
-                    android:clipToOutline="true" />
-
                 <!-- Recently viewed -->
                 <LinearLayout
                     android:id="@+id/recentSection"
@@ -413,61 +455,6 @@
                             android:paddingHorizontal="8dp" />
                     </HorizontalScrollView>
                 </LinearLayout>
-
-                <!-- Product heading and filter -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:paddingHorizontal="16dp"
-                    android:paddingTop="16dp"
-                    android:paddingBottom="10dp">
-
-                    <TextView
-                        android:id="@+id/tvProductHeading"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="সকল পণ্য"
-                        android:textColor="@color/text_main"
-                        android:textStyle="bold"
-                        android:textSize="19sp" />
-
-                    <TextView
-                        android:id="@+id/tvProductCount"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp"
-                        android:paddingEnd="8dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnFilter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="36dp"
-                        android:text="ফিল্টার"
-                        android:textSize="11sp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        app:cornerRadius="11dp" />
-                </LinearLayout>
-
-                <!-- Products -->
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/rvProducts"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:nestedScrollingEnabled="false"
-                    android:paddingHorizontal="2dp"
-                    android:clipToPadding="false" />\n<TextView
-                    android:id="@+id/tvEmpty"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:padding="30dp"
-                    android:gravity="center"
-                    android:text="পণ্য পাওয়া যায়নি"
-                    android:visibility="gone"
-                    android:textColor="@color/text_secondary" />
 
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
