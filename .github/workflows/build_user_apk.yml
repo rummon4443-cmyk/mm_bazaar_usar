@@ -23,7 +23,7 @@ jobs:
         with:
           gradle-version: '8.10.2'
       - name: Build Debug APK
-        run: gradle --max-workers=2 :feature:auth:auth-domain:test :feature:home:home-domain:test :feature:catalog:catalog-domain:test :feature:product-details:product-details-domain:test :feature:cart:cart-domain:test :feature:wishlist:wishlist-domain:test :feature:checkout:checkout-domain:test :feature:orders:orders-domain:test :feature:account:account-domain:test :feature:reviews:reviews-domain:test :feature:notifications:notifications-domain:test :feature:support:support-domain:test testDebugUnitTest verifyFeatureIsolation assembleDebug
+        run: gradle clean --no-build-cache --max-workers=2 :feature:auth:auth-domain:test :feature:home:home-domain:test :feature:catalog:catalog-domain:test :feature:product-details:product-details-domain:test :feature:cart:cart-domain:test :feature:wishlist:wishlist-domain:test :feature:checkout:checkout-domain:test :feature:orders:orders-domain:test :feature:account:account-domain:test :feature:reviews:reviews-domain:test :feature:notifications:notifications-domain:test :feature:support:support-domain:test testDebugUnitTest verifyFeatureIsolation assembleDebug
       - name: Name APK
         run: |
           mkdir -p release
