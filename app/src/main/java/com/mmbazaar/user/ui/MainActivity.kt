@@ -81,7 +81,7 @@ class MainActivity : AppCompatActivity() {
     private var storeReloadPending = false
     private var homeFilteredProducts: List<JSONObject> = emptyList()
     private var homeDisplayedCount = 0
-    private val homeInitialBatchSize = 20
+    private val homeInitialBatchSize = 100
     private val homeBatchSize = 100
     private var lastBackPressedAt = 0L
     private var isOrderSubmitting = false
