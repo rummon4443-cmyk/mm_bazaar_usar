@@ -1267,44 +1267,127 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private fun showProfile(){
-        if(api.userId==null){
+    private fun showProfile() {
+        if (api.userId == null) {
             profileActions(false)
             return
         }
         lifecycleScope.launch {
-            runCatching { val u=api.select("users","select=*&id=eq.${api.userId}"); if(u.length()>0) userData=u.getJSONObject(0) }
-            val name=userData.optString("name",api.email?:"আমার অ্যাকাউন্ট")
-            AlertDialog.Builder(this@MainActivity).setTitle(name)
-                .setMessage("ইমেইল: ${api.email}\nমোবাইল: ${userData.optString("phone")}\nঠিকানা: ${userData.optString("address")}\n\nLoyalty Points: ${userData.optInt("loyalty_points")}")
-                .setItems(arrayOf("প্রোফাইল সম্পাদনা","আমার অর্ডার","অর্ডার ট্র্যাক করুন","কাস্টমার চ্যাট","রিটার্ন পলিসি","প্রাইভেসি পলিসি","আমাদের সম্পর্কে","ফেসবুক পেজ","ইউটিউব চ্যানেল","টিকটক","গুগল বিজনেস প্রোফাইল","হটলাইন কল","লগআউট")){_,which->when(which){0->editProfile();1->showOrders();2->trackByPhone();3->openChat();4->showPolicy("policy_return","রিটার্ন পলিসি");5->showPolicy("policy_privacy","প্রাইভেসি পলিসি");6->showPolicy("policy_about","আমাদের সম্পর্কে");7->openExternal("https://www.facebook.com/profile.php?id=61596001466743");8->openExternal("https://www.youtube.com/@mm-bazaar");9->openExternal("https://www.tiktok.com/@mmbazaar2026");10->openExternal("https://share.google/5HJY8f60n2tOjSrXX");11->callHelpline();12->lifecycleScope.launch{runCatching{api.signOut();userData=JSONObject();toast("লগআউট হয়েছে")}.onFailure{toast(it.message?:"লগআউট ব্যর্থ")}}}}
-                .setNegativeButton("বন্ধ",null).show()
-        }
-    }
-    private fun profileActions(loggedIn:Boolean){
-        val items = mutableListOf<String>()
-        if (loggedIn) items.add("আমার অর্ডার") else {
-            items.add("লগইন / রেজিস্ট্রেশন")
-            items.add("আমার সমস্ত অর্ডার")
-        }
-        items.addAll(listOf("অর্ডার ট্র্যাক করুন","রিটার্ন পলিসি","প্রাইভেসি পলিসি","আমাদের সম্পর্কে","ফেসবুক পেজ","ইউটিউব চ্যানেল","টিকটক","গুগল বিজনেস প্রোফাইল","হটলাইন কল"))
-        AlertDialog.Builder(this).setTitle("প্রোফাইল").setItems(items.toTypedArray()){_,which->
-            val selected = items[which]
-            when(selected){
-                "লগইন / রেজিস্ট্রেশন" -> showAuth()
-                "আমার অর্ডার", "আমার সমস্ত অর্ডার" -> showOrders()
-                "অর্ডার ট্র্যাক করুন" -> trackByPhone()
-                "রিটার্ন পলিসি" -> showPolicy("policy_return","রিটার্ন পলিসি")
-                "প্রাইভেসি পলিসি" -> showPolicy("policy_privacy","প্রাইভেসি পলিসি")
-                "আমাদের সম্পর্কে" -> showPolicy("policy_about","আমাদের সম্পর্কে")
-                "ফেসবুক পেজ" -> openExternal("https://www.facebook.com/profile.php?id=61596001466743")
-                "ইউটিউব চ্যানেল" -> openExternal("https://www.youtube.com/@mm-bazaar")
-                "টিকটক" -> openExternal("https://www.tiktok.com/@mmbazaar2026")
-                "গুগল বিজনেস প্রোফাইল" -> openExternal("https://share.google/5HJY8f60n2tOjSrXX")
-                "হটলাইন কল" -> callHelpline()
+            runCatching {
+                val rows = api.select("users", "select=*&id=eq.${api.userId}")
+                if (rows.length() > 0) userData = rows.getJSONObject(0)
             }
-        }.show()
+            profileActions(true)
+        }
     }
+
+    private fun profileActions(loggedIn: Boolean) {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(12), dp(18), dp(16))
+        }
+        val identity = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = getDrawable(R.drawable.bg_card)
+        }
+        val displayName = if (loggedIn) userData.optString("name").ifBlank { api.email ?: "আমার অ্যাকাউন্ট" } else "স্বাগতম"
+        identity.addView(TextView(this).apply {
+            text = if (loggedIn) "আপনার অ্যাকাউন্ট" else "MM BAZAAR অ্যাকাউন্ট"
+            textSize = 12f
+            setTextColor(getColor(R.color.text_secondary))
+        })
+        identity.addView(TextView(this).apply {
+            text = displayName
+            textSize = 20f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(getColor(R.color.text_main))
+            setPadding(0, dp(4), 0, dp(3))
+        })
+        identity.addView(TextView(this).apply {
+            text = if (loggedIn) listOfNotNull(api.email, userData.optString("phone").takeIf { it.isNotBlank() }).joinToString("  •  ") else "লগইন করে অর্ডার ও প্রোফাইল পরিচালনা করুন"
+            textSize = 12f
+            setTextColor(getColor(R.color.text_secondary))
+        })
+        if (loggedIn) {
+            identity.addView(TextView(this).apply {
+                text = "★  Loyalty Points: ${userData.optInt("loyalty_points")}"
+                textSize = 13f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(getColor(R.color.gold_dark))
+                setPadding(0, dp(12), 0, 0)
+            })
+        }
+        content.addView(identity)
+        fun section(title: String) {
+            content.addView(TextView(this).apply {
+                text = title
+                textSize = 12f
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(getColor(R.color.text_secondary))
+                setPadding(dp(2), dp(18), 0, dp(7))
+            })
+        }
+        fun action(title: String, onClick: () -> Unit, destructive: Boolean = false) {
+            val button = Button(this).apply {
+                text = title
+                gravity = Gravity.CENTER_VERTICAL
+                styleActionButton(this, false)
+                setTextColor(getColor(if (destructive) R.color.danger else R.color.text_main))
+                contentDescription = title
+                setOnClickListener { onClick() }
+            }
+            content.addView(button, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
+        }
+        section(if (loggedIn) "অ্যাকাউন্ট" else "শুরু করুন")
+        if (loggedIn) {
+            action("প্রোফাইল সম্পাদনা", { editProfile() })
+            action("আমার অর্ডার", { showOrders() })
+            action("অর্ডার ট্র্যাক করুন", { trackByPhone() })
+            action("কাস্টমার সাপোর্ট চ্যাট", { openChat() })
+        } else {
+            action("লগইন / নতুন অ্যাকাউন্ট", { showAuth() })
+            action("আমার অর্ডারসমূহ", { showOrders() })
+            action("অর্ডার ট্র্যাক করুন", { trackByPhone() })
+        }
+        section("সহায়তা ও তথ্য")
+        action("রিটার্ন পলিসি", { showPolicy("policy_return", "রিটার্ন পলিসি") })
+        action("প্রাইভেসি পলিসি", { showPolicy("policy_privacy", "প্রাইভেসি পলিসি") })
+        action("আমাদের সম্পর্কে", { showPolicy("policy_about", "আমাদের সম্পর্কে") })
+        action("হটলাইন কল", { callHelpline() })
+        section("আমাদের সঙ্গে যুক্ত থাকুন")
+        action("Facebook পেজ", { openExternal("https://www.facebook.com/profile.php?id=61596001466743") })
+        action("YouTube চ্যানেল", { openExternal("https://www.youtube.com/@mm-bazaar") })
+        action("TikTok", { openExternal("https://www.tiktok.com/@mmbazaar2026") })
+        action("Google Business Profile", { openExternal("https://share.google/5HJY8f60n2tOjSrXX") })
+        if (loggedIn) {
+            section("সেশন")
+            action("লগআউট", {
+                lifecycleScope.launch {
+                    runCatching {
+                        api.signOut()
+                        userData = JSONObject()
+                        toast("লগআউট হয়েছে")
+                        profileActions(false)
+                    }.onFailure { toast(it.message ?: "লগআউট ব্যর্থ") }
+                }
+            }, true)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("প্রোফাইল")
+            .setView(ScrollView(this).apply { addView(content) })
+            .setPositiveButton("বন্ধ", null)
+            .create()
+        dialog.setOnShowListener {
+            styleDialogButtons(dialog)
+            dialog.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .82f).toInt())
+        }
+        dialog.show()
+        dialog.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .82f).toInt())
+    }
+
     private fun openExternal(url:String){ runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.onFailure { toast("লিংক খোলা যায়নি") } }
     private fun callHelpline(){ val phone=settings.optString("phone","01937175424").filter{it.isDigit()}; runCatching { startActivity(Intent(Intent.ACTION_DIAL,Uri.parse("tel:$phone"))) }.onFailure { toast("ফোন অ্যাপ খোলা যায়নি") } }
     private fun showPolicy(key:String,title:String){ AlertDialog.Builder(this).setTitle(title).setMessage(settings.optString(key).ifBlank{"তথ্য পাওয়া যায়নি"}).setPositiveButton("বন্ধ",null).show() }
