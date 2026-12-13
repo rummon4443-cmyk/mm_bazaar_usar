@@ -19,6 +19,10 @@ import com.mmbazaar.user.catalog.GetCatalogProductsUseCase
 import com.mmbazaar.user.catalog.data.SupabaseCatalogRepository
 import com.mmbazaar.user.catalog.ui.CatalogViewModel
 import com.mmbazaar.user.core.network.Supabase
+import com.mmbazaar.user.orders.GetOrderDetailsUseCase
+import com.mmbazaar.user.orders.GetOrdersUseCase
+import com.mmbazaar.user.orders.data.SupabaseOrdersRepository
+import com.mmbazaar.user.orders.ui.OrdersViewModel
 import com.mmbazaar.user.productdetails.GetProductDetailsUseCase
 import com.mmbazaar.user.productdetails.data.SupabaseProductDetailsRepository
 import com.mmbazaar.user.productdetails.ui.ProductDetailsViewModel
@@ -41,6 +45,7 @@ class UserFeatureContainer(context: Context) {
     private val productDetailsRepository = SupabaseProductDetailsRepository(supabase)
     private val cartRepository = LocalCartRepository(appContext)
     private val wishlistRepository = LocalWishlistRepository(appContext)
+    private val ordersRepository = SupabaseOrdersRepository(supabase)
 
     fun createAuthViewModel() = AuthViewModel(
         SignInUseCase(authRepository), SignUpUseCase(authRepository),
@@ -62,6 +67,10 @@ class UserFeatureContainer(context: Context) {
         RemoveCartItemUseCase(cartRepository)
     )
 
+    fun createOrdersViewModel() = OrdersViewModel(
+        GetOrdersUseCase(ordersRepository), GetOrderDetailsUseCase(ordersRepository)
+    )
+
     fun createWishlistViewModel() = WishlistViewModel(
         GetWishlistUseCase(wishlistRepository),
         ToggleWishlistUseCase(wishlistRepository)
@@ -72,6 +81,7 @@ class UserFeatureContainer(context: Context) {
     fun productDetailsViewModelFactory() = factory { createProductDetailsViewModel() }
     fun cartViewModelFactory() = factory { createCartViewModel() }
     fun wishlistViewModelFactory() = factory { createWishlistViewModel() }
+    fun ordersViewModelFactory() = factory { createOrdersViewModel() }
 
     private fun <T : ViewModel> factory(creator: () -> T): ViewModelProvider.Factory =
         object : ViewModelProvider.Factory {
