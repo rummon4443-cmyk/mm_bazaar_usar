@@ -430,7 +430,7 @@ class MainActivity : AppCompatActivity() {
                         refreshChatBadge()
                         val view = activeChatView
                         val uid = api.userId
-                        if (view != null && uid != null) loadChat(uid, view)
+                        if (view is LinearLayout && uid != null) loadChat(uid, view)
                         else if (table == "chat_messages") notifyLatestIncomingChatMessage()
                     }
                     "reviews" -> {
