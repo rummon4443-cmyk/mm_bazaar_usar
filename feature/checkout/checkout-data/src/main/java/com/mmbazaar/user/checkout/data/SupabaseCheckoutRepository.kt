@@ -48,7 +48,16 @@ class SupabaseCheckoutRepository(
 
     override suspend fun submit(request: CheckoutRequest): CheckoutSubmission {
         val config = loadStoreSettings()
+        val toggles = loadFeatureToggles()
         check(!config.optBoolean("maintenance", false)) { "দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে" }
+        if (supabase.userId == null) {
+            check(toggles.optBoolean("f_s_guest_checkout", true)) { "অর্ডার করতে আগে লগইন করুন" }
+        } else {
+            val userRows = supabase.select("users", "select=is_blocked&id=eq.${supabase.userId}")
+            check(userRows.length() == 0 || !userRows.getJSONObject(0).optBoolean("is_blocked", false)) {
+                "আপনার অ্যাকাউন্ট ব্লক করা হয়েছে"
+            }
+        }
         when (request.paymentCode) {
             "cod" -> check(config.optBoolean("cod_on", true)) { "ক্যাশ অন ডেলিভারি বন্ধ আছে" }
             "bkash" -> check(config.optBoolean("bkash_on", true) && config.optString("bkash").isNotBlank()) {
@@ -59,6 +68,9 @@ class SupabaseCheckoutRepository(
             }
         }
 
+        if (request.paymentCode != "cod" && toggles.optBoolean("f_s_trx_required", true)) {
+            check(request.transactionId.isNotBlank()) { "TrxID দিন" }
+        }
         val quote = quote(request.lines, request.address, request.couponCode)
         val minimumOrder = config.optDouble("min_order", 0.0)
         check(quote.payableTotal >= minimumOrder) {
@@ -113,6 +125,24 @@ class SupabaseCheckoutRepository(
         for (index in 0 until rows.length()) {
             val row = rows.optJSONObject(index) ?: continue
             if (row.optString("id") == "global_config") {
+                val remote = row.optJSONObject("data") ?: continue
+                val keys = remote.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    defaults.put(key, remote.get(key))
+                }
+                break
+            }
+        }
+        return defaults
+    }
+
+    private suspend fun loadFeatureToggles(): JSONObject {
+        val rows = supabase.select("settings", "select=id,data")
+        val defaults = JSONObject().put("f_s_guest_checkout", true).put("f_s_trx_required", true)
+        for (index in 0 until rows.length()) {
+            val row = rows.optJSONObject(index) ?: continue
+            if (row.optString("id") == "feature_toggles") {
                 val remote = row.optJSONObject("data") ?: continue
                 val keys = remote.keys()
                 while (keys.hasNext()) {
