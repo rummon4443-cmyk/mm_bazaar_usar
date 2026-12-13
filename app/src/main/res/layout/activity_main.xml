@@ -351,7 +351,7 @@
                         android:clipToPadding="false" />
                 </LinearLayout>
 
-                <!-- Categories -->
+                <!-- Categories are retained as a hidden view for category-page data binding -->
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -361,32 +361,30 @@
                     android:textSize="18sp"
                     android:paddingHorizontal="16dp"
                     android:paddingTop="10dp"
-                    android:paddingBottom="7dp" />
+                    android:paddingBottom="7dp"
+                    android:visibility="gone" />
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/rvCategories"
                     android:layout_width="match_parent"
                     android:layout_height="108dp"
+                    android:visibility="gone"
                     android:paddingHorizontal="9dp"
                     android:clipToPadding="false"
                     android:overScrollMode="never" />
 
-                <!-- Offers -->
-                <HorizontalScrollView
+                <!-- Reserved advertising placement: intentionally empty until an ad is configured -->
+                <FrameLayout
+                    android:id="@+id/adPromotionSlot"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:scrollbars="none"
-                    android:overScrollMode="never">
-
-                    <LinearLayout
-                        android:id="@+id/offerContainer"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:paddingHorizontal="8dp"
-                        android:paddingTop="5dp"
-                        android:paddingBottom="5dp" />
-                </HorizontalScrollView>
+                    android:layout_height="150dp"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="12dp"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="10dp"
+                    android:background="@drawable/bg_card"
+                    android:elevation="2dp"
+                    android:clipToOutline="true" />
 
                 <!-- Recently viewed -->
                 <LinearLayout
