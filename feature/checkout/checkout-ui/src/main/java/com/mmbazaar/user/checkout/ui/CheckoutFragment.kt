@@ -95,7 +95,7 @@ class CheckoutFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.state.collect { state ->
-                    binding.btnSubmitCheckout.isEnabled = !state.isLoading
+                    binding.btnSubmitCheckout.isEnabled = !state.isLoading && lines.isNotEmpty() && paymentCodes.isNotEmpty()
                     binding.btnRefreshQuote.isEnabled = !state.isLoading
                     binding.btnWhatsAppCheckout.isEnabled = !state.isLoading
                     state.quote?.let { quote ->
