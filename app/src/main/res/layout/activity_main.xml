@@ -10,10 +10,10 @@
     <!-- Premium rounded brand header -->
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="76dp"
-        android:background="@drawable/bg_header_shell"
+        android:layout_height="84dp"
+        android:background="@drawable/bg_app_header"
         android:clipToOutline="true"
-        android:elevation="6dp">
+        android:elevation="9dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -21,12 +21,11 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="10dp"
-            android:paddingEnd="2dp"
-            android:background="@drawable/bg_app_header">
+            android:paddingEnd="2dp">
 
             <FrameLayout
-                android:layout_width="56dp"
-                android:layout_height="56dp"
+                android:layout_width="58dp"
+                android:layout_height="58dp"
                 android:layout_marginEnd="8dp"
                 android:background="@drawable/bg_brand_logo"
                 android:padding="3dp">
@@ -79,7 +78,9 @@
                 android:layout_width="40dp"
                 android:layout_height="40dp"
                 android:layout_marginStart="2dp"
+                android:layout_gravity="center_vertical"
                 android:gravity="center"
+                android:includeFontPadding="false"
                 android:text=""
                 android:drawableTop="@drawable/ic_header_chat"
                 android:drawablePadding="2dp"
@@ -94,7 +95,9 @@
                 android:layout_width="38dp"
                 android:layout_height="40dp"
                 android:layout_marginStart="4dp"
+                android:layout_gravity="center_vertical"
                 android:gravity="center"
+                android:includeFontPadding="false"
                 android:text=""
                 android:drawableTop="@drawable/ic_action_whatsapp"
                 android:textColor="#69E3A0"
@@ -110,7 +113,9 @@
                 android:layout_width="36dp"
                 android:layout_height="40dp"
                 android:layout_marginStart="4dp"
+                android:layout_gravity="center_vertical"
                 android:gravity="center"
+                android:includeFontPadding="false"
                 android:text=""
                 android:drawableTop="@drawable/ic_header_theme"
                 android:textColor="#FFFFFF"
