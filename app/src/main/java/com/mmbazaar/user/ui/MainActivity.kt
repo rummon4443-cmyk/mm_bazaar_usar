@@ -433,7 +433,31 @@ class MainActivity : AppCompatActivity() {
             val c=api.select("categories", "select=*&order=sort_order.asc"); categories.clear(); for(i in 0 until c.length()) if(c.getJSONObject(i).optBoolean("is_active",true)) categories.add(c.getJSONObject(i)); categoryAdapter.replace(categories)
             val ba=api.select("banners", "select=*&order=sort_order.asc"); banners.clear(); for(i in 0 until ba.length()) if(ba.getJSONObject(i).optBoolean("is_active",true)) banners.add(ba.getJSONObject(i))
             val adRows = runCatching { api.select("ads", "select=*&order=sort_order.asc,created_at.desc") }.getOrDefault(JSONArray()); homeAds.clear(); for(i in 0 until adRows.length()) if(adRows.getJSONObject(i).optBoolean("is_active", true)) homeAds.add(adRows.getJSONObject(i)); renderHomeAd()
-            val p=api.selectAll("products", "select=id,title,price,old_price,brand,description,category_id,category_review_status,stock,image_url,image_gallery,sizes,colors,variant_stock,is_flash_sale,flash_ends_at,avg_rating,review_count,is_active,created_at&order=created_at.desc"); products.clear(); for(i in 0 until p.length()) { val x=p.getJSONObject(i); if(x.optBoolean("is_active",true) && (!toggles.optBoolean("f_s_hide_out_stock",false) || availableStock(x, "", "")>0)) products.add(x) }
+            products.clear()
+            var firstProductBatchRendered = false
+            val productQuery = "select=id,title,price,old_price,brand,description,category_id,category_review_status,stock,image_url,image_gallery,sizes,colors,variant_stock,is_flash_sale,flash_ends_at,avg_rating,review_count,is_active,created_at&order=created_at.desc,id.asc"
+            val p = api.selectAll("products", productQuery) { firstBatch ->
+                withContext(Dispatchers.Main) {
+                    if (!isFinishing && !firstProductBatchRendered) {
+                        for (index in 0 until firstBatch.length()) {
+                            val product = firstBatch.getJSONObject(index)
+                            if (product.optBoolean("is_active", true) &&
+                                (!toggles.optBoolean("f_s_hide_out_stock", false) || availableStock(product, "", "") > 0)
+                            ) products.add(product)
+                        }
+                        firstProductBatchRendered = true
+                        // Show the first 80 products while the remaining pages load.
+                        applyFilter()
+                    }
+                }
+            }
+            products.clear()
+            for (index in 0 until p.length()) {
+                val product = p.getJSONObject(index)
+                if (product.optBoolean("is_active", true) &&
+                    (!toggles.optBoolean("f_s_hide_out_stock", false) || availableStock(product, "", "") > 0)
+                ) products.add(product)
+            }
             val flash = products.filter { p -> p.optBoolean("is_flash_sale", false) && (p.optString("flash_ends_at").isBlank() || p.optString("flash_ends_at").take(19) > SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US).format(Date())) }
             b.flashSection.visibility = if (flash.isNotEmpty() && toggles.optBoolean("f_s_flash_sale", true)) View.VISIBLE else View.GONE
             flashAdapter.replace(flash)
