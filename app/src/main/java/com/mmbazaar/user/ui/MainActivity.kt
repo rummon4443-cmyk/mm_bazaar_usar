@@ -155,6 +155,24 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     override fun catalogViewModelFactory() = featureContainer.catalogViewModelFactory()
     override fun productDetailsViewModelFactory() = featureContainer.productDetailsViewModelFactory()
     override fun cartViewModelFactory() = featureContainer.cartViewModelFactory()
+    override fun onCartStateChanged(items: List<CartItem>) {
+        cart.clear()
+        items.forEach { item ->
+            val product = runCatching { JSONObject(item.product.dataSnapshot) }.getOrDefault(JSONObject())
+            val variants = JSONObject().apply {
+                item.product.variantStock.forEach { (key, value) -> put(key, value) }
+            }
+            product.put("id", item.product.id)
+                .put("title", item.product.title)
+                .put("price", item.product.price)
+                .put("image_url", item.product.imageUrl)
+                .put("stock", item.product.stock)
+                .put("variant_stock", variants)
+            cart[cartKey(item.product.id, item.size, item.color)] =
+                CartLine(product, item.quantity, item.size, item.color)
+        }
+    }
+
     override fun onCartCheckoutRequested(items: List<CartItem>) = openCheckoutFromFeature(items)
     override fun wishlistViewModelFactory() = featureContainer.wishlistViewModelFactory()
     override fun wishlistProductInfo(productId: String): WishlistProductDisplay? =
