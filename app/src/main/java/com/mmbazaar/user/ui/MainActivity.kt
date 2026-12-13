@@ -45,6 +45,7 @@ import com.mmbazaar.user.checkout.ui.CheckoutActionsOwner
 import com.mmbazaar.user.checkout.ui.CheckoutFragment
 import com.mmbazaar.user.catalog.ui.CatalogViewModelFactoryOwner
 import com.mmbazaar.user.productdetails.ui.ProductDetailsViewModelFactoryOwner
+import com.mmbazaar.user.cart.CartItem
 import com.mmbazaar.user.cart.ui.CartViewModelFactoryOwner
 import com.mmbazaar.user.cart.ui.CartActionsOwner
 import com.mmbazaar.user.cart.ui.CartFragment
@@ -142,7 +143,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     override fun catalogViewModelFactory() = featureContainer.catalogViewModelFactory()
     override fun productDetailsViewModelFactory() = featureContainer.productDetailsViewModelFactory()
     override fun cartViewModelFactory() = featureContainer.cartViewModelFactory()
-    override fun onCartCheckoutRequested() = openCheckoutFeature()
+    override fun onCartCheckoutRequested(items: List<CartItem>) = openCheckoutFeature(items)
     override fun wishlistViewModelFactory() = featureContainer.wishlistViewModelFactory()
     override fun ordersViewModelFactory() = featureContainer.ordersViewModelFactory()
     override fun checkoutViewModelFactory() = featureContainer.checkoutViewModelFactory()
@@ -1671,18 +1672,28 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private fun couponDiscount(code:String, sub:Double, c:JSONObject):Double { var d=if(c.optString("type")=="percent") (sub*c.optDouble("value")/100.0).roundToInt().toDouble() else c.optDouble("value"); if(c.has("max_discount")&&!c.isNull("max_discount")) d=minOf(d,c.optDouble("max_discount")); return d.coerceIn(0.0,sub) }
     private fun totals():Triple<Double,Double,Double> { val sub=subtotal(); val discount=if(appliedCoupon.isBlank())0.0 else discountPreview; val after=(sub-discount).coerceAtLeast(0.0); val free=settings.optDouble("free_delivery_threshold",0.0)>0&&after>=settings.optDouble("free_delivery_threshold",0.0); val delivery=if(free)0.0 else settings.optDouble(if(currentZone=="in")"del_in" else "del_out",if(currentZone=="in")60.0 else 120.0); val tax=(after*settings.optDouble("tax",0.0)/100.0).roundToInt().toDouble(); return Triple(delivery,tax,after+delivery+tax) }
 
-    private fun openCheckoutFeature() {
+    private fun openCheckoutFeature(cartItems: List<CartItem>? = null) {
         val lines = JSONArray().apply {
-            cart.values.forEach { line ->
-                put(
-                    JSONObject()
+            if (cartItems != null) {
+                cartItems.forEach { item ->
+                    put(JSONObject()
+                        .put("id", item.product.id)
+                        .put("title", item.product.title)
+                        .put("price", item.product.price)
+                        .put("qty", item.quantity)
+                        .put("size", item.size)
+                        .put("color", item.color))
+                }
+            } else {
+                cart.values.forEach { line ->
+                    put(JSONObject()
                         .put("id", line.product.optString("id"))
                         .put("title", line.product.optString("title"))
                         .put("price", line.product.optDouble("price"))
                         .put("qty", line.qty)
                         .put("size", line.size)
-                        .put("color", line.color)
-                )
+                        .put("color", line.color))
+                }
             }
         }
         val fragment = CheckoutFragment().apply {
