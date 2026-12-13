@@ -480,18 +480,26 @@
             android:visibility="gone" />
     </FrameLayout>
 
-    <!-- Bottom navigation -->
-    <LinearLayout
+    <!-- Floating sculpted wave bottom navigation -->
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:orientation="horizontal"
-        android:background="@color/surface"
-        android:elevation="10dp"
-        android:gravity="center"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp">
+        android:layout_height="78dp"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="8dp"
+        android:layout_marginBottom="3dp"
+        android:background="@drawable/bg_bottom_nav_wave"
+        android:elevation="14dp"
+        android:clipToOutline="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:paddingTop="13dp"
+            android:paddingBottom="3dp">
 
         <TextView
             android:id="@+id/navHome"
@@ -558,6 +566,6 @@
             android:drawableTop="@drawable/ic_nav_profile"
             android:drawablePadding="2dp" android:background="?attr/selectableItemBackgroundBorderless"
             />
-    </LinearLayout>
-
+        </LinearLayout>
+    </FrameLayout>
 </LinearLayout>
