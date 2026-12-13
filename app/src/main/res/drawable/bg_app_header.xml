@@ -1,11 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <gradient android:angle="0" android:startColor="#07172F"
-                android:centerColor="#102B50" android:endColor="#0A2142"
-                android:type="linear" />
-        </shape>
-    </item>
-    <item android:drawable="@drawable/header_wave_overlay" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="360dp"
+    android:height="76dp"
+    android:viewportWidth="360"
+    android:viewportHeight="76">
+
+    <!-- The outer path creates a real asymmetric wave silhouette. -->
+    <path
+        android:fillColor="#0A1D38"
+        android:pathData="M0,0 H360 V39 C331,43 306,45 280,40 C226,30 202,58 151,49 C99,40 57,61 0,46 Z" />
+
+    <!-- Aurora gradient-like color fields, kept static for low-RAM devices. -->
+    <path
+        android:fillColor="#102F59"
+        android:fillAlpha="0.96"
+        android:pathData="M0,0 H360 V39 C331,43 306,45 280,40 C226,30 202,58 151,49 C99,40 57,61 0,46 Z" />
+
+    <path
+        android:fillColor="#1C4778"
+        android:fillAlpha="0.82"
+        android:pathData="M0,32 C48,43 91,22 148,32 C204,42 251,27 305,33 C328,35 347,35 360,33 L360,39 C331,43 306,45 280,40 C226,30 202,58 151,49 C99,40 57,61 0,46 Z" />
+
+    <path
+        android:fillColor="#3B79A8"
+        android:fillAlpha="0.38"
+        android:pathData="M0,27 C59,40 108,19 164,26 C224,34 277,20 360,25 L360,29 C281,24 224,39 164,30 C108,23 59,44 0,31 Z" />
+
+    <!-- Fine champagne-gold signature curve. -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#D8BC7A"
+        android:strokeAlpha="0.82"
+        android:strokeWidth="0.9"
+        android:pathData="M0,34 C48,46 91,23 145,33 C204,45 247,27 295,32 C323,34 344,30 360,27" />
+
+    <!-- Quiet orbital arc detail. -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#8FC5E8"
+        android:strokeAlpha="0.25"
+        android:strokeWidth="0.7"
+        android:pathData="M245,8 C282,20 318,17 360,5" />
+</vector>
