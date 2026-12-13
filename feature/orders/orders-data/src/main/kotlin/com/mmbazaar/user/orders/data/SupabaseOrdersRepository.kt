@@ -4,8 +4,11 @@ import com.mmbazaar.user.core.network.Supabase
 import com.mmbazaar.user.orders.OrderDetails
 import com.mmbazaar.user.orders.OrderSummary
 import com.mmbazaar.user.orders.OrderTrackingEvent
+import com.mmbazaar.user.orders.PhoneTrackedOrder
+import com.mmbazaar.user.orders.TrackedOrderItem
 import com.mmbazaar.user.orders.OrdersRepository
 import org.json.JSONObject
+import org.json.JSONArray
 
 /** Reads only the authenticated, row-level-security-safe order RPC used by the legacy customer app. */
 class SupabaseOrdersRepository(private val supabase: Supabase) : OrdersRepository {
@@ -34,6 +37,31 @@ class SupabaseOrdersRepository(private val supabase: Supabase) : OrdersRepositor
             JSONObject()
                 .put("p_order_id", orderId)
                 .put("p_access_token", guestAccessToken ?: JSONObject.NULL)
+        )
+    }
+
+    override suspend fun trackByPhoneAndCode(phone: String, orderCode: String): PhoneTrackedOrder? {
+        val rows = JSONArray(
+            supabase.rpc(
+                "track_order_by_phone_and_code",
+                JSONObject().put("p_phone", phone).put("p_order_code", orderCode)
+            )
+        )
+        val row = rows.optJSONObject(0) ?: return null
+        val items = row.optJSONArray("items") ?: JSONArray()
+        val courier = row.optJSONObject("courier_info")
+        return PhoneTrackedOrder(
+            id = row.optString("id"),
+            status = row.optString("status"),
+            createdAt = row.optString("created_at"),
+            totalAmount = row.optDouble("total_amount"),
+            items = (0 until items.length()).mapNotNull { index ->
+                items.optJSONObject(index)?.let { item ->
+                    TrackedOrderItem(item.optString("title", "পণ্য"), item.optInt("qty", 1))
+                }
+            },
+            courierService = courier?.optString("service")?.takeIf(String::isNotBlank),
+            trackingId = courier?.optString("trackingId")?.takeIf(String::isNotBlank)
         )
     }
 
