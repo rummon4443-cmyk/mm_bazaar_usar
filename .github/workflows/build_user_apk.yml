@@ -3,7 +3,7 @@ name: Build MM Bazaar User APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, work/user-feature-isolation-foundation]
+    branches: [main]
   pull_request:
 
 concurrency:
@@ -23,7 +23,7 @@ jobs:
         with:
           gradle-version: '8.10.2'
       - name: Build Debug APK
-        run: gradle test verifyFeatureIsolation assembleDebug
+        run: gradle --max-workers=2 test verifyFeatureIsolation assembleDebug
       - name: Name APK
         run: |
           mkdir -p release
