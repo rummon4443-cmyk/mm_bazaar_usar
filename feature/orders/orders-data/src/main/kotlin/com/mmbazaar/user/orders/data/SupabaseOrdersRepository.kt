@@ -1,0 +1,59 @@
+package com.mmbazaar.user.orders.data
+
+import com.mmbazaar.user.core.network.Supabase
+import com.mmbazaar.user.orders.OrderDetails
+import com.mmbazaar.user.orders.OrderSummary
+import com.mmbazaar.user.orders.OrderTrackingEvent
+import com.mmbazaar.user.orders.OrdersRepository
+import org.json.JSONObject
+
+/** Reads only the authenticated, row-level-security-safe order RPC used by the legacy customer app. */
+class SupabaseOrdersRepository(private val supabase: Supabase) : OrdersRepository {
+    override suspend fun getOrders(): List<OrderSummary> {
+        if (supabase.userId.isNullOrBlank()) return emptyList()
+        val rows = supabase.selectAll("rpc/get_my_orders_safe", "select=*")
+        return (0 until rows.length()).mapNotNull { index ->
+            val row = rows.optJSONObject(index) ?: return@mapNotNull null
+            val id = row.optString("id")
+            if (id.isBlank()) return@mapNotNull null
+            val items = row.optJSONArray("items")
+            OrderSummary(
+                id = id,
+                orderNumber = row.optString("order_code").ifBlank { id.take(8) },
+                status = row.optString("status", "unknown"),
+                total = row.optDouble("total_amount"),
+                createdAt = row.optString("created_at"),
+                itemCount = items?.length() ?: 0
+            )
+        }
+    }
+
+    override suspend fun getOrder(orderId: String): OrderDetails? {
+        val rows = supabase.selectAll("rpc/get_my_orders_safe", "select=*")
+        for (index in 0 until rows.length()) {
+            val row = rows.optJSONObject(index) ?: continue
+            if (row.optString("id") != orderId) continue
+            val summary = OrderSummary(
+                id = orderId,
+                orderNumber = row.optString("order_code").ifBlank { orderId.take(8) },
+                status = row.optString("status", "unknown"),
+                total = row.optDouble("total_amount"),
+                createdAt = row.optString("created_at"),
+                itemCount = row.optJSONArray("items")?.length() ?: 0
+            )
+            val courier = row.optJSONObject("courier_info") ?: JSONObject()
+            val trackingId = courier.optString("trackingId")
+            val events = if (summary.status.isBlank()) emptyList() else listOf(
+                OrderTrackingEvent(summary.status, courier.optString("service").takeIf(String::isNotBlank), row.optString("updated_at").takeIf(String::isNotBlank))
+            )
+            return OrderDetails(
+                summary = summary,
+                deliveryAddress = row.optString("address").takeIf(String::isNotBlank),
+                paymentMethod = row.optString("payment_method").takeIf(String::isNotBlank),
+                customerNote = row.optString("notes").takeIf(String::isNotBlank),
+                trackingEvents = events + if (trackingId.isNotBlank()) listOf(OrderTrackingEvent("tracking", trackingId, null)) else emptyList()
+            )
+        }
+        return null
+    }
+}
