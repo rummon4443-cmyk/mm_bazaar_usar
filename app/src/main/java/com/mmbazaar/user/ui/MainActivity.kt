@@ -357,7 +357,21 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         b.navCart.scaleY = 1f
     }
 
+    private fun clearHostedFragments() {
+        while (supportFragmentManager.backStackEntryCount > 0) {
+            supportFragmentManager.popBackStackImmediate()
+        }
+        val hosted = supportFragmentManager.fragments.toList()
+        if (hosted.isNotEmpty()) {
+            runCatching {
+                supportFragmentManager.beginTransaction().apply { hosted.forEach(::remove) }
+                    .commitNowAllowingStateLoss()
+            }
+        }
+    }
+
     private fun showMainScreen(view: View, tab: String) {
+        clearHostedFragments()
         b.swipeRefresh.isRefreshing = false
         b.swipeRefresh.isEnabled = false
         b.swipeRefresh.visibility = View.GONE
@@ -377,6 +391,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
 
     private fun showHomeTab() {
+        clearHostedFragments()
         b.pageHost.removeAllViews()
         b.pageHost.visibility = View.GONE
         b.swipeRefresh.visibility = View.VISIBLE
@@ -1680,6 +1695,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private fun totals():Triple<Double,Double,Double> { val sub=subtotal(); val discount=if(appliedCoupon.isBlank())0.0 else discountPreview; val after=(sub-discount).coerceAtLeast(0.0); val free=settings.optDouble("free_delivery_threshold",0.0)>0&&after>=settings.optDouble("free_delivery_threshold",0.0); val delivery=if(free)0.0 else settings.optDouble(if(currentZone=="in")"del_in" else "del_out",if(currentZone=="in")60.0 else 120.0); val tax=(after*settings.optDouble("tax",0.0)/100.0).roundToInt().toDouble(); return Triple(delivery,tax,after+delivery+tax) }
 
     private fun openCheckoutFeature(cartItems: List<CartItem>? = null) {
+        clearHostedFragments()
         val lines = JSONArray().apply {
             if (cartItems != null) {
                 cartItems.forEach { item ->
