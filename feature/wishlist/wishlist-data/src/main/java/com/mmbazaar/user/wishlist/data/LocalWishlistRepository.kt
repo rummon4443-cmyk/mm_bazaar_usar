@@ -9,7 +9,7 @@ class LocalWishlistRepository(context: Context) : WishlistRepository {
     private val preferences = UserPreferencesStore(context)
 
     override suspend fun getProductIds(): Set<String> {
-        val array = runCatching { JSONArray(preferences.getString(WISHLIST_KEY, "[]")) }
+        val array = runCatching { JSONArray(preferences.getString(WISHLIST_KEY, "[]") ?: "[]") }
             .getOrDefault(JSONArray())
         return buildSet {
             for (index in 0 until array.length()) {

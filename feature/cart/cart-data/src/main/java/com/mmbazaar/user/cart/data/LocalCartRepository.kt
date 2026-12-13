@@ -12,7 +12,7 @@ class LocalCartRepository(context: Context) : CartRepository {
     private val preferences = UserPreferencesStore(context)
 
     override suspend fun getItems(): List<CartItem> {
-        val rows = runCatching { JSONArray(preferences.getString(CART_KEY, "[]")) }.getOrDefault(JSONArray())
+        val rows = runCatching { JSONArray(preferences.getString(CART_KEY, "[]") ?: "[]") }.getOrDefault(JSONArray())
         return buildList {
             for (index in 0 until rows.length()) {
                 val row = rows.optJSONObject(index) ?: continue

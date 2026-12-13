@@ -37,6 +37,7 @@ import com.mmbazaar.user.R
 import com.mmbazaar.user.catalog.CatalogFilterPolicy
 import com.mmbazaar.user.catalog.CatalogProduct
 import com.mmbazaar.user.core.network.Supabase
+import com.mmbazaar.user.di.UserFeatureContainer
 import com.mmbazaar.user.core.network.StoreRealtime
 import com.mmbazaar.user.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +56,7 @@ class MainActivity : AppCompatActivity() {
     companion object { private const val VOICE_SEARCH_REQUEST = 731 }
     private lateinit var b: ActivityMainBinding
     private lateinit var api: Supabase
+    private lateinit var featureContainer: UserFeatureContainer
     private val products = mutableListOf<JSONObject>()
     private val categories = mutableListOf<JSONObject>()
     private val banners = mutableListOf<JSONObject>()
@@ -160,7 +162,9 @@ class MainActivity : AppCompatActivity() {
         }
         ViewCompat.requestApplyInsets(b.root)
         createChatNotificationChannel()
-        api = Supabase(this); restoreLocal()
+        featureContainer = UserFeatureContainer(this)
+        api = featureContainer.supabase
+        restoreLocal()
         productAdapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
         categoryAdapter = CategoryAdapter(mutableListOf(), ::filterCategory)
         flashAdapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
