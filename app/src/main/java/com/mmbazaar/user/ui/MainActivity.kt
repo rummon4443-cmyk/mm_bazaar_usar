@@ -36,7 +36,9 @@ import coil.load
 import com.mmbazaar.user.R
 import com.mmbazaar.user.data.Supabase
 import com.mmbazaar.user.databinding.ActivityMainBinding
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
@@ -63,7 +65,7 @@ class MainActivity : AppCompatActivity() {
     private var maxPrice = Double.MAX_VALUE
     private var onlyInStock = false
     private var sortMode = "newest"
-    private val productPageSize = 20
+    private val productPageSize = 100
     private val guestOrderIds = mutableListOf<String>()
     private val guestOrderTokens = mutableMapOf<String, String>()
     private var userData = JSONObject()
@@ -119,7 +121,7 @@ class MainActivity : AppCompatActivity() {
         listOf("ব্যায়াম", "ব্যায়াম", "স্বাস্থ্য", "ফিটনেস", "health", "fitness", "gym")
     )
     private val flashTicker = object : Runnable { override fun run() { updateFlashCountdown(); if (!isFinishing) flashHandler.postDelayed(this, 1000L) } }
-    private val refreshFallback = object : Runnable { override fun run() { if (!isFinishing) { loadStore(); refreshHandler.postDelayed(this, 60_000L) } } }
+    private val refreshFallback = object : Runnable { override fun run() { if (!isFinishing) { loadStore(); refreshHandler.postDelayed(this, 300_000L) } } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val dark = getSharedPreferences("mmb_user_local", MODE_PRIVATE).getBoolean("dark_mode", false); AppCompatDelegate.setDefaultNightMode(if (dark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
@@ -163,17 +165,21 @@ class MainActivity : AppCompatActivity() {
         productAdapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
         categoryAdapter = CategoryAdapter(mutableListOf(), ::filterCategory)
         flashAdapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
-        b.rvFlash.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false); b.rvFlash.adapter = flashAdapter
-        b.rvProducts.layoutManager = GridLayoutManager(this, 2); b.rvProducts.adapter = productAdapter
-        b.rvCategories.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false); b.rvCategories.adapter = categoryAdapter
+        b.rvFlash.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        b.rvFlash.setHasFixedSize(true); b.rvFlash.setItemViewCacheSize(3); b.rvFlash.adapter = flashAdapter
+        b.rvProducts.layoutManager = GridLayoutManager(this, 2)
+        b.rvProducts.setHasFixedSize(true); b.rvProducts.setItemViewCacheSize(2); b.rvProducts.itemAnimator = null; b.rvProducts.adapter = productAdapter
+        b.rvCategories.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        b.rvCategories.setHasFixedSize(true); b.rvCategories.setItemViewCacheSize(3); b.rvCategories.adapter = categoryAdapter
         b.swipeRefresh.setOnRefreshListener { loadStore() }
         b.btnHomeMore.setIconResource(R.drawable.ic_action_more_products)
         b.btnHomeMore.iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
         b.btnFilter.setIconResource(R.drawable.ic_action_filter)
         b.btnFilter.iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
         b.btnHomeMore.setOnClickListener {
-            homeShownCount = (homeShownCount + 20).coerceAtMost(homeFilteredProducts.size)
-            productAdapter.replace(homeFilteredProducts.take(homeShownCount))
+            val nextCount = (homeShownCount + 100).coerceAtMost(homeFilteredProducts.size)
+            productAdapter.append(homeFilteredProducts.subList(homeShownCount, nextCount))
+            homeShownCount = nextCount
             b.btnHomeMore.visibility = if (homeShownCount < homeFilteredProducts.size) View.VISIBLE else View.GONE
             b.btnHomeMore.text = "আরও পণ্য দেখুন (${(homeFilteredProducts.size - homeShownCount).coerceAtLeast(0)} বাকি)"
         }
@@ -316,7 +322,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         startRealtime()
         refreshHandler.removeCallbacks(refreshFallback)
-        refreshHandler.postDelayed(refreshFallback, 60_000L)
+        refreshHandler.postDelayed(refreshFallback, 300_000L)
         flashHandler.removeCallbacks(flashTicker)
         flashHandler.post(flashTicker)
         bannerSlideHandler.removeCallbacks(bannerSlideRunnable)
@@ -765,45 +771,67 @@ class MainActivity : AppCompatActivity() {
     private fun String.normalizeNfc(): String = java.text.Normalizer.normalize(this, java.text.Normalizer.Form.NFC)
 
     private fun applyFilter() {
-        val q=b.etSearch.text?.toString()?.trim().orEmpty()
-        val tokens=smartSearchTokens(q)
+        val q = b.etSearch.text?.toString()?.trim().orEmpty()
+        val tokens = smartSearchTokens(q)
         val requestVersion = ++searchRequestVersion
+        val productSnapshot = products.toList()
+        val categorySnapshot = categories.toList()
+        val selectedCategory = categoryFilter
+        val selectedMinPrice = minPrice
+        val selectedMaxPrice = maxPrice
+        val stockOnly = onlyInStock
+        val selectedSort = sortMode
         lifecycleScope.launch {
             val rankedIds = if (q.isNotBlank()) runCatching {
                 val args = JSONObject()
                     .put("p_query", q)
                     .put("p_limit", 500)
                     .put("p_offset", 0)
-                    .put("p_category_id", if (categoryFilter == "all") JSONObject.NULL else categoryFilter)
-                    .put("p_min_price", if (minPrice > 0) minPrice else JSONObject.NULL)
-                    .put("p_max_price", if (maxPrice < Double.MAX_VALUE) maxPrice else JSONObject.NULL)
-                    .put("p_in_stock_only", onlyInStock)
+                    .put("p_category_id", if (selectedCategory == "all") JSONObject.NULL else selectedCategory)
+                    .put("p_min_price", if (selectedMinPrice > 0) selectedMinPrice else JSONObject.NULL)
+                    .put("p_max_price", if (selectedMaxPrice < Double.MAX_VALUE) selectedMaxPrice else JSONObject.NULL)
+                    .put("p_in_stock_only", stockOnly)
                 val rows = JSONArray(api.rpc("mmb_search_products", args))
                 (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.optString("product_id")?.takeIf(String::isNotBlank) }
             }.getOrNull() else null
             if (requestVersion != searchRequestVersion || isFinishing) return@launch
-            val byId = products.associateBy { it.optString("id") }
-            val ranked = rankedIds?.mapNotNull { byId[it] }
-            val source = ranked ?: products.filter { p ->
-                val cat=categories.firstOrNull { it.optString("id")==p.optString("category_id") }?.optString("name").orEmpty()
-                val haystack=listOf(p.optString("title"),p.optString("brand"),p.optString("description"),cat,p.optString("price")).joinToString(" ").lowercase(Locale.ROOT).normalizeNfc()
-                tokens.isEmpty() || tokens.any { haystack.contains(it) }
+            val list = withContext(Dispatchers.Default) {
+                val byId = productSnapshot.associateBy { it.optString("id") }
+                val ranked = rankedIds?.mapNotNull { byId[it] }
+                val source = ranked ?: productSnapshot.filter { product ->
+                    val categoryName = categorySnapshot.firstOrNull { it.optString("id") == product.optString("category_id") }?.optString("name").orEmpty()
+                    val haystack = listOf(product.optString("title"), product.optString("brand"), product.optString("description"), categoryName, product.optString("price")).joinToString(" ").lowercase(Locale.ROOT).normalizeNfc()
+                    tokens.isEmpty() || tokens.any { haystack.contains(it) }
+                }
+                val filtered = source.filter { product ->
+                    val price = product.optDouble("price")
+                    (selectedCategory == "all" || product.optString("category_id") == selectedCategory) &&
+                        price >= selectedMinPrice && price <= selectedMaxPrice &&
+                        (!stockOnly || availableStock(product, "", "") > 0)
+                }.toMutableList()
+                if (ranked == null) {
+                    when (selectedSort) {
+                        "price_asc" -> filtered.sortBy { it.optDouble("price") }
+                        "price_desc" -> filtered.sortByDescending { it.optDouble("price") }
+                        else -> filtered.sortByDescending { it.optString("created_at") }
+                    }
+                } else {
+                    when (selectedSort) {
+                        "price_asc" -> filtered.sortBy { it.optDouble("price") }
+                        "price_desc" -> filtered.sortByDescending { it.optDouble("price") }
+                    }
+                }
+                filtered
             }
-            val list=source.filter { p ->
-                val price=p.optDouble("price")
-                (categoryFilter=="all" || p.optString("category_id")==categoryFilter) &&
-                    price>=minPrice && price<=maxPrice && (!onlyInStock || availableStock(p,"","")>0)
-            }.toMutableList()
-            if (ranked == null) when(sortMode){"price_asc"->list.sortBy{it.optDouble("price")};"price_desc"->list.sortByDescending{it.optDouble("price")};else->list.sortByDescending{it.optString("created_at")}}
-            else when(sortMode){"price_asc"->list.sortBy{it.optDouble("price")};"price_desc"->list.sortByDescending{it.optDouble("price")}}
+            if (requestVersion != searchRequestVersion || isFinishing) return@launch
             homeFilteredProducts = list
             homeShownCount = minOf(20, list.size)
             productAdapter.replace(list.take(homeShownCount))
             b.btnHomeMore.visibility = if (list.size > homeShownCount) View.VISIBLE else View.GONE
             b.btnHomeMore.text = "আরও পণ্য দেখুন (${(list.size - homeShownCount).coerceAtLeast(0)} বাকি)"
-            b.tvProductCount.text="${list.size} টি পণ্য"
+            b.tvProductCount.text = "${list.size} টি পণ্য"
             b.tvEmpty.text = "কোনো পণ্য পাওয়া যায়নি"
-            b.tvEmpty.visibility=if(list.isEmpty()) View.VISIBLE else View.GONE
+            b.tvEmpty.visibility = if (list.isEmpty()) View.VISIBLE else View.GONE
         }
     }
 
@@ -832,9 +860,8 @@ class MainActivity : AppCompatActivity() {
         val search = EditText(this).apply { hint = "পণ্য, ব্র্যান্ড বা ক্যাটাগরি খুঁজুন"; isSingleLine = true; textSize = 14f; setPadding(dp(14), 0, dp(14), 0); setTextColor(getColor(R.color.text_main)); background = getDrawable(R.drawable.bg_form_field) }
         val searchBox = LinearLayout(this).apply { setPadding(dp(16), dp(10), dp(16), dp(8)); addView(search, LinearLayout.LayoutParams(-1, dp(48))); setBackgroundColor(getColor(R.color.surface)) }
         page.addView(searchBox)
-        val scroll = ScrollView(this).apply { isFillViewport = true }
-        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(28)) }
-        scroll.addView(body); page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(12)) }
+        page.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
         fun title(text: String) = TextView(this).apply { this.text = text; textSize = 17f; setTypeface(typeface, 1); setTextColor(getColor(R.color.text_main)) }
         body.addView(title("ক্যাটাগরি অনুযায়ী কেনাকাটা"))
         body.addView(TextView(this).apply { text = "জনপ্রিয় বিভাগ থেকে দ্রুত পণ্য বেছে নিন"; textSize = 12f; setTextColor(getColor(R.color.text_secondary)); setPadding(0, dp(4), 0, dp(12)) })
@@ -846,10 +873,18 @@ class MainActivity : AppCompatActivity() {
         header.addView(title("সব পণ্য"), LinearLayout.LayoutParams(0, -2, 1f))
         val filter = TextView(this).apply { text = "ফিল্টার / সাজান"; textSize = 12f; setTextColor(getColor(R.color.gold_dark)); setPadding(dp(12), dp(9), dp(12), dp(9)); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_action_filter, 0, 0, 0); compoundDrawablePadding = dp(6); background = android.graphics.drawable.GradientDrawable().apply { setColor(getColor(R.color.surface)); cornerRadius = dp(12).toFloat(); setStroke(dp(1), getColor(R.color.border)) } }
         header.addView(filter); body.addView(header); body.addView(count)
-        val grid = WrapContentRecyclerView(this).apply { layoutManager = GridLayoutManager(this@MainActivity, 2); isNestedScrollingEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER }
+        val grid = RecyclerView(this).apply {
+            layoutManager = GridLayoutManager(this@MainActivity, 2)
+            setHasFixedSize(true)
+            setItemViewCacheSize(2)
+            itemAnimator = null
+            overScrollMode = View.OVER_SCROLL_NEVER
+        }
         val catalogProductAdapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
-        grid.adapter = catalogProductAdapter; body.addView(grid)
-        val more = android.widget.Button(this).apply { text = "আরও পণ্য দেখুন"; styleActionButton(this, true); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_action_more_products, 0, 0, 0); compoundDrawablePadding = dp(7) }; body.addView(more)
+        grid.adapter = catalogProductAdapter
+        body.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
+        val more = android.widget.Button(this).apply { text = "আরও পণ্য দেখুন"; styleActionButton(this, true); setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_action_more_products, 0, 0, 0); compoundDrawablePadding = dp(7) }
+        body.addView(more, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
         var query = ""; var rows: List<JSONObject> = emptyList(); var shown = productPageSize
         fun refresh() {
             categoryRow.removeAllViews()
@@ -869,7 +904,13 @@ class MainActivity : AppCompatActivity() {
             more.visibility = if (rows.size > shown) View.VISIBLE else View.GONE; more.text = "আরও পণ্য দেখুন  (" + (rows.size - shown).coerceAtLeast(0) + " বাকি)"
         }
         search.addTextChangedListener(object : android.text.TextWatcher { override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}; override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { query = s?.toString().orEmpty(); refresh() }; override fun afterTextChanged(s: android.text.Editable?) {} })
-        more.setOnClickListener { shown = (shown + productPageSize).coerceAtMost(rows.size); catalogProductAdapter.replace(rows.take(shown)); more.visibility = if (shown < rows.size) View.VISIBLE else View.GONE; more.text = "আরও পণ্য দেখুন  (" + (rows.size - shown).coerceAtLeast(0) + " বাকি)" }
+        more.setOnClickListener {
+            val nextShown = (shown + productPageSize).coerceAtMost(rows.size)
+            catalogProductAdapter.append(rows.subList(shown, nextShown))
+            shown = nextShown
+            more.visibility = if (shown < rows.size) View.VISIBLE else View.GONE
+            more.text = "আরও পণ্য দেখুন  (" + (rows.size - shown).coerceAtLeast(0) + " বাকি)"
+        }
         filter.setOnClickListener {
             val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0) }
             val min = EditText(this).apply { hint = "সর্বনিম্ন দাম (৳)"; inputType = InputType.TYPE_CLASS_NUMBER; setText(if (minPrice > 0) minPrice.toInt().toString() else ""); styleFormField(this) }
