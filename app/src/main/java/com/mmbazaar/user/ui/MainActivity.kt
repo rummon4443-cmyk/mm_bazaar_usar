@@ -492,9 +492,15 @@ class MainActivity : AppCompatActivity() {
                                 bannerIndex = (bannerIndex + (if (delta < 0) 1 else -1) + banners.size) % banners.size
                                 showCurrentBanner()
                             } else {
-                                val url = banners.getOrNull(bannerIndex)?.optString("link_url").orEmpty()
-                                if (url.startsWith("http")) runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-                                    .onFailure { toast("ব্যানারের লিংক খোলা যায়নি") }
+                                val url = banners.getOrNull(bannerIndex)?.optString("link_url").orEmpty().trim()
+                                when {
+                                    url.startsWith("http://") || url.startsWith("https://") ->
+                                        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                                            .onFailure { toast("ব্যানারের লিংক খোলা যায়নি") }
+                                    url.startsWith("mmbazaar://catalog") -> showCategoryPage()
+                                    url.startsWith("mmbazaar://home") -> showHomeTab()
+                                    else -> showCategoryPage()
+                                }
                             }
                             true
                         }
