@@ -163,8 +163,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         }
 
     override fun onWishlistProductSelected(productId: String) {
-        products.firstOrNull { it.optString("id") == productId }?.let(::showProduct)
-            ?: toast("পণ্যটি খুঁজে পাওয়া যায়নি")
+        openProductById(productId)
     }
 
     override fun onWishlistItemRemoved(productId: String) {
