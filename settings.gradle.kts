@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "MMBazaarUser"
-include(":app")
+include(":app", ":feature:catalog-domain")

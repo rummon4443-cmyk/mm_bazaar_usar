@@ -34,6 +34,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.mmbazaar.user.R
+import com.mmbazaar.user.catalog.CatalogFilterPolicy
+import com.mmbazaar.user.catalog.CatalogProduct
 import com.mmbazaar.user.data.Supabase
 import com.mmbazaar.user.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
@@ -111,24 +113,6 @@ class MainActivity : AppCompatActivity() {
     private val flashHandler = Handler(Looper.getMainLooper())
     private var pendingSearchSave: Runnable? = null
     private var searchRequestVersion = 0
-    private val smartSearchSynonyms = listOf(
-        listOf("ঘড়ি", "ঘড়ি", "watch", "watches", "smartwatch", "clock", "timepiece"),
-        listOf("জুতা", "স্যান্ডেল", "স্নিকার", "shoe", "shoes", "sandal", "sandals", "sneaker", "footwear", "boot", "loafer"),
-        listOf("চশমা", "সানগ্লাস", "glass", "glasses", "sunglass", "sunglasses", "eyewear"),
-        listOf("পারফিউম", "সুগন্ধি", "আতর", "বডি স্প্রে", "perfume", "perfumes", "fragrance", "attar", "spray", "cologne"),
-        listOf("ব্যাগ", "মানিব্যাগ", "পার্স", "ব্যাকপ্যাক", "bag", "bags", "purse", "backpack", "wallet", "handbag"),
-        listOf("জামা", "শার্ট", "টিশার্ট", "টি-শার্ট", "গেঞ্জি", "প্যান্ট", "পাঞ্জাবি", "shirt", "t-shirt", "tshirt", "polo", "pant", "pants", "panjabi", "jeans", "men", "mens"),
-        listOf("শাড়ি", "শাড়ী", "শাড়ি", "থ্রি পিস", "বোরকা", "হিজাব", "কুর্তি", "মহিলা", "মেয়ে", "মেয়ে", "women", "womens", "lady", "ladies", "saree", "kurti", "borka", "hijab", "dress"),
-        listOf("বিউটি", "ক্রিম", "ত্বক", "মেকআপ", "লিপস্টিক", "ফেসওয়াশ", "beauty", "skin", "skincare", "cream", "serum", "cosmetic", "cosmetics", "makeup", "facewash"),
-        listOf("গয়না", "গয়না", "গহনা", "আংটি", "চুড়ি", "চুরি", "নেকলেস", "jewel", "jewelry", "jewellery", "gold", "ring", "necklace", "bangle", "earring"),
-        listOf("মোবাইল", "ফোন", "ইলেকট্রনিক্স", "হেডফোন", "এয়ারবাড", "চার্জার", "mobile", "phone", "electronic", "electronics", "gadget", "gadgets", "headphone", "earbuds", "airpods", "charger", "speaker"),
-        listOf("খেলনা", "বাচ্চা", "toy", "toys", "kid", "kids", "baby"),
-        listOf("খাতা", "বই", "কলম", "স্টেশনারি", "stationery", "book", "books", "pen", "notebook"),
-        listOf("রান্না", "কিচেন", "বোতল", "ফ্লাস্ক", "kitchen", "cook", "cookware", "utensil", "bottle", "flask", "blender"),
-        listOf("ঘর", "হোম", "লাইট", "ল্যাম্প", "চাদর", "home", "living", "decor", "furniture", "lamp", "bedsheet"),
-        listOf("খাবার", "ফুড", "গ্রোসারি", "food", "grocery", "snack", "honey", "tea"),
-        listOf("ব্যায়াম", "ব্যায়াম", "স্বাস্থ্য", "ফিটনেস", "health", "fitness", "gym")
-    )
     private val flashTicker = object : Runnable { override fun run() { updateFlashCountdown(); if (!isFinishing) flashHandler.postDelayed(this, 1000L) } }
     private val refreshFallback = object : Runnable { override fun run() { if (!isFinishing) { loadStore(); refreshHandler.postDelayed(this, 300_000L) } } }
 
@@ -946,22 +930,8 @@ class MainActivity : AppCompatActivity() {
         return root
     }
 
-    private fun smartSearchTokens(raw: String): List<String> {
-        val normalized = raw.lowercase(Locale.ROOT).trim().normalizeNfc()
-        if (normalized.isBlank()) return emptyList()
-        val tokens = linkedSetOf(normalized)
-        smartSearchSynonyms.forEach { group ->
-            val normalizedGroup = group.map { it.normalizeNfc() }
-            if (normalizedGroup.any { it.contains(normalized) || (normalized.length >= 2 && normalized.contains(it)) }) tokens.addAll(normalizedGroup)
-        }
-        return tokens.toList()
-    }
-
-    private fun String.normalizeNfc(): String = java.text.Normalizer.normalize(this, java.text.Normalizer.Form.NFC)
-
     private fun applyFilter(keepDisplayedCount: Boolean = false) {
         val q = b.etSearch.text?.toString()?.trim().orEmpty()
-        val tokens = smartSearchTokens(q)
         val requestVersion = ++searchRequestVersion
         val productSnapshot = products.toList()
         val categorySnapshot = categories.toList()
@@ -986,31 +956,32 @@ class MainActivity : AppCompatActivity() {
             if (requestVersion != searchRequestVersion || isFinishing) return@launch
             val list = withContext(Dispatchers.Default) {
                 val byId = productSnapshot.associateBy { it.optString("id") }
-                val ranked = rankedIds?.mapNotNull { byId[it] }
-                val source = ranked ?: productSnapshot.filter { product ->
-                    val categoryName = categorySnapshot.firstOrNull { it.optString("id") == product.optString("category_id") }?.optString("name").orEmpty()
-                    val haystack = listOf(product.optString("title"), product.optString("brand"), product.optString("description"), categoryName, product.optString("price")).joinToString(" ").lowercase(Locale.ROOT).normalizeNfc()
-                    tokens.isEmpty() || tokens.any { haystack.contains(it) }
+                val categoryNames = categorySnapshot.associate {
+                    it.optString("id") to it.optString("name")
                 }
-                val filtered = source.filter { product ->
-                    val price = product.optDouble("price")
-                    (selectedCategory == "all" || product.optString("category_id") == selectedCategory) &&
-                        price >= selectedMinPrice && price <= selectedMaxPrice &&
-                        (!stockOnly || availableStock(product, "", "") > 0)
-                }.toMutableList()
-                if (ranked == null) {
-                    when (selectedSort) {
-                        "price_asc" -> filtered.sortBy { it.optDouble("price") }
-                        "price_desc" -> filtered.sortByDescending { it.optDouble("price") }
-                        else -> filtered.sortByDescending { it.optString("created_at") }
-                    }
-                } else {
-                    when (selectedSort) {
-                        "price_asc" -> filtered.sortBy { it.optDouble("price") }
-                        "price_desc" -> filtered.sortByDescending { it.optDouble("price") }
-                    }
+                val catalog = productSnapshot.map { product ->
+                    CatalogProduct(
+                        id = product.optString("id"),
+                        title = product.optString("title"),
+                        brand = product.optString("brand"),
+                        description = product.optString("description"),
+                        categoryId = product.optString("category_id"),
+                        categoryName = categoryNames[product.optString("category_id")].orEmpty(),
+                        price = product.optDouble("price"),
+                        createdAt = product.optString("created_at"),
+                        availableStock = availableStock(product, "", "")
+                    )
                 }
-                filtered
+                CatalogFilterPolicy.filterProducts(
+                    products = catalog,
+                    query = q,
+                    categoryId = selectedCategory,
+                    minPrice = selectedMinPrice,
+                    maxPrice = selectedMaxPrice,
+                    stockOnly = stockOnly,
+                    sortMode = selectedSort,
+                    rankedIds = rankedIds
+                ).mapNotNull { byId[it.id] }
             }
             if (requestVersion != searchRequestVersion || isFinishing) return@launch
             homeFilteredProducts = list
