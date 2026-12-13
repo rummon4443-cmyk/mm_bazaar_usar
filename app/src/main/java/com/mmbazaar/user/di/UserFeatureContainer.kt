@@ -2,6 +2,7 @@ package com.mmbazaar.user.di
 
 import android.content.Context
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import com.mmbazaar.user.cart.AddCartItemUseCase
 import com.mmbazaar.user.cart.GetCartItemsUseCase
 import com.mmbazaar.user.cart.RemoveCartItemUseCase
@@ -53,4 +54,17 @@ class UserFeatureContainer(context: Context) {
         GetWishlistUseCase(wishlistRepository),
         ToggleWishlistUseCase(wishlistRepository)
     )
+
+    fun catalogViewModelFactory() = factory { createCatalogViewModel() }
+    fun productDetailsViewModelFactory() = factory { createProductDetailsViewModel() }
+    fun cartViewModelFactory() = factory { createCartViewModel() }
+    fun wishlistViewModelFactory() = factory { createWishlistViewModel() }
+
+    private fun <T : ViewModel> factory(create: () -> T): ViewModelProvider.Factory =
+        object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <VM : ViewModel> create(modelClass: Class<VM>): VM {
+                return create() as VM
+            }
+        }
 }

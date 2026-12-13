@@ -7,6 +7,7 @@ android {
     namespace = "com.mmbazaar.user.feature.cart.ui"
     compileSdk = 35
     defaultConfig { minSdk = 24 }
+    buildFeatures { viewBinding = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -15,10 +16,11 @@ android {
 }
 
 dependencies {
-    implementation(project(":feature:cart:cart-domain"))
     implementation(project(":core:core-design"))
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation(project(":feature:cart:cart-domain"))
 }

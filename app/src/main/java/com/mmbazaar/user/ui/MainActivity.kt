@@ -38,6 +38,10 @@ import com.mmbazaar.user.catalog.CatalogFilterPolicy
 import com.mmbazaar.user.catalog.CatalogProduct
 import com.mmbazaar.user.core.network.Supabase
 import com.mmbazaar.user.di.UserFeatureContainer
+import com.mmbazaar.user.catalog.ui.CatalogViewModelFactoryOwner
+import com.mmbazaar.user.productdetails.ui.ProductDetailsViewModelFactoryOwner
+import com.mmbazaar.user.cart.ui.CartViewModelFactoryOwner
+import com.mmbazaar.user.wishlist.ui.WishlistViewModelFactoryOwner
 import com.mmbazaar.user.core.network.StoreRealtime
 import com.mmbazaar.user.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +56,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Fully native Kotlin/XML customer UI. No WebView is used. */
-class MainActivity : AppCompatActivity() {
+class MainActivity : AppCompatActivity(), CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner {
     companion object { private const val VOICE_SEARCH_REQUEST = 731 }
     private lateinit var b: ActivityMainBinding
     private lateinit var api: Supabase
@@ -118,6 +122,11 @@ class MainActivity : AppCompatActivity() {
     private var searchRequestVersion = 0
     private val flashTicker = object : Runnable { override fun run() { updateFlashCountdown(); if (!isFinishing) flashHandler.postDelayed(this, 1000L) } }
     private val refreshFallback = object : Runnable { override fun run() { if (!isFinishing) { loadStore(); refreshHandler.postDelayed(this, 300_000L) } } }
+
+    override fun catalogViewModelFactory() = featureContainer.catalogViewModelFactory()
+    override fun productDetailsViewModelFactory() = featureContainer.productDetailsViewModelFactory()
+    override fun cartViewModelFactory() = featureContainer.cartViewModelFactory()
+    override fun wishlistViewModelFactory() = featureContainer.wishlistViewModelFactory()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val dark = getSharedPreferences("mmb_user_local", MODE_PRIVATE).getBoolean("dark_mode", false); AppCompatDelegate.setDefaultNightMode(if (dark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO)
