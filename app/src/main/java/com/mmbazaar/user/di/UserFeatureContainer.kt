@@ -19,6 +19,10 @@ import com.mmbazaar.user.catalog.GetCatalogProductsUseCase
 import com.mmbazaar.user.catalog.data.SupabaseCatalogRepository
 import com.mmbazaar.user.catalog.ui.CatalogViewModel
 import com.mmbazaar.user.core.network.Supabase
+import com.mmbazaar.user.checkout.GetCheckoutQuoteUseCase
+import com.mmbazaar.user.checkout.SubmitCheckoutUseCase
+import com.mmbazaar.user.checkout.data.SupabaseCheckoutRepository
+import com.mmbazaar.user.checkout.ui.CheckoutViewModel
 import com.mmbazaar.user.orders.GetOrderDetailsUseCase
 import com.mmbazaar.user.orders.GetOrdersUseCase
 import com.mmbazaar.user.orders.data.SupabaseOrdersRepository
@@ -46,6 +50,7 @@ class UserFeatureContainer(context: Context) {
     private val cartRepository = LocalCartRepository(appContext)
     private val wishlistRepository = LocalWishlistRepository(appContext)
     private val ordersRepository = SupabaseOrdersRepository(supabase)
+    private val checkoutRepository = SupabaseCheckoutRepository(supabase)
 
     fun createAuthViewModel() = AuthViewModel(
         SignInUseCase(authRepository), SignUpUseCase(authRepository),
@@ -67,6 +72,10 @@ class UserFeatureContainer(context: Context) {
         RemoveCartItemUseCase(cartRepository)
     )
 
+    fun createCheckoutViewModel() = CheckoutViewModel(
+        GetCheckoutQuoteUseCase(checkoutRepository), SubmitCheckoutUseCase(checkoutRepository)
+    )
+
     fun createOrdersViewModel() = OrdersViewModel(
         GetOrdersUseCase(ordersRepository), GetOrderDetailsUseCase(ordersRepository)
     )
@@ -82,6 +91,7 @@ class UserFeatureContainer(context: Context) {
     fun cartViewModelFactory() = factory { createCartViewModel() }
     fun wishlistViewModelFactory() = factory { createWishlistViewModel() }
     fun ordersViewModelFactory() = factory { createOrdersViewModel() }
+    fun checkoutViewModelFactory() = factory { createCheckoutViewModel() }
 
     private fun <T : ViewModel> factory(creator: () -> T): ViewModelProvider.Factory =
         object : ViewModelProvider.Factory {
