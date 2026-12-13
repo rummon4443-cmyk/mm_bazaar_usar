@@ -1775,91 +1775,16 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
 
     private fun showCheckout() {
-        if (settings.optBoolean("maintenance", false)) { toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে"); return }
-        if(cart.isEmpty())return
-        if(!toggles.optBoolean("f_s_guest_checkout",true)&&api.userId==null){showAuth();return}
+        if (settings.optBoolean("maintenance", false)) {
+            toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে")
+            return
+        }
+        if (cart.isEmpty()) return
+        if (!toggles.optBoolean("f_s_guest_checkout", true) && api.userId == null) {
+            showAuth()
+            return
+        }
         openCheckoutFeature()
-        return
-        val form=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,12,20,12)}
-        fun field(h:String,type:Int=InputType.TYPE_CLASS_TEXT):EditText=EditText(this).apply {
-            hint=h
-            inputType=type
-            styleFormField(this)
-            form.addView(this, LinearLayout.LayoutParams(-1,-2).apply { setMargins(0,5,0,9) })
-        }
-        val name=field("আপনার নাম");val phone=field("মোবাইল নম্বর (01XXXXXXXXX)",InputType.TYPE_CLASS_PHONE).apply{filters=arrayOf(android.text.InputFilter.LengthFilter(11))};val address=field("সম্পূর্ণ ঠিকানা").apply{minLines=2;gravity=Gravity.TOP};val notes=field("অর্ডার নোট (ঐচ্ছিক)").apply{minLines=2;gravity=Gravity.TOP};val coupon=field("কুপন কোড (ঐচ্ছিক)").apply{setText(appliedCoupon);filters=arrayOf(android.text.InputFilter.AllCaps())}
-        val applyCouponButton=Button(this).apply{text="কুপন প্রয়োগ করুন";styleActionButton(this,false)};form.addView(applyCouponButton)
-        if(api.userId!=null){name.setText(userData.optString("name"));phone.setText(userData.optString("phone"));address.setText(userData.optString("address"))}
-        val zone=Spinner(this);zone.adapter=spinnerAdapter(listOf("ঢাকার ভিতরে","ঢাকার বাইরে"));styleSpinner(zone);form.addView(label("ডেলিভারি এলাকা"));form.addView(zone)
-        val payMethods = mutableListOf<Pair<String, String>>()
-        if (settings.optBoolean("cod_on", true)) payMethods.add("cod" to "ক্যাশ অন ডেলিভারি")
-        if (settings.optBoolean("bkash_on", true) && settings.optString("bkash").isNotBlank()) payMethods.add("bkash" to "বিকাশ")
-        if (settings.optBoolean("nagad_on", true) && settings.optString("nagad").isNotBlank()) payMethods.add("nagad" to "নগদ")
-        if (payMethods.isEmpty()) { toast("Admin থেকে কোনো বৈধ পেমেন্ট পদ্ধতি চালু নেই"); return }
-        val pay=Spinner(this);pay.adapter=spinnerAdapter(payMethods.map{it.second});styleSpinner(pay);form.addView(label("পেমেন্ট পদ্ধতি"));form.addView(pay)
-        val paymentNumber = TextView(this).apply {
-            setPadding(12, 10, 12, 10)
-            setTextColor(getColor(R.color.text_main))
-            background = getDrawable(R.drawable.bg_card)
-            visibility = View.GONE
-        }
-        val copyPaymentNumber = Button(this).apply { text = "পেমেন্ট নম্বর কপি করুন"; styleActionButton(this, false); visibility = View.GONE }
-        form.addView(paymentNumber); form.addView(copyPaymentNumber)
-        val trx=field("বিকাশ/নগদ TrxID (অনলাইন পেমেন্টে)")
-        val summary=TextView(this).apply {
-            setPadding(14,12,14,12)
-            setTextColor(getColor(R.color.gold_dark))
-            textSize = 14f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            background = getDrawable(R.drawable.bg_card)
-        };form.addView(summary)
-        val waAvailable=toggles.optBoolean("f_s_wa_checkout",true)&&settings.optString("whatsapp",settings.optString("phone")).filter{it.isDigit()}.length>=10
-        if(waAvailable)form.addView(TextView(this).apply{text="WhatsApp-এ অর্ডার পাঠানো যাবে";setTextColor(getColor(R.color.success));setPadding(0,4,0,4)})
-        fun updateSummary(){
-            currentZone=if(zone.selectedItemPosition==0)"in" else "out"
-            selectedPayment=payMethods[pay.selectedItemPosition.coerceIn(0,payMethods.lastIndex)].first
-            val after=(subtotal()-discountPreview).coerceAtLeast(0.0)
-            val free=settings.optDouble("free_delivery_threshold",0.0)>0&&after>=settings.optDouble("free_delivery_threshold",0.0)
-            val delivery=if(free)0.0 else settings.optDouble(if(currentZone=="in")"del_in" else "del_out",if(currentZone=="in")60.0 else 120.0)
-            val tax=(after*settings.optDouble("tax",0.0)/100.0).roundToInt().toDouble()
-            val total=after+delivery+tax
-            val number=when(selectedPayment){"bkash"->settings.optString("bkash");"nagad"->settings.optString("nagad");else->""}
-            paymentNumber.visibility=if(number.isNotBlank())View.VISIBLE else View.GONE
-            copyPaymentNumber.visibility=if(number.isNotBlank())View.VISIBLE else View.GONE
-            trx.visibility=if(selectedPayment=="cod")View.GONE else View.VISIBLE
-            paymentNumber.text=if(number.isNotBlank())"${if(selectedPayment=="bkash")"বিকাশ" else "নগদ"} নম্বর: $number" else ""
-            summary.text="সাবটোটাল: ৳${money(subtotal())}\nকুপন ছাড়: -৳${money(discountPreview)}\nডেলিভারি: ৳${money(delivery)}\nট্যাক্স: ৳${money(tax)}\nসর্বমোট: ৳${money(total)}"
-        }
-        copyPaymentNumber.setOnClickListener {
-            val number=if(selectedPayment=="bkash")settings.optString("bkash") else settings.optString("nagad")
-            if(number.isNotBlank()){
-                val clipboard=getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Payment number",number))
-                toast("পেমেন্ট নম্বর কপি হয়েছে")
-            }
-        }
-        zone.onItemSelectedListener=spinnerListener{updateSummary()};pay.onItemSelectedListener=spinnerListener{updateSummary()};applyCouponButton.setOnClickListener{val code=coupon.text.toString().trim().uppercase();if(code.isBlank()){toast("কুপন কোড লিখুন")}else lifecycleScope.launch{runCatching{val a=api.select("coupons","select=*&code=eq.${Uri.encode(code)}&is_active=eq.true");if(a.length()==0)throw IllegalArgumentException("অবৈধ কুপন কোড");val c=a.getJSONObject(0);if(c.optString("expires_at").isNotBlank()&&(parseIsoMillis(c.optString("expires_at"))?.let{it<System.currentTimeMillis()} ?: (c.optString("expires_at").take(19)<SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US).format(Date()))))throw IllegalArgumentException("কুপনের মেয়াদ শেষ");val usageLimit=c.optInt("usage_limit",0);if(usageLimit>0&&usageLimit<=c.optInt("used_count",0))throw IllegalArgumentException("কুপনের ব্যবহার সীমা শেষ");if(subtotal()<c.optDouble("min_order",0.0))throw IllegalArgumentException("ন্যূনতম অর্ডার ৳${money(c.optDouble("min_order"))}");discountPreview=couponDiscount(code,subtotal(),c);appliedCoupon=code;updateSummary();toast("কুপন প্রয়োগ হয়েছে")} .onFailure{discountPreview=0.0;appliedCoupon="";updateSummary();toast(it.message?:"কুপন যাচাই ব্যর্থ")}}};updateSummary()
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(form) }
-        val pageContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        pageContent.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(12, 8, 12, 12) }
-        val confirm = Button(this).apply { text = "অর্ডার নিশ্চিত করুন"; styleActionButton(this, true) }
-        actions.addView(confirm, LinearLayout.LayoutParams(0, dpForMainPage(52), 1f).apply { setMargins(3, 0, 3, 0) })
-        val whatsapp = if (waAvailable) Button(this).apply { text = "WhatsApp"; styleActionButton(this, false) } else null
-        whatsapp?.let { actions.addView(it, LinearLayout.LayoutParams(0, dpForMainPage(52), 1f).apply { setMargins(3, 0, 3, 0) }) }
-        pageContent.addView(actions)
-        confirm.setOnClickListener {
-            val nm=name.text.toString().trim(); val ph=phone.text.toString().filter{it.isDigit()}; val ad=address.text.toString().trim()
-            if(nm.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(ph)||ad.isBlank()){toast("নাম, সঠিক ১১ ডিজিটের নম্বর ও ঠিকানা দিন");return@setOnClickListener}
-            if(selectedPayment!="cod"&&toggles.optBoolean("f_s_trx_required",true)&&trx.text.isNullOrBlank()){toast("TrxID দিন");return@setOnClickListener}
-            lifecycleScope.launch { placeOrder(nm,ph,ad,notes.text.toString(),currentZone,selectedPayment,trx.text.toString(),coupon.text.toString().trim().uppercase(),confirm) }
-        }
-        whatsapp?.setOnClickListener {
-            val nm=name.text.toString().trim(); val ph=phone.text.toString().filter{it.isDigit()}; val ad=address.text.toString().trim()
-            if(nm.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(ph)||ad.isBlank()){toast("নাম, সঠিক ফোন ও ঠিকানা দিন");return@setOnClickListener}
-            openWhatsApp(nm,ph,ad,notes.text.toString())
-        }
-        createMainPage("অর্ডার নিশ্চিত করুন", pageContent, "checkout") { showCart() }
     }
 
     private suspend fun placeOrder(name:String,phone:String,address:String,notes:String,zone:String,method:String,trx:String,couponCode:String,submitButton:Button) {
