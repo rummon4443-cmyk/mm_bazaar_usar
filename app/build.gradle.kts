@@ -24,6 +24,9 @@ android {
 }
 
 dependencies {
+    // Temporary bridge: MainActivity still calls the extracted pure catalog policy.
+    // Remove this direct dependency when the Catalog UI migration is complete.
+    implementation(project(":feature:catalog:catalog-domain"))
     implementation(project(":feature:auth:auth-data"))
     implementation(project(":feature:auth:auth-ui"))
     implementation(project(":feature:home:home-data"))
