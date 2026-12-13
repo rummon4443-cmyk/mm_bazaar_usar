@@ -24,6 +24,8 @@ android {
 }
 
 dependencies {
+    // Transitional legacy screens still instantiate the shared Supabase client directly.
+    implementation(project(":core:core-network"))
     // Temporary bridge: MainActivity still calls the extracted pure catalog policy.
     // Remove this direct dependency when the Catalog UI migration is complete.
     implementation(project(":feature:catalog:catalog-domain"))

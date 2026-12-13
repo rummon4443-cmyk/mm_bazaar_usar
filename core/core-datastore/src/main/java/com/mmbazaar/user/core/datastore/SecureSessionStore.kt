@@ -1,4 +1,4 @@
-package com.mmbazaar.user.data
+package com.mmbazaar.user.core.datastore
 
 import android.content.Context
 import android.util.Base64
@@ -15,7 +15,7 @@ import javax.crypto.spec.GCMParameterSpec
  * Stores Supabase session credentials encrypted with an AES-256 key held by Android Keystore.
  * Existing plaintext sessions are migrated once and the old preference file is cleared.
  */
-internal class SecureSessionStore(context: Context) {
+class SecureSessionStore(context: Context) {
     private val appContext = context.applicationContext
     private val securePrefs = appContext.getSharedPreferences(SECURE_PREFS, Context.MODE_PRIVATE)
     private val legacyPrefs = appContext.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE)

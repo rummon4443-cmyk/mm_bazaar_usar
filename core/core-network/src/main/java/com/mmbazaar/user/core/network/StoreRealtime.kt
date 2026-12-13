@@ -1,6 +1,5 @@
-package com.mmbazaar.user.ui
+package com.mmbazaar.user.core.network
 
-import com.mmbazaar.user.data.Supabase
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response

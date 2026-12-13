@@ -36,7 +36,8 @@ import coil.load
 import com.mmbazaar.user.R
 import com.mmbazaar.user.catalog.CatalogFilterPolicy
 import com.mmbazaar.user.catalog.CatalogProduct
-import com.mmbazaar.user.data.Supabase
+import com.mmbazaar.user.core.network.Supabase
+import com.mmbazaar.user.core.network.StoreRealtime
 import com.mmbazaar.user.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
