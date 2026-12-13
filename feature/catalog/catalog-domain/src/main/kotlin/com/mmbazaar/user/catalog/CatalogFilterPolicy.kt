@@ -12,7 +12,10 @@ data class CatalogProduct(
     val categoryName: String,
     val price: Double,
     val createdAt: String,
-    val availableStock: Int
+    val availableStock: Int,
+    val imageUrl: String = "",
+    val stock: Int = 0,
+    val variantStock: Map<String, Int> = emptyMap()
 )
 
 /** Pure customer-catalog search, filtering and ordering rules. */

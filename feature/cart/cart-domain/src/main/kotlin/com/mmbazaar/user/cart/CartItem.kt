@@ -6,7 +6,8 @@ data class CartProductSnapshot(
     val price: Double,
     val imageUrl: String,
     val stock: Int,
-    val variantStock: Map<String, Int> = emptyMap()
+    val variantStock: Map<String, Int> = emptyMap(),
+    val dataSnapshot: String = ""
 ) {
     fun availableStock(size: String, color: String): Int {
         if (variantStock.isEmpty()) return stock.coerceAtLeast(0)

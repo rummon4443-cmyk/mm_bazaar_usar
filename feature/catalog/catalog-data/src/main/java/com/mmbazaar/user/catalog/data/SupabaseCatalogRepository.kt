@@ -63,14 +63,17 @@ class SupabaseCatalogRepository(
 
     private fun JSONObject.toCatalogProduct(categoryNames: Map<String, String>): CatalogProduct {
         val variantStock = optJSONObject("variant_stock")
-        val stock = if (variantStock != null && variantStock.length() > 0) {
-            var total = 0
-            val keys = variantStock.keys()
-            while (keys.hasNext()) total += variantStock.optInt(keys.next(), 0).coerceAtLeast(0)
-            total
-        } else {
-            optInt("stock", 0).coerceAtLeast(0)
+        val variants = buildMap {
+            if (variantStock != null) {
+                val keys = variantStock.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    put(key, variantStock.optInt(key, 0).coerceAtLeast(0))
+                }
+            }
         }
+        val baseStock = optInt("stock", 0).coerceAtLeast(0)
+        val stock = if (variants.isNotEmpty()) variants.values.sum() else baseStock
         val categoryId = optString("category_id")
         return CatalogProduct(
             id = optString("id"),
@@ -81,7 +84,10 @@ class SupabaseCatalogRepository(
             categoryName = categoryNames[categoryId].orEmpty(),
             price = optDouble("price"),
             createdAt = optString("created_at"),
-            availableStock = stock
+            availableStock = stock,
+            imageUrl = optString("image_url").ifBlank { optString("imageUrl") },
+            stock = baseStock,
+            variantStock = variants
         )
     }
 }

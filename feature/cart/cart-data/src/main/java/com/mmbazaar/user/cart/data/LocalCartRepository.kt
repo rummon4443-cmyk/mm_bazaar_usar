@@ -33,7 +33,8 @@ class LocalCartRepository(context: Context) : CartRepository {
                             price = product.optDouble("price"),
                             imageUrl = product.optString("image_url").ifBlank { product.optString("imageUrl") },
                             stock = product.optInt("stock", 0),
-                            variantStock = variants
+                            variantStock = variants,
+                            dataSnapshot = product.toString()
                         ),
                         quantity = row.optInt("qty", 1).coerceAtLeast(1),
                         size = row.optString("size"),
@@ -50,7 +51,10 @@ class LocalCartRepository(context: Context) : CartRepository {
             val variantStock = JSONObject().apply {
                 item.product.variantStock.forEach { (key, value) -> put(key, value) }
             }
-            val product = JSONObject()
+            // Preserve unknown Supabase fields from the original cart snapshot so
+            // the legacy checkout flow does not lose product metadata during edits.
+            val product = runCatching { JSONObject(item.product.dataSnapshot) }
+                .getOrDefault(JSONObject())
                 .put("id", item.product.id)
                 .put("title", item.product.title)
                 .put("price", item.product.price)
