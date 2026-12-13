@@ -16,9 +16,9 @@ class SupabaseAccountRepository(private val api:Supabase):AccountRepository {
   return getProfile()?:CustomerProfile(id,name.trim(),phone.trim(),api.email.orEmpty(),address.trim(),0)
  }
  override suspend fun getAddresses():List<SavedAddress> {
-  val id=api.userId?:return emptyList()
-  val rows=api.select("user_addresses","select=*&user_id=eq.$id&order=is_default.desc,created_at.desc")
-  return (0 until rows.length()).mapNotNull { i -> rows.optJSONObject(i)?.let { SavedAddress(it.optString("id"),it.optString("label"),it.optString("recipient_name"),it.optString("phone"),it.optString("address"),it.optBoolean("is_default")) } }
+  val profile=getProfile()?:return emptyList()
+  if(profile.address.isBlank()) return emptyList()
+  return listOf(SavedAddress("profile-address","ডিফল্ট ঠিকানা",profile.name,profile.phone,profile.address,true))
  }
  private fun JSONObject.toProfile(id:String)=CustomerProfile(id,optString("name"),optString("phone"),optString("email",api.email.orEmpty()),optString("address"),optInt("loyalty_points"))
 }
