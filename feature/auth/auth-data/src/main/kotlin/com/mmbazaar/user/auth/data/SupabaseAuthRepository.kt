@@ -24,7 +24,7 @@ class SupabaseAuthRepository(private val supabase: Supabase) : AuthRepository {
             AuthUser(it.optString("id"), it.optString("email").ifBlank { request.email.trim() },
                 response.optString("access_token").takeIf(String::isNotBlank))
         }
-        return AuthResult.Registered(user, confirmationRequired = user == null)
+        return AuthResult.Registered(user, confirmationRequired = response.optString("access_token").isBlank())
     }
 
     override suspend fun requestPasswordReset(email: String) {
