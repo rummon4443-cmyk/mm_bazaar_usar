@@ -89,7 +89,7 @@ class MainActivity : AppCompatActivity() {
     private val bannerSlideRunnable = object : Runnable { override fun run() { if (banners.size > 1 && !isFinishing) { bannerIndex = (bannerIndex + 1) % banners.size; showCurrentBanner(); bannerSlideHandler.postDelayed(this, 4500L) } } }
     private var currentZone = "in"
     private var selectedPayment = "cod"
-    private var activeChatView: TextView? = null
+    private var activeChatView: View? = null
     private var activeReviewView: TextView? = null
     private var activeReviewProductId: String? = null
     private val chatNotificationChannelId = "mmb_customer_chat"
@@ -1544,9 +1544,10 @@ class MainActivity : AppCompatActivity() {
         requestChatNotificationPermission()
         lifecycleScope.launch { runCatching { api.update("chats", "id=eq.$uid", JSONObject().put("unread_for_user", false)) }; refreshChatBadge() }
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(16,8,16,0)}
-        val messages=TextView(this).apply{minHeight=220;setTextColor(getColor(R.color.text_main));textSize=14f;setLineSpacing(5f,1f);setPadding(14,14,14,14);background=getDrawable(R.drawable.bg_card);gravity=Gravity.TOP;text="চ্যাট লোড হচ্ছে…"}
+        val messages=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(10,12,10,12);minimumHeight=(220*resources.displayMetrics.density).toInt();addView(TextView(this@MainActivity).apply{text="চ্যাট লোড হচ্ছে…";setTextColor(getColor(R.color.text_secondary));gravity=Gravity.CENTER;setPadding(12,24,12,24)})}
         val input=EditText(this).apply{hint="মেসেজ লিখুন";minLines=1;maxLines=4;gravity=Gravity.TOP;styleFormField(this)}
-        box.addView(ScrollView(this).apply{addView(messages)})
+        val chatScroll=ScrollView(this).apply{isFillViewport=true;addView(messages)}
+        box.addView(chatScroll)
         box.addView(input)
         val d=AlertDialog.Builder(this).setTitle("কাস্টমার সাপোর্ট").setView(box).setPositiveButton("পাঠান",null).setNegativeButton("বন্ধ",null).create()
         d.setOnShowListener {
@@ -1569,11 +1570,45 @@ class MainActivity : AppCompatActivity() {
         d.show(); activeChatView=messages; loadChat(uid,messages)
     }
 
-    private fun loadChat(uid:String,target:TextView){
+    private fun loadChat(uid:String,target:LinearLayout){
         lifecycleScope.launch{runCatching{
             val a=api.select("chat_messages","select=*&chat_id=eq.$uid&order=timestamp.desc&limit=100")
-            target.text=(a.length()-1 downTo 0).joinToString("\n\n"){i->val m=a.getJSONObject(i);(if(m.optString("sender_id")==uid)"আপনি  ·  " else "সাপোর্ট  ·  ")+m.optString("text")}.ifBlank{"এখনো কোনো মেসেজ নেই"}
-        }.onFailure { target.text="মেসেজ লোড করা যায়নি" }}
+            target.removeAllViews()
+            if(a.length()==0){
+                target.addView(TextView(this@MainActivity).apply{text="এখনো কোনো মেসেজ নেই";gravity=Gravity.CENTER;setTextColor(getColor(R.color.text_secondary));setPadding(12,28,12,28)})
+            } else {
+                val density=resources.displayMetrics.density
+                fun dp(value:Int)=(value*density).toInt()
+                for(i in 0 until a.length()){
+                    val message=a.getJSONObject(i)
+                    val mine=message.optString("sender_id")==uid
+                    val bubble=TextView(this@MainActivity).apply{
+                        text=message.optString("text")
+                        textSize=14f
+                        setTextColor(getColor(R.color.text_main))
+                        setPadding(dp(13),dp(10),dp(13),dp(10))
+                        maxWidth=(resources.displayMetrics.widthPixels*.72f).toInt()
+                        background=android.graphics.drawable.GradientDrawable().apply{
+                            shape=android.graphics.drawable.GradientDrawable.RECTANGLE
+                            cornerRadius=dp(16).toFloat()
+                            setColor(getColor(if(mine) R.color.surface_tint else R.color.surface))
+                            setStroke(dp(1),getColor(R.color.border))
+                        }
+                    }
+                    val row=LinearLayout(this@MainActivity).apply{
+                        orientation=LinearLayout.HORIZONTAL
+                        gravity=if(mine) Gravity.END else Gravity.START
+                        setPadding(0,dp(3),0,dp(3))
+                        addView(bubble)
+                    }
+                    target.addView(row,LinearLayout.LayoutParams(-1,-2))
+                }
+            }
+            target.post { (target.parent as? ScrollView)?.fullScroll(View.FOCUS_DOWN) }
+        }.onFailure {
+            target.removeAllViews()
+            target.addView(TextView(this@MainActivity).apply{text="মেসেজ লোড করা যায়নি";setTextColor(getColor(R.color.danger));setPadding(12,20,12,20)})
+        }}
     }
 
     private fun stringArray(a:JSONArray?):List<String> = if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.isNotBlank()}
