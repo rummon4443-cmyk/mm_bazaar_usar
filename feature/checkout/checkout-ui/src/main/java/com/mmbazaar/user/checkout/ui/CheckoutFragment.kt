@@ -26,7 +26,7 @@ class CheckoutFragment : Fragment() {
         (requireActivity() as CheckoutViewModelFactoryOwner).checkoutViewModelFactory()
     }
     private var lines: List<CheckoutLine> = emptyList()
-    private val paymentCodes = listOf("cod", "bkash", "nagad")
+    private var paymentCodes: List<String> = emptyList()
     private var resultDelivered = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,7 +44,18 @@ class CheckoutFragment : Fragment() {
         binding.etPhone.setText(requireArguments().getString(ARG_PHONE).orEmpty())
         binding.etAddress.setText(requireArguments().getString(ARG_ADDRESS).orEmpty())
         binding.spDeliveryZone.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, listOf("ঢাকার ভিতরে", "ঢাকার বাইরে"))
-        binding.spPaymentMethod.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, listOf("ক্যাশ অন ডেলিভারি", "বিকাশ", "নগদ"))
+        paymentCodes = (requireActivity() as? CheckoutActionsOwner)?.availablePaymentCodes().orEmpty()
+        val paymentLabels = paymentCodes.map { code -> when (code) {
+            "bkash" -> "বিকাশ"
+            "nagad" -> "নগদ"
+            else -> "ক্যাশ অন ডেলিভারি"
+        } }
+        binding.spPaymentMethod.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, paymentLabels)
+        if (paymentCodes.isEmpty()) {
+            binding.tvCheckoutError.text = "কোনো পেমেন্ট পদ্ধতি বর্তমানে চালু নেই"
+            binding.tvCheckoutError.visibility = View.VISIBLE
+            binding.btnSubmitCheckout.isEnabled = false
+        }
         binding.spPaymentMethod.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = updatePaymentInfo()
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
