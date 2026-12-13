@@ -81,8 +81,8 @@ class MainActivity : AppCompatActivity() {
     private var storeReloadPending = false
     private var homeFilteredProducts: List<JSONObject> = emptyList()
     private var homeDisplayedCount = 0
-    private val homeInitialBatchSize = 100
-    private val homeBatchSize = 100
+    private val homeInitialBatchSize = 40
+    private val homeBatchSize = 40
     private var lastBackPressedAt = 0L
     private var isOrderSubmitting = false
     private var isAuthSubmitting = false
@@ -202,6 +202,13 @@ class MainActivity : AppCompatActivity() {
         b.mainScroll.setOnScrollChangeListener { _, _, y, _, _ ->
             b.btnScrollTop.visibility = if (y > 320) View.VISIBLE else View.GONE
             loadMoreHomeProductsIfNeeded(y)
+        }
+        // Adapter updates can change the nested content height without a
+        // corresponding scroll callback. Re-check after each grid relayout.
+        b.rvProducts.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (activeMainTab == "home") {
+                b.mainScroll.post { loadMoreHomeProductsIfNeeded(b.mainScroll.scrollY) }
+            }
         }
         renderSearchHistory()
         b.tvStoreName.setOnClickListener { categoryFilter = "all"; b.tvProductHeading.text = "সকল পণ্য"; applyFilter() }
