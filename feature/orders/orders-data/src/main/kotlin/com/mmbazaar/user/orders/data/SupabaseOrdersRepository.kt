@@ -2,6 +2,7 @@ package com.mmbazaar.user.orders.data
 
 import com.mmbazaar.user.core.network.Supabase
 import com.mmbazaar.user.orders.OrderDetails
+import com.mmbazaar.user.orders.OrderItem
 import com.mmbazaar.user.orders.OrderSummary
 import com.mmbazaar.user.orders.OrderTrackingEvent
 import com.mmbazaar.user.orders.PhoneTrackedOrder
@@ -16,18 +17,19 @@ class SupabaseOrdersRepository(private val supabase: Supabase) : OrdersRepositor
         if (supabase.userId.isNullOrBlank()) return emptyList()
         val rows = supabase.selectAll("rpc/get_my_orders_safe", "select=*")
         return (0 until rows.length()).mapNotNull { index ->
-            val row = rows.optJSONObject(index) ?: return@mapNotNull null
-            val id = row.optString("id")
-            if (id.isBlank()) return@mapNotNull null
-            val items = row.optJSONArray("items")
-            OrderSummary(
-                id = id,
-                orderNumber = row.optString("order_code").ifBlank { id.take(8) },
-                status = row.optString("status", "unknown"),
-                total = row.optDouble("total_amount"),
-                createdAt = row.optString("created_at"),
-                itemCount = items?.length() ?: 0
+            rows.optJSONObject(index)?.toOrderSummary()
+        }
+    }
+
+    override suspend fun getGuestOrders(orderId: String, accessToken: String): List<OrderSummary> {
+        val rows = JSONArray(
+            supabase.rpc(
+                "get_guest_orders_with_token",
+                JSONObject().put("p_order_id", orderId).put("p_access_token", accessToken)
             )
+        )
+        return (0 until rows.length()).mapNotNull { index ->
+            rows.optJSONObject(index)?.toOrderSummary()
         }
     }
 
@@ -37,6 +39,29 @@ class SupabaseOrdersRepository(private val supabase: Supabase) : OrdersRepositor
             JSONObject()
                 .put("p_order_id", orderId)
                 .put("p_access_token", guestAccessToken ?: JSONObject.NULL)
+        )
+    }
+
+    private fun JSONObject.toOrderSummary(): OrderSummary {
+        val orderId = optString("id")
+        if (orderId.isBlank()) return OrderSummary("", "", "", 0.0, "", 0)
+        val itemsJson = optJSONArray("items") ?: JSONArray()
+        val items = (0 until itemsJson.length()).mapNotNull { index ->
+            itemsJson.optJSONObject(index)?.let { item ->
+                OrderItem(item.optString("title", "পণ্য"), item.optInt("qty", 1))
+            }
+        }
+        val courier = optJSONObject("courier_info")
+        return OrderSummary(
+            id = orderId,
+            orderNumber = optString("order_code").ifBlank { orderId.take(8) },
+            status = optString("status", "unknown"),
+            total = optDouble("total_amount"),
+            createdAt = optString("created_at"),
+            itemCount = itemsJson.length(),
+            items = items,
+            courierService = courier?.optString("service")?.takeIf(String::isNotBlank),
+            trackingId = courier?.optString("trackingId")?.takeIf(String::isNotBlank)
         )
     }
 
