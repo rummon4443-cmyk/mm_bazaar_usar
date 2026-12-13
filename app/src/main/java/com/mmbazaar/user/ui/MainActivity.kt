@@ -892,7 +892,7 @@ class MainActivity : AppCompatActivity() {
         val catalogProductAdapter = ProductAdapter(mutableListOf(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
         grid.adapter = catalogProductAdapter
         body.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
-        var query = ""; var rows: List<JSONObject> = emptyList(); var shown = productPageSize
+        var query = ""; var rows: List<JSONObject> = emptyList()
         var pendingCatalogFilter: Runnable? = null
         fun refresh() {
             rows = products.filter { p ->
