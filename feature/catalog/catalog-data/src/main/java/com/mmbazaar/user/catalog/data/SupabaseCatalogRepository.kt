@@ -28,7 +28,7 @@ class SupabaseCatalogRepository(
         }
         val rows = supabase.selectAll(
             "products",
-            "select=id,title,brand,description,category_id,price,created_at,stock,variant_stock,is_active&order=created_at.desc,id.asc"
+            "select=id,title,brand,description,category_id,price,created_at,stock,variant_stock,image_url,is_active&order=created_at.desc,id.asc"
         )
         buildList {
             for (index in 0 until rows.length()) {
