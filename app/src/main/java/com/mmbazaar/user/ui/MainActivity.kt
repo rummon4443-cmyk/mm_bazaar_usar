@@ -1468,6 +1468,43 @@ class MainActivity : AppCompatActivity() {
 
     private fun stringArray(a:JSONArray?):List<String> = if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.isNotBlank()}
     private fun spinnerAdapter(items:List<String>)=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,items)
+    private fun styleActionButton(button: Button, primary: Boolean = true) {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        button.isAllCaps = false
+        button.minHeight = dp(48)
+        button.setPadding(dp(16), dp(10), dp(16), dp(10))
+        button.textSize = 14f
+        button.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        button.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = dp(12).toFloat()
+            setColor(getColor(if (primary) R.color.gold else R.color.surface_tint))
+            setStroke(dp(1), getColor(if (primary) R.color.gold_dark else R.color.border))
+        }
+        button.setTextColor(getColor(if (primary) R.color.surface else R.color.text_main))
+        button.stateListAnimator = null
+    }
+
+    private fun styleDialogButtons(dialog: AlertDialog) {
+        styleActionButton(dialog.getButton(AlertDialog.BUTTON_POSITIVE), true)
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.let { styleActionButton(it, false) }
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.let { styleActionButton(it, false) }
+    }
+
+    private fun styleSpinner(spinner: Spinner) {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+        spinner.minimumHeight = dp(48)
+        spinner.setPadding(dp(12), dp(6), dp(12), dp(6))
+        spinner.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = dp(12).toFloat()
+            setColor(getColor(R.color.surface))
+            setStroke(dp(1), getColor(R.color.border))
+        }
+    }
+
     private fun styleFormField(field: EditText) {
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
