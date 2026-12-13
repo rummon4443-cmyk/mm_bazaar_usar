@@ -2,6 +2,9 @@ package com.mmbazaar.user.data
 
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -109,34 +112,38 @@ class Supabase(context: Context) {
     suspend fun select(table: String, query: String = "select=*", range: String? = null): JSONArray =
         JSONArray(execute(request("$URL/rest/v1/$table?$query", range = range)))
 
-    suspend fun selectAll(table: String, query: String = "select=*"): JSONArray {
-        // Use PostgREST's explicit limit/offset query parameters. Some hosted
-        // projects cap response pages (for example, at 20 rows), so a short
-        // non-empty page is not evidence that the table has ended.
-        val pageSize = 500
+    suspend fun selectAll(table: String, query: String = "select=*"): JSONArray = withContext(Dispatchers.IO) {
+        // The project API currently caps responses at 20 rows. Fetch four
+        // ordered pages concurrently to avoid dozens of slow serial requests.
+        val pageSize = 20
+        val pagesPerBatch = 4
         val all = JSONArray()
         val seenIds = HashSet<String>()
         var offset = 0
         while (true) {
-            val separator = if (query.isBlank()) "" else "&"
-            val pageQuery = "$query${separator}limit=$pageSize&offset=$offset"
-            val page = select(table, pageQuery)
-            val received = page.length()
-            if (received == 0) break
-
-            var newRows = 0
-            for (index in 0 until received) {
-                val row = page.getJSONObject(index)
-                val id = row.optString("id")
-                if (id.isNotBlank() && !seenIds.add(id)) continue
-                all.put(row)
-                newRows++
+            val pages = coroutineScope {
+                (0 until pagesPerBatch).map { page ->
+                    async {
+                        val pageOffset = offset + page * pageSize
+                        val separator = if (query.isBlank()) "" else "&"
+                        select(table, "$query${separator}limit=$pageSize&offset=$pageOffset")
+                    }
+                }.awaitAll()
             }
-            // Avoid an endless loop if a proxy/API ignores offset and repeats a page.
-            if (newRows == 0) break
-            offset += received
+            var anyFullPage = false
+            for (page in pages) {
+                if (page.length() == pageSize) anyFullPage = true
+                for (index in 0 until page.length()) {
+                    val row = page.getJSONObject(index)
+                    val id = row.optString("id")
+                    if (id.isNotBlank() && !seenIds.add(id)) continue
+                    all.put(row)
+                }
+            }
+            if (!anyFullPage) break
+            offset += pagesPerBatch * pageSize
         }
-        return all
+        all
     }
 
     suspend fun insert(table: String, payload: JSONObject): JSONArray =
