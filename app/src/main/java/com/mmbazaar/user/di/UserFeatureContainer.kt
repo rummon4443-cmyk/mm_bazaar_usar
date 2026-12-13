@@ -3,6 +3,12 @@ package com.mmbazaar.user.di
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.mmbazaar.user.auth.RequestPasswordResetUseCase
+import com.mmbazaar.user.auth.SignInUseCase
+import com.mmbazaar.user.auth.SignOutUseCase
+import com.mmbazaar.user.auth.SignUpUseCase
+import com.mmbazaar.user.auth.data.SupabaseAuthRepository
+import com.mmbazaar.user.auth.ui.AuthViewModel
 import com.mmbazaar.user.cart.AddCartItemUseCase
 import com.mmbazaar.user.cart.GetCartItemsUseCase
 import com.mmbazaar.user.cart.RemoveCartItemUseCase
@@ -30,10 +36,16 @@ class UserFeatureContainer(context: Context) {
 
     val supabase = Supabase(appContext)
 
+    private val authRepository = SupabaseAuthRepository(supabase)
     private val catalogRepository = SupabaseCatalogRepository(supabase)
     private val productDetailsRepository = SupabaseProductDetailsRepository(supabase)
     private val cartRepository = LocalCartRepository(appContext)
     private val wishlistRepository = LocalWishlistRepository(appContext)
+
+    fun createAuthViewModel() = AuthViewModel(
+        SignInUseCase(authRepository), SignUpUseCase(authRepository),
+        RequestPasswordResetUseCase(authRepository), SignOutUseCase(authRepository)
+    )
 
     fun createCatalogViewModel() = CatalogViewModel(
         GetCatalogProductsUseCase(catalogRepository)
@@ -55,6 +67,7 @@ class UserFeatureContainer(context: Context) {
         ToggleWishlistUseCase(wishlistRepository)
     )
 
+    fun authViewModelFactory() = factory { createAuthViewModel() }
     fun catalogViewModelFactory() = factory { createCatalogViewModel() }
     fun productDetailsViewModelFactory() = factory { createProductDetailsViewModel() }
     fun cartViewModelFactory() = factory { createCartViewModel() }
