@@ -39,6 +39,8 @@ import com.mmbazaar.user.catalog.CatalogProduct
 import com.mmbazaar.user.core.network.Supabase
 import com.mmbazaar.user.di.UserFeatureContainer
 import com.mmbazaar.user.auth.ui.AuthViewModelFactoryOwner
+import com.mmbazaar.user.auth.ui.AuthActionsOwner
+import com.mmbazaar.user.auth.ui.AuthFragment
 import com.mmbazaar.user.orders.ui.OrdersViewModelFactoryOwner
 import com.mmbazaar.user.checkout.ui.CheckoutViewModelFactoryOwner
 import com.mmbazaar.user.checkout.ui.CheckoutActionsOwner
@@ -73,7 +75,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Fully native Kotlin/XML customer UI. No WebView is used. */
-class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, CartActionsOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner {
+class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, CartActionsOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, AuthActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner {
     companion object { private const val VOICE_SEARCH_REQUEST = 731 }
     private lateinit var b: ActivityMainBinding
     private lateinit var api: Supabase
@@ -141,6 +143,10 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private val refreshFallback = object : Runnable { override fun run() { if (!isFinishing) { loadStore(); refreshHandler.postDelayed(this, 300_000L) } } }
 
     override fun authViewModelFactory() = featureContainer.authViewModelFactory()
+    override fun onAuthCompleted() {
+        refreshUserData()
+        showProfile()
+    }
     override fun catalogViewModelFactory() = featureContainer.catalogViewModelFactory()
     override fun productDetailsViewModelFactory() = featureContainer.productDetailsViewModelFactory()
     override fun cartViewModelFactory() = featureContainer.cartViewModelFactory()
@@ -2136,52 +2142,17 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
 
     private fun showAuth() {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(20, 8, 20, 0)
-        }
-        var signupMode = false
-        val name = EditText(this).apply { hint = "নাম (নতুন অ্যাকাউন্ট)"; visibility = View.GONE; styleFormField(this) }
-        val phone = EditText(this).apply { hint = "মোবাইল (নতুন অ্যাকাউন্ট)"; inputType = InputType.TYPE_CLASS_PHONE; filters = arrayOf(android.text.InputFilter.LengthFilter(11)); visibility = View.GONE; styleFormField(this) }
-        val email = EditText(this).apply { hint = "ইমেইল"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS; styleFormField(this) }
-        val pass = EditText(this).apply { hint = "পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)"; inputType = 129; styleFormField(this) }
-        val forgot = TextView(this).apply {
-            text = "পাসওয়ার্ড ভুলে গেছেন?"
-            setTextColor(getColor(R.color.gold_dark))
-            setPadding(0, 12, 0, 4)
-            setOnClickListener {
-                val address = email.text.toString().trim()
-                if (address.isBlank()) toast("আগে ইমেইল লিখুন") else lifecycleScope.launch {
-                    runCatching { api.resetPasswordForEmail(address); toast("পাসওয়ার্ড রিসেট লিংক পাঠানো হয়েছে") }
-                        .onFailure { toast(it.message ?: "ব্যর্থ") }
-                }
+        val returnTab = activeMainTab
+        showFeaturePage("লগইন / রেজিস্ট্রেশন", AuthFragment(), returnTab) {
+            when (returnTab) {
+                "cart" -> showCart()
+                "profile" -> showProfile()
+                "checkout" -> showCart()
+                else -> showHomeTab()
             }
         }
-        box.addView(name); box.addView(phone); box.addView(email); box.addView(pass); box.addView(forgot)
-        val returnTab = activeMainTab
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(box) }
-        val pageContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        pageContent.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(16, 8, 16, 12) }
-        val submit = Button(this).apply { text = "লগইন করুন"; styleActionButton(this, true) }
-        val switch = Button(this).apply { text = "নতুন অ্যাকাউন্ট খুলুন"; styleActionButton(this, false) }
-        actions.addView(submit, LinearLayout.LayoutParams(0, dpForMainPage(50), 1f).apply { setMargins(3, 0, 5, 0) })
-        actions.addView(switch, LinearLayout.LayoutParams(0, dpForMainPage(50), 1f).apply { setMargins(5, 0, 3, 0) })
-        pageContent.addView(actions)
-        fun updateMode() {
-            name.visibility = if (signupMode) View.VISIBLE else View.GONE
-            phone.visibility = if (signupMode) View.VISIBLE else View.GONE
-            forgot.visibility = if (signupMode) View.GONE else View.VISIBLE
-            submit.text = if (signupMode) "রেজিস্ট্রেশন করুন" else "লগইন করুন"
-            switch.text = if (signupMode) "লগইনে ফিরে যান" else "নতুন অ্যাকাউন্ট খুলুন"
-        }
-        submit.setOnClickListener { doAuth(email.text.toString(), pass.text.toString(), name.text.toString(), phone.text.toString(), signupMode, submit) }
-        switch.setOnClickListener { signupMode = !signupMode; updateMode() }
-        updateMode()
-        createMainPage("লগইন / রেজিস্ট্রেশন", pageContent, returnTab) {
-            when (returnTab) { "cart" -> showCart(); "profile" -> showProfile(); "checkout" -> showCart(); else -> showHomeTab() }
-        }
     }
+
     private fun doAuth(email:String,password:String,name:String,phone:String,signup:Boolean,submit:Button){
         if(isAuthSubmitting)return
         val cleanEmail=email.trim()
