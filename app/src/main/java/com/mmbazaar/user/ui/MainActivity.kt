@@ -747,6 +747,7 @@ class MainActivity : AppCompatActivity() {
         refresh()
         back.setOnClickListener { showHomeTab() }
         showMainScreen(page, "catalog")
+        activePageBack = { showHomeTab() }
     }
     private fun hasVariantStock(p:JSONObject)=p.optJSONObject("variant_stock")!=null
     private fun availableStock(p:JSONObject,size:String,color:String):Int {
@@ -1093,7 +1094,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
         zone.onItemSelectedListener=spinnerListener{updateSummary()};pay.onItemSelectedListener=spinnerListener{updateSummary()};applyCouponButton.setOnClickListener{val code=coupon.text.toString().trim().uppercase();if(code.isBlank()){toast("কুপন কোড লিখুন")}else lifecycleScope.launch{runCatching{val a=api.select("coupons","select=*&code=eq.${Uri.encode(code)}&is_active=eq.true");if(a.length()==0)throw IllegalArgumentException("অবৈধ কুপন কোড");val c=a.getJSONObject(0);if(c.optString("expires_at").isNotBlank()&&(parseIsoMillis(c.optString("expires_at"))?.let{it<System.currentTimeMillis()} ?: (c.optString("expires_at").take(19)<SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US).format(Date()))))throw IllegalArgumentException("কুপনের মেয়াদ শেষ");val usageLimit=c.optInt("usage_limit",0);if(usageLimit>0&&usageLimit<=c.optInt("used_count",0))throw IllegalArgumentException("কুপনের ব্যবহার সীমা শেষ");if(subtotal()<c.optDouble("min_order",0.0))throw IllegalArgumentException("ন্যূনতম অর্ডার ৳${money(c.optDouble("min_order"))}");discountPreview=couponDiscount(code,subtotal(),c);appliedCoupon=code;updateSummary();toast("কুপন প্রয়োগ হয়েছে")} .onFailure{discountPreview=0.0;appliedCoupon="";updateSummary();toast(it.message?:"কুপন যাচাই ব্যর্থ")}}};updateSummary()
-        val returnTab = activeMainTab
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(form) }
         val pageContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         pageContent.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -1257,7 +1257,7 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 val scroll = ScrollView(this@MainActivity).apply { isFillViewport = true; addView(content) }
-                createMainPage("আমার অর্ডারসমূহ", scroll, "profile")
+                createMainPage("আমার অর্ডারসমূহ", scroll, "profile") { showProfile() }
             } catch (e: Exception) {
                 toast("অর্ডার লোড হয়নি: ${e.message}")
             }
