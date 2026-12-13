@@ -112,15 +112,22 @@ class Supabase(context: Context) {
     suspend fun select(table: String, query: String = "select=*", range: String? = null): JSONArray =
         JSONArray(execute(request("$URL/rest/v1/$table?$query", range = range)))
 
-    suspend fun selectAll(table: String, query: String = "select=*"): JSONArray = withContext(Dispatchers.IO) {
-        // The project API currently caps responses at 20 rows. Fetch four
-        // ordered pages concurrently to avoid dozens of slow serial requests.
+    suspend fun selectAll(
+        table: String,
+        query: String = "select=*",
+        onFirstBatch: suspend (JSONArray) -> Unit = {}
+    ): JSONArray = withContext(Dispatchers.IO) {
+        // Supabase project response cap: 20 rows. Fetch four stable, ordered
+        // pages concurrently, then stream the first batch to the UI immediately
+        // instead of making the home screen wait for the entire catalogue.
         val pageSize = 20
         val pagesPerBatch = 4
         val all = JSONArray()
         val seenIds = HashSet<String>()
+        var firstBatchDelivered = false
         var offset = 0
         while (true) {
+            val batch = JSONArray()
             val pages = coroutineScope {
                 (0 until pagesPerBatch).map { page ->
                     async {
@@ -138,7 +145,12 @@ class Supabase(context: Context) {
                     val id = row.optString("id")
                     if (id.isNotBlank() && !seenIds.add(id)) continue
                     all.put(row)
+                    batch.put(row)
                 }
+            }
+            if (!firstBatchDelivered && batch.length() > 0) {
+                onFirstBatch(batch)
+                firstBatchDelivered = true
             }
             if (!anyFullPage) break
             offset += pagesPerBatch * pageSize
