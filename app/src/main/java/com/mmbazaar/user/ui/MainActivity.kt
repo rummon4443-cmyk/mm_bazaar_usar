@@ -2036,40 +2036,32 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                 dialog.dismiss()
                 lifecycleScope.launch {
                     runCatching {
-                        val rows = JSONArray(api.rpc(
-                            "track_order_by_phone_and_code",
-                            JSONObject().put("p_phone", phone).put("p_order_code", orderCode)
-                        ))
+                        val order = featureContainer.trackOrderByPhoneAndCode(phone, orderCode)
                         val content = LinearLayout(this@MainActivity).apply {
                             orientation = LinearLayout.VERTICAL
                             setPadding(14, 8, 14, 8)
                         }
-                        if (rows.length() == 0) {
+                        if (order == null) {
                             content.addView(TextView(this@MainActivity).apply {
                                 text = "কোনো অর্ডার পাওয়া যায়নি"
                                 gravity = Gravity.CENTER
                                 setPadding(12, 24, 12, 24)
                             })
                         } else {
-                            val order = rows.getJSONObject(0)
-                            val items = order.optJSONArray("items")
-                            val summary = if (items == null) "" else (0 until items.length()).joinToString(", ") { index ->
-                                val item = items.optJSONObject(index) ?: JSONObject()
-                                "${item.optString("title", "পণ্য")} × ${item.optInt("qty", 1)}"
-                            }
+                            val summary = order.items.joinToString(", ") { "${it.title} × ${it.quantity}" }
                             val card = LinearLayout(this@MainActivity).apply {
                                 orientation = LinearLayout.VERTICAL
                                 setPadding(12, 10, 12, 10)
                                 background = getDrawable(R.drawable.bg_card)
                             }
                             card.addView(TextView(this@MainActivity).apply {
-                                text = "#${order.optString("id").take(8)}  •  ${order.optString("status")}"
+                                text = "#${order.id.take(8)}  •  ${order.status}"
                                 setTextColor(getColor(R.color.text_main))
                                 textSize = 15f
                                 setTypeface(null, android.graphics.Typeface.BOLD)
                             })
                             card.addView(TextView(this@MainActivity).apply {
-                                text = "তারিখ: ${order.optString("created_at")}\nমোট: ৳${money(order.optDouble("total_amount"))}"
+                                text = "তারিখ: ${order.createdAt}\nমোট: ৳${money(order.totalAmount)}"
                                 setTextColor(getColor(R.color.text_secondary))
                                 textSize = 12f
                                 setPadding(0, 5, 0, 5)
@@ -2079,10 +2071,9 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                                 setTextColor(getColor(R.color.text_secondary))
                                 textSize = 12f
                             })
-                            val courier = order.optJSONObject("courier_info")
-                            val tracking = courier?.optString("trackingId").orEmpty()
+                            val tracking = order.trackingId.orEmpty()
                             if (tracking.isNotBlank()) card.addView(TextView(this@MainActivity).apply {
-                                text = "ট্র্যাকিং: ${courier?.optString("service").orEmpty()} - $tracking"
+                                text = "ট্র্যাকিং: ${order.courierService.orEmpty()} - $tracking"
                                 setTextColor(getColor(R.color.success))
                                 setPadding(0, 6, 0, 0)
                             })
