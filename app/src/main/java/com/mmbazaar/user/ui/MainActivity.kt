@@ -887,15 +887,6 @@ class MainActivity : AppCompatActivity() {
         body.addView(more, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
         var query = ""; var rows: List<JSONObject> = emptyList(); var shown = productPageSize
         var pendingCatalogFilter: Runnable? = null
-        fun renderCategoryChips() {
-            categoryRow.removeAllViews()
-            val choices = listOf(JSONObject().put("id", "all").put("name", "সব পণ্য")) + categories
-            choices.forEach { cat ->
-                val id = cat.optString("id"); val active = selected == id
-                val chip = TextView(this).apply { text = cat.optString("name"); textSize = 12f; setTypeface(typeface, 1); setTextColor(getColor(if (active) android.R.color.white else R.color.text_main)); setPadding(dp(15), dp(10), dp(15), dp(10)); background = android.graphics.drawable.GradientDrawable().apply { setColor(getColor(if (active) R.color.gold else R.color.surface)); cornerRadius = dp(22).toFloat(); if (!active) setStroke(dp(1), getColor(R.color.border)) }; setOnClickListener { selected = id; renderCategoryChips(); refresh() } }
-                val lp = LinearLayout.LayoutParams(-2, -2); lp.marginEnd = dp(8); categoryRow.addView(chip, lp)
-            }
-        }
         fun refresh() {
             rows = products.filter { p ->
                 val catName = categories.firstOrNull { it.optString("id") == p.optString("category_id") }?.optString("name").orEmpty()
@@ -905,6 +896,15 @@ class MainActivity : AppCompatActivity() {
             when (sortMode) { "price_asc" -> rows = rows.sortedBy { it.optDouble("price") }; "price_desc" -> rows = rows.sortedByDescending { it.optDouble("price") }; else -> rows = rows.sortedByDescending { it.optString("created_at") } }
             shown = productPageSize; catalogProductAdapter.replace(rows.take(shown)); count.text = rows.size.toString() + " টি পণ্য পাওয়া গেছে"
             more.visibility = if (rows.size > shown) View.VISIBLE else View.GONE; more.text = "আরও পণ্য দেখুন  (" + (rows.size - shown).coerceAtLeast(0) + " বাকি)"
+        }
+        fun renderCategoryChips() {
+            categoryRow.removeAllViews()
+            val choices = listOf(JSONObject().put("id", "all").put("name", "সব পণ্য")) + categories
+            choices.forEach { cat ->
+                val id = cat.optString("id"); val active = selected == id
+                val chip = TextView(this).apply { text = cat.optString("name"); textSize = 12f; setTypeface(typeface, 1); setTextColor(getColor(if (active) android.R.color.white else R.color.text_main)); setPadding(dp(15), dp(10), dp(15), dp(10)); background = android.graphics.drawable.GradientDrawable().apply { setColor(getColor(if (active) R.color.gold else R.color.surface)); cornerRadius = dp(22).toFloat(); if (!active) setStroke(dp(1), getColor(R.color.border)) }; setOnClickListener { selected = id; renderCategoryChips(); refresh() } }
+                val lp = LinearLayout.LayoutParams(-2, -2); lp.marginEnd = dp(8); categoryRow.addView(chip, lp)
+            }
         }
         search.addTextChangedListener(object : android.text.TextWatcher { override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}; override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
             query = s?.toString().orEmpty()
