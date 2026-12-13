@@ -26,8 +26,11 @@ class CatalogFilterPolicyTest {
         assertEquals(listOf("p3", "p1"), CatalogFilterPolicy.filterProducts(
             products, "clock", "all", 0.0, Double.MAX_VALUE, false, "newest", listOf("p3", "p1")
         ).map { it.id })
-        assertEquals(listOf("p1", "p3"), CatalogFilterPolicy.filterProducts(
+        assertEquals(listOf("p3", "p1"), CatalogFilterPolicy.filterProducts(
             products, "clock", "all", 0.0, Double.MAX_VALUE, false, "price_asc", listOf("p3", "p1")
+        ).map { it.id })
+        assertEquals(listOf("p1", "p3"), CatalogFilterPolicy.filterProducts(
+            products, "clock", "all", 0.0, Double.MAX_VALUE, false, "price_desc", listOf("p3", "p1")
         ).map { it.id })
     }
 }
