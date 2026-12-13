@@ -52,6 +52,9 @@ import com.mmbazaar.user.cart.ui.CartViewModelFactoryOwner
 import com.mmbazaar.user.cart.ui.CartActionsOwner
 import com.mmbazaar.user.cart.ui.CartFragment
 import com.mmbazaar.user.wishlist.ui.WishlistViewModelFactoryOwner
+import com.mmbazaar.user.wishlist.ui.WishlistActionsOwner
+import com.mmbazaar.user.wishlist.ui.WishlistProductDisplay
+import com.mmbazaar.user.wishlist.ui.WishlistFragment
 import com.mmbazaar.user.home.ui.HomeViewModelFactoryOwner
 import com.mmbazaar.user.account.ui.AccountViewModelFactoryOwner
 import com.mmbazaar.user.reviews.ui.ReviewsViewModelFactoryOwner
@@ -77,7 +80,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Fully native Kotlin/XML customer UI. No WebView is used. */
-class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, CartActionsOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, AuthActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner, SupportActionsOwner {
+class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, WishlistActionsOwner, CartActionsOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, AuthActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner, SupportActionsOwner {
     companion object { private const val VOICE_SEARCH_REQUEST = 731 }
     private lateinit var b: ActivityMainBinding
     private lateinit var api: Supabase
@@ -154,6 +157,20 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     override fun cartViewModelFactory() = featureContainer.cartViewModelFactory()
     override fun onCartCheckoutRequested(items: List<CartItem>) = openCheckoutFeature(items)
     override fun wishlistViewModelFactory() = featureContainer.wishlistViewModelFactory()
+    override fun wishlistProductInfo(productId: String): WishlistProductDisplay? =
+        products.firstOrNull { it.optString("id") == productId }?.let {
+            WishlistProductDisplay(productId, it.optString("title", "পণ্য"), it.optDouble("price"))
+        }
+
+    override fun onWishlistProductSelected(productId: String) {
+        products.firstOrNull { it.optString("id") == productId }?.let(::showProduct)
+            ?: toast("পণ্যটি খুঁজে পাওয়া যায়নি")
+    }
+
+    override fun onWishlistItemRemoved(productId: String) {
+        wishlist.remove(productId)
+        updateHeaderCartCount()
+    }
     override fun ordersViewModelFactory() = featureContainer.ordersViewModelFactory()
     override fun checkoutViewModelFactory() = featureContainer.checkoutViewModelFactory()
     override fun homeViewModelFactory() = featureContainer.homeViewModelFactory()
@@ -1590,21 +1607,11 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
     private fun toggleWish(p:JSONObject) { if(!toggles.optBoolean("f_s_wishlist",true)){toast("পছন্দের তালিকা Admin থেকে বন্ধ রাখা হয়েছে");return}; val id=p.optString("id"); if(!wishlist.add(id)) wishlist.remove(id); saveLocal(); toast(if(wishlist.contains(id)) "পছন্দের তালিকায় যোগ হয়েছে" else "পছন্দের তালিকা থেকে সরানো হয়েছে") }
     private fun showWishlist() {
-        if (!toggles.optBoolean("f_s_wishlist", true)) { toast("পছন্দের তালিকা Admin থেকে বন্ধ রাখা হয়েছে"); return }
-        val density = resources.displayMetrics.density
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((10*density).toInt(), (12*density).toInt(), (10*density).toInt(), (18*density).toInt()) }
-        val rows = products.filter { wishlist.contains(it.optString("id")) }
-        val summary = TextView(this).apply { text = "${rows.size} টি সংরক্ষিত পণ্য"; textSize = 12f; setTextColor(getColor(R.color.text_secondary)); setPadding((6*density).toInt(), 0, 0, (10*density).toInt()) }
-        content.addView(summary)
-        if (rows.isEmpty()) content.addView(TextView(this).apply { text = "আপনার পছন্দের তালিকা খালি\\nপছন্দের পণ্যে হৃদয় আইকন চাপলে এখানে পাওয়া যাবে।"; gravity = Gravity.CENTER; textSize = 14f; setTextColor(getColor(R.color.text_secondary)); setPadding(20, 48, 20, 48) })
-        else {
-            val grid = WrapContentRecyclerView(this).apply { layoutManager = GridLayoutManager(this@MainActivity, 2); isNestedScrollingEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER }
-            val adapter = ProductAdapter(rows.toMutableList(), { wishlist.contains(it) }, ::showProduct, ::quickAdd, ::toggleWish, { toggles.optBoolean("f_p_brand", true) }, { toggles.optBoolean("f_p_oldprice", true) }, ::buyNow, { toggles.optBoolean("f_s_wishlist", true) })
-            grid.adapter = adapter
-            content.addView(grid, LinearLayout.LayoutParams(-1, -2))
+        if (!toggles.optBoolean("f_s_wishlist", true)) {
+            toast("পছন্দের তালিকা Admin থেকে বন্ধ রাখা হয়েছে")
+            return
         }
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(content) }
-        createMainPage("পছন্দের তালিকা", scroll, "wishlist")
+        showFeaturePage("পছন্দের তালিকা", WishlistFragment(), "wishlist") { showHomeTab() }
     }
 
     private fun showProduct(p:JSONObject) {
