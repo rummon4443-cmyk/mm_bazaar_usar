@@ -22,7 +22,7 @@ class OrdersViewModel(
         viewModelScope.launch {
             _state.value = _state.value.copy(isLoading = true, errorMessage = null)
             runCatching { getOrders() }
-                .onSuccess { _state.value = _state.value.copy(isLoading = false, orders = it) }
+                .onSuccess { _state.value = _state.value.copy(isLoading = false, orders = it, selectedOrder = null) }
                 .onFailure { _state.value = _state.value.copy(isLoading = false, errorMessage = it.message ?: "অর্ডার লোড করা যায়নি") }
         }
     }
