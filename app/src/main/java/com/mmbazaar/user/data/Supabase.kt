@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -111,6 +112,34 @@ class Supabase(context: Context) {
 
     suspend fun select(table: String, query: String = "select=*", range: String? = null): JSONArray =
         JSONArray(execute(request("$URL/rest/v1/$table?$query", range = range)))
+
+    /**
+     * Fetch one logical page from PostgREST. The project currently caps each
+     * response at 20 rows, so larger pages are assembled from 20-row ranges.
+     */
+    suspend fun selectPage(
+        table: String,
+        query: String,
+        offset: Int,
+        pageSize: Int
+    ): JSONArray = withContext(Dispatchers.IO) {
+        require(offset >= 0 && pageSize > 0) { "Invalid page range" }
+        val chunks = (0 until pageSize step 20).map { relativeOffset ->
+            async {
+                val limit = minOf(20, pageSize - relativeOffset)
+                val separator = if (query.isBlank()) "" else "&"
+                select(
+                    table,
+                    "$query${separator}limit=$limit&offset=${offset + relativeOffset}"
+                )
+            }
+        }.awaitAll()
+        val result = JSONArray()
+        chunks.forEach { chunk ->
+            for (index in 0 until chunk.length()) result.put(chunk.getJSONObject(index))
+        }
+        result
+    }
 
     suspend fun selectAll(
         table: String,
