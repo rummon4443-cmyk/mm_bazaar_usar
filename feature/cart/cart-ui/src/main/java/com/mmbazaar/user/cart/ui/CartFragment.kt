@@ -58,7 +58,7 @@ class CartFragment : Fragment() {
                     binding.tvCartSubtotal.text = "মোট: ৳ ${String.format(Locale.US, "%,.0f", state.subtotal)}"
                     binding.tvCartError.text = state.errorMessage.orEmpty()
                     binding.btnCartCheckout.isEnabled = state.items.isNotEmpty()
-                    binding.btnCartCheckout.setOnClickListener { (requireActivity() as CartActionsOwner).onCartCheckoutRequested() }
+                    binding.btnCartCheckout.setOnClickListener { (requireActivity() as CartActionsOwner).onCartCheckoutRequested(state.items) }
                 }
             }
         }
