@@ -1911,14 +1911,10 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         }
         lifecycleScope.launch {
             try {
-                val rows = if (!api.userId.isNullOrBlank()) {
-                    featureContainer.supabase.selectAll("rpc/get_my_orders_safe", "select=*")
-                } else {
-                    JSONArray().apply {
-                        guestOrderIds.forEach { id ->
-                            guestOrderTokens[id]?.takeIf { it.isNotBlank() }?.let { token ->
-                                featureContainer.getGuestOrders(id, token).forEach { put(it.toLegacyJson()) }
-                            }
+                val rows = JSONArray().apply {
+                    guestOrderIds.forEach { id ->
+                        guestOrderTokens[id]?.takeIf { it.isNotBlank() }?.let { token ->
+                            featureContainer.getGuestOrders(id, token).forEach { put(it.toLegacyJson()) }
                         }
                     }
                 }
