@@ -158,16 +158,19 @@ class SupabaseCheckoutRepository(
     private suspend fun calculateCouponDiscount(code: String, subtotal: Double): Double {
         val normalized = code.trim().uppercase(Locale.ROOT)
         require(normalized.isNotBlank()) { "কুপন কোড লিখুন" }
+        val encodedCode = java.net.URLEncoder.encode(normalized, "UTF-8")
         val rows = supabase.select(
             "coupons",
-            "select=*&code=eq.${java.net.URLEncoder.encode(normalized, "UTF-8")}&is_active=eq.true"
+            "select=*&code=eq.$encodedCode&is_active=eq.true"
         )
         require(rows.length() > 0) { "অবৈধ কুপন কোড" }
         val coupon = rows.getJSONObject(0)
         val expiry = coupon.optString("expires_at")
-        require(expiry.isBlank() || parseIsoMillis(expiry)?.let { it >= System.currentTimeMillis() } == true) {
-            "কুপনের মেয়াদ শেষ"
+        val expired = if (expiry.isBlank()) false else {
+            parseIsoMillis(expiry)?.let { it < System.currentTimeMillis() }
+                ?: (expiry.take(19) < SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
         }
+        require(!expired) { "কুপনের মেয়াদ শেষ" }
         val usageLimit = coupon.optInt("usage_limit", 0)
         require(usageLimit <= 0 || usageLimit > coupon.optInt("used_count", 0)) { "কুপনের ব্যবহার সীমা শেষ" }
         require(subtotal >= coupon.optDouble("min_order", 0.0)) {
