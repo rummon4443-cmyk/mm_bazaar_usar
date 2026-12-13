@@ -19,6 +19,8 @@ import com.mmbazaar.user.cart.UpdateCartQuantityUseCase
 import com.mmbazaar.user.cart.data.LocalCartRepository
 import com.mmbazaar.user.cart.ui.CartViewModel
 import com.mmbazaar.user.catalog.GetCatalogProductsUseCase
+import com.mmbazaar.user.catalog.GetRankedProductIdsUseCase
+import com.mmbazaar.user.catalog.CatalogQuery
 import com.mmbazaar.user.catalog.data.SupabaseCatalogRepository
 import com.mmbazaar.user.catalog.ui.CatalogViewModel
 import com.mmbazaar.user.core.network.Supabase
@@ -80,6 +82,9 @@ class UserFeatureContainer(context: Context) {
         SignInUseCase(authRepository), SignUpUseCase(authRepository),
         RequestPasswordResetUseCase(authRepository), SignOutUseCase(authRepository)
     )
+
+    suspend fun getRankedCatalogProductIds(query: CatalogQuery) =
+        GetRankedProductIdsUseCase(catalogRepository)(query)
 
     fun createCatalogViewModel() = CatalogViewModel(
         GetCatalogProductsUseCase(catalogRepository)
