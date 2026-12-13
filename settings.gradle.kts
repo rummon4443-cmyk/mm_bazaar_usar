@@ -14,8 +14,6 @@ include(
     ":core:core-design"
 )
 
-// Catalog domain source currently lives at feature/catalog-domain; keep its
-// existing source path while exposing the final nested Gradle project path.
 include(":feature:catalog:catalog-domain")
 project(":feature:catalog:catalog-domain").projectDir = file("feature/catalog-domain")
 
@@ -25,7 +23,6 @@ include(":feature:auth:auth-ui")
 include(":feature:home:home-domain")
 include(":feature:home:home-data")
 include(":feature:home:home-ui")
-include(":feature:catalog:catalog-domain")
 include(":feature:catalog:catalog-data")
 include(":feature:catalog:catalog-ui")
 include(":feature:product-details:product-details-domain")

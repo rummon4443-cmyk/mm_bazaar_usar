@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.mmbazaar.user.feature.product.details.data"
+    namespace = "com.mmbazaar.user.feature.productdetails.data"
     compileSdk = 35
     defaultConfig { minSdk = 24 }
     compileOptions {
@@ -16,8 +16,6 @@ android {
 
 dependencies {
     implementation(project(":feature:product-details:product-details-domain"))
-    implementation(project(":core:core-model"))
-    implementation(project(":core:core-common"))
     implementation(project(":core:core-network"))
-    implementation(project(":core:core-datastore"))
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }

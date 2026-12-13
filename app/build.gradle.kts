@@ -24,23 +24,24 @@ android {
 }
 
 dependencies {
-    // Transitional legacy screens still instantiate the shared Supabase client directly.
     implementation(project(":core:core-network"))
-    // Temporary bridge: MainActivity still calls the extracted pure catalog policy.
-    // Remove this direct dependency when the Catalog UI migration is complete.
+    implementation(project(":core:core-datastore"))
     implementation(project(":feature:catalog:catalog-domain"))
+    implementation(project(":feature:catalog:catalog-data"))
+    implementation(project(":feature:catalog:catalog-ui"))
+    implementation(project(":feature:product-details:product-details-domain"))
+    implementation(project(":feature:product-details:product-details-data"))
+    implementation(project(":feature:product-details:product-details-ui"))
+    implementation(project(":feature:cart:cart-domain"))
+    implementation(project(":feature:cart:cart-data"))
+    implementation(project(":feature:cart:cart-ui"))
+    implementation(project(":feature:wishlist:wishlist-domain"))
+    implementation(project(":feature:wishlist:wishlist-data"))
+    implementation(project(":feature:wishlist:wishlist-ui"))
     implementation(project(":feature:auth:auth-data"))
     implementation(project(":feature:auth:auth-ui"))
     implementation(project(":feature:home:home-data"))
     implementation(project(":feature:home:home-ui"))
-    implementation(project(":feature:catalog:catalog-data"))
-    implementation(project(":feature:catalog:catalog-ui"))
-    implementation(project(":feature:product-details:product-details-data"))
-    implementation(project(":feature:product-details:product-details-ui"))
-    implementation(project(":feature:cart:cart-data"))
-    implementation(project(":feature:cart:cart-ui"))
-    implementation(project(":feature:wishlist:wishlist-data"))
-    implementation(project(":feature:wishlist:wishlist-ui"))
     implementation(project(":feature:checkout:checkout-data"))
     implementation(project(":feature:checkout:checkout-ui"))
     implementation(project(":feature:orders:orders-data"))

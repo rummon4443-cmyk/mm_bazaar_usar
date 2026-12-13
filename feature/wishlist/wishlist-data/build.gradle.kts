@@ -16,8 +16,5 @@ android {
 
 dependencies {
     implementation(project(":feature:wishlist:wishlist-domain"))
-    implementation(project(":core:core-model"))
-    implementation(project(":core:core-common"))
-    implementation(project(":core:core-network"))
     implementation(project(":core:core-datastore"))
 }

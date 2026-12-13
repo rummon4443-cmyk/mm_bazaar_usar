@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.mmbazaar.user.feature.product.details.ui"
+    namespace = "com.mmbazaar.user.feature.productdetails.ui"
     compileSdk = 35
     defaultConfig { minSdk = 24 }
     compileOptions {
@@ -16,7 +16,6 @@ android {
 
 dependencies {
     implementation(project(":feature:product-details:product-details-domain"))
-    implementation(project(":core:core-common"))
     implementation(project(":core:core-design"))
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")

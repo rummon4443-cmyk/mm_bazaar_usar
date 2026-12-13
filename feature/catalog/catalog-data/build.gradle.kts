@@ -16,8 +16,6 @@ android {
 
 dependencies {
     implementation(project(":feature:catalog:catalog-domain"))
-    implementation(project(":core:core-model"))
-    implementation(project(":core:core-common"))
     implementation(project(":core:core-network"))
-    implementation(project(":core:core-datastore"))
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }

@@ -6,9 +6,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization") version "2.0.21" apply false
 }
 
-
-// Guard the architectural boundary: feature modules may only depend on
-// modules in their own feature group, never on another feature's internals.
+// Architectural guard: feature modules cannot depend on another feature's implementation.
 tasks.register("verifyFeatureIsolation") {
     group = "verification"
     description = "Checks feature-to-feature dependency isolation and pure domain boundaries."
@@ -38,16 +36,12 @@ tasks.register("verifyFeatureIsolation") {
                     source.plugins.hasPlugin("org.jetbrains.kotlin.android")) {
                     violations += "${source.path} applies an Android plugin; domain must remain pure Kotlin/JVM"
                 }
-
-                val forbiddenGroups = setOf(
-                    "androidx", "com.android", "com.squareup.okhttp3",
-                    "io.ktor", "androidx.room"
-                )
+                val forbiddenGroups = setOf("androidx", "com.android", "com.squareup.okhttp3", "io.ktor", "androidx.room")
                 source.configurations.forEach { configuration ->
                     configuration.dependencies.forEach { dependency ->
                         val group = dependency.group.orEmpty()
                         if (forbiddenGroups.any { group == it || group.startsWith("$it.") }) {
-                            violations += "${source.path} -> ${dependency.group}:${dependency.name} (Android/framework dependency in domain)"
+                            violations += "${source.path} -> ${dependency.group}:${dependency.name} (framework dependency in domain)"
                         }
                     }
                 }
@@ -55,11 +49,8 @@ tasks.register("verifyFeatureIsolation") {
         }
 
         if (violations.isNotEmpty()) {
-            throw GradleException(
-                "Feature isolation violations found:\\n" + violations.joinToString("\\n")
-            )
+            throw GradleException("Feature isolation violations found:\\n" + violations.joinToString("\\n"))
         }
-
         logger.lifecycle("Feature isolation checks passed for ${featureProjects.size} feature modules.")
     }
 }

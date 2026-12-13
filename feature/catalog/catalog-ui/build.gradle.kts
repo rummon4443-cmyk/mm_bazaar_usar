@@ -16,7 +16,6 @@ android {
 
 dependencies {
     implementation(project(":feature:catalog:catalog-domain"))
-    implementation(project(":core:core-common"))
     implementation(project(":core:core-design"))
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
