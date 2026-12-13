@@ -5,34 +5,42 @@
     android:viewportWidth="360"
     android:viewportHeight="76">
 
-    <!-- The outer path creates a real asymmetric wave silhouette. -->
+    <!-- Opaque full-height base: prevents the lower header from showing the white page behind it. -->
     <path
         android:fillColor="#0A1D38"
-        android:pathData="M0,0 H360 V39 C331,43 306,45 280,40 C226,30 202,58 151,49 C99,40 57,61 0,46 Z" />
+        android:pathData="M0,0 H360 V76 H0 Z" />
 
-    <!-- Aurora gradient-like color fields, kept static for low-RAM devices. -->
+    <!-- Aurora upper color field. -->
     <path
         android:fillColor="#102F59"
         android:fillAlpha="0.96"
-        android:pathData="M0,0 H360 V39 C331,43 306,45 280,40 C226,30 202,58 151,49 C99,40 57,61 0,46 Z" />
+        android:pathData="M0,0 H360 V43 C331,47 306,49 280,44 C226,34 202,62 151,53 C99,44 57,65 0,50 Z" />
 
+    <!-- Broad lower wave, now fully filled to the bottom edge. -->
     <path
-        android:fillColor="#1C4778"
-        android:fillAlpha="0.82"
-        android:pathData="M0,32 C48,43 91,22 148,32 C204,42 251,27 305,33 C328,35 347,35 360,33 L360,39 C331,43 306,45 280,40 C226,30 202,58 151,49 C99,40 57,61 0,46 Z" />
+        android:fillColor="#153B67"
+        android:fillAlpha="0.96"
+        android:pathData="M0,48 C48,60 91,37 145,48 C204,60 247,42 295,46 C323,48 344,44 360,41 L360,76 H0 Z" />
 
+    <!-- Secondary flowing blue ribbon. -->
     <path
-        android:fillColor="#3B79A8"
-        android:fillAlpha="0.38"
-        android:pathData="M0,27 C59,40 108,19 164,26 C224,34 277,20 360,25 L360,29 C281,24 224,39 164,30 C108,23 59,44 0,31 Z" />
+        android:fillColor="#245482"
+        android:fillAlpha="0.88"
+        android:pathData="M0,60 C48,49 91,69 148,59 C204,49 251,67 305,56 C328,52 347,52 360,49 L360,76 H0 Z" />
 
-    <!-- Fine champagne-gold signature curve. -->
+    <!-- Subtle aurora highlight along the wave. -->
+    <path
+        android:fillColor="#4A83AD"
+        android:fillAlpha="0.34"
+        android:pathData="M0,52 C59,65 108,44 164,51 C224,59 277,44 360,41 L360,46 C281,49 224,63 164,55 C108,48 59,69 0,56 Z" />
+
+    <!-- Champagne-gold signature curve. -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#D8BC7A"
-        android:strokeAlpha="0.82"
+        android:strokeAlpha="0.84"
         android:strokeWidth="0.9"
-        android:pathData="M0,34 C48,46 91,23 145,33 C204,45 247,27 295,32 C323,34 344,30 360,27" />
+        android:pathData="M0,47 C48,59 91,36 145,47 C204,59 247,41 295,45 C323,47 344,43 360,40" />
 
     <!-- Quiet orbital arc detail. -->
     <path
