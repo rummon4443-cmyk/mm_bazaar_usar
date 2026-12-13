@@ -232,13 +232,13 @@ class MainActivity : AppCompatActivity() {
         showMainScreen(b.mainScroll, "home")
     }
 
-    private fun createMainPage(title: String, content: View, tab: String): View {
+    private fun createMainPage(title: String, content: View, tab: String, onBack: () -> Unit = { showHomeTab() }): View {
         val density = resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(getColor(R.color.surface_sub)) }
         val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)); setBackgroundColor(getColor(R.color.surface)); elevation = dp(2).toFloat() }
         val heading = TextView(this).apply { text = title; textSize = 19f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(getColor(R.color.text_main)); layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f); gravity = Gravity.CENTER_VERTICAL }
-        val back = TextView(this).apply { text = "‹"; textSize = 34f; gravity = Gravity.CENTER; setTextColor(getColor(R.color.text_main)); layoutParams = LinearLayout.LayoutParams(dp(42), dp(48)); contentDescription = "হোমে ফিরে যান"; setOnClickListener { showHomeTab() } }
+        val back = TextView(this).apply { text = "‹"; textSize = 34f; gravity = Gravity.CENTER; setTextColor(getColor(R.color.text_main)); layoutParams = LinearLayout.LayoutParams(dp(42), dp(48)); contentDescription = "পেছনে যান"; setOnClickListener { onBack() } }
         toolbar.addView(back); toolbar.addView(heading)
         page.addView(toolbar)
         if (content.parent is android.view.ViewGroup) (content.parent as android.view.ViewGroup).removeView(content)
@@ -855,11 +855,37 @@ class MainActivity : AppCompatActivity() {
         activeReviewProductId = p.optString("id")
         loadProductReviews(p.optString("id"), reviews)
         val buy = Button(this).apply { text = "এখনই কিনুন"; styleActionButton(this, true) }; box.addView(buy)
-        val d=AlertDialog.Builder(this).setTitle("পণ্যের বিবরণ").setView(ScrollView(this).apply{addView(box)}).setPositiveButton("কার্টে যোগ করুন",null).setNeutralButton("রিভিউ লিখুন",null).setNegativeButton("বন্ধ",null).create()
-        buy.setOnClickListener { val sz=if(sizes.isNotEmpty() && toggles.optBoolean("f_p_size",true)) sizeSpin.selectedItem?.toString().orEmpty() else ""; val co=if(colors.isNotEmpty() && toggles.optBoolean("f_p_color",true)) colorSpin.selectedItem?.toString().orEmpty() else ""; val before=cart[cartKey(p.optString("id"),sz,co)]?.qty ?: 0; addLine(p,sz,co); if((cart[cartKey(p.optString("id"),sz,co)]?.qty ?: 0)>before){d.dismiss();showCheckout()} }
-        d.setOnShowListener { styleDialogButtons(d); d.window?.setLayout(-1, (resources.displayMetrics.heightPixels * .88f).toInt()); d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { val sz=if(sizes.isNotEmpty() && toggles.optBoolean("f_p_size",true)) sizeSpin.selectedItem?.toString().orEmpty() else ""; val co=if(colors.isNotEmpty() && toggles.optBoolean("f_p_color",true)) colorSpin.selectedItem?.toString().orEmpty() else ""; val before=cart[cartKey(p.optString("id"),sz,co)]?.qty ?: 0; addLine(p,sz,co); if((cart[cartKey(p.optString("id"),sz,co)]?.qty ?: 0)>before) d.dismiss() }; d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { d.dismiss(); openReview(p) } }
-        d.setOnDismissListener { if (activeReviewView === reviews) { activeReviewView = null; activeReviewProductId = null } }
-        d.show()
+        val returnTab = activeMainTab
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(box) }
+        val pageContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        pageContent.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(12, 8, 12, 12) }
+        val addToCart = Button(this).apply { text = "কার্টে যোগ করুন"; styleActionButton(this, false) }
+        val buyNow = Button(this).apply { text = "এখনই কিনুন"; styleActionButton(this, true) }
+        actions.addView(addToCart, LinearLayout.LayoutParams(0, dpForMainPage(50), 1f).apply { setMargins(3, 0, 5, 0) })
+        actions.addView(buyNow, LinearLayout.LayoutParams(0, dpForMainPage(50), 1f).apply { setMargins(5, 0, 3, 0) })
+        pageContent.addView(actions)
+        fun selectedVariant(): Pair<String, String> {
+            val size = if (sizes.isNotEmpty() && toggles.optBoolean("f_p_size", true)) sizeSpin.selectedItem?.toString().orEmpty() else ""
+            val color = if (colors.isNotEmpty() && toggles.optBoolean("f_p_color", true)) colorSpin.selectedItem?.toString().orEmpty() else ""
+            return size to color
+        }
+        addToCart.setOnClickListener {
+            val (size, color) = selectedVariant()
+            addLine(p, size, color)
+        }
+        buyNow.setOnClickListener {
+            val (size, color) = selectedVariant()
+            val before = cart[cartKey(p.optString("id"), size, color)]?.qty ?: 0
+            addLine(p, size, color)
+            if ((cart[cartKey(p.optString("id"), size, color)]?.qty ?: 0) > before) showCheckout()
+        }
+        val reviewButton = Button(this).apply { text = "রিভিউ লিখুন"; styleActionButton(this, false); setOnClickListener { openReview(p) } }
+        box.addView(reviewButton)
+        createMainPage("পণ্যের বিবরণ", pageContent, returnTab) {
+            if (activeReviewView === reviews) { activeReviewView = null; activeReviewProductId = null }
+            when (returnTab) { "catalog" -> showCategoryPage(); "cart" -> showCart(); "wishlist" -> showWishlist(); "profile" -> showProfile(); else -> showHomeTab() }
+        }
     }
 
     private fun shareProduct(p: JSONObject) {
@@ -1477,30 +1503,53 @@ class MainActivity : AppCompatActivity() {
             }
         }
         box.addView(name); box.addView(phone); box.addView(email); box.addView(pass); box.addView(forgot)
-        val dialog = AlertDialog.Builder(this).setTitle("লগইন / রেজিস্ট্রেশন")
-            .setView(box).setPositiveButton("লগইন", null)
-            .setNeutralButton("নতুন অ্যাকাউন্ট খুলুন", null)
-            .setNegativeButton("বন্ধ", null).create()
-        dialog.setOnShowListener {
-            styleDialogButtons(dialog)
-            val submit = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-            val switch = dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
-            fun updateMode() {
-                name.visibility = if (signupMode) View.VISIBLE else View.GONE
-                phone.visibility = if (signupMode) View.VISIBLE else View.GONE
-                forgot.visibility = if (signupMode) View.GONE else View.VISIBLE
-                submit.text = if (signupMode) "রেজিস্ট্রেশন করুন" else "লগইন করুন"
-                switch.text = if (signupMode) "লগইনে ফিরে যান" else "নতুন অ্যাকাউন্ট খুলুন"
-            }
-            submit.setOnClickListener {
-                doAuth(email.text.toString(), pass.text.toString(), name.text.toString(), phone.text.toString(), signupMode, dialog)
-            }
-            switch.setOnClickListener { signupMode = !signupMode; updateMode() }
-            updateMode()
+        val returnTab = activeMainTab
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(box) }
+        val pageContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        pageContent.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(16, 8, 16, 12) }
+        val submit = Button(this).apply { text = "লগইন করুন"; styleActionButton(this, true) }
+        val switch = Button(this).apply { text = "নতুন অ্যাকাউন্ট খুলুন"; styleActionButton(this, false) }
+        actions.addView(submit, LinearLayout.LayoutParams(0, dpForMainPage(50), 1f).apply { setMargins(3, 0, 5, 0) })
+        actions.addView(switch, LinearLayout.LayoutParams(0, dpForMainPage(50), 1f).apply { setMargins(5, 0, 3, 0) })
+        pageContent.addView(actions)
+        fun updateMode() {
+            name.visibility = if (signupMode) View.VISIBLE else View.GONE
+            phone.visibility = if (signupMode) View.VISIBLE else View.GONE
+            forgot.visibility = if (signupMode) View.GONE else View.VISIBLE
+            submit.text = if (signupMode) "রেজিস্ট্রেশন করুন" else "লগইন করুন"
+            switch.text = if (signupMode) "লগইনে ফিরে যান" else "নতুন অ্যাকাউন্ট খুলুন"
         }
-        dialog.show()
+        submit.setOnClickListener { doAuth(email.text.toString(), pass.text.toString(), name.text.toString(), phone.text.toString(), signupMode, submit) }
+        switch.setOnClickListener { signupMode = !signupMode; updateMode() }
+        updateMode()
+        createMainPage("লগইন / রেজিস্ট্রেশন", pageContent, returnTab) {
+            when (returnTab) { "cart" -> showCart(); "profile" -> showProfile(); "checkout" -> showCart(); else -> showHomeTab() }
+        }
     }
-    private fun doAuth(email:String,password:String,name:String,phone:String,signup:Boolean,d:AlertDialog){if(isAuthSubmitting)return;val cleanEmail=email.trim();if(!android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()){toast("সঠিক ইমেইল ঠিকানা দিন");return};if(password.isBlank()){toast("পাসওয়ার্ড লিখুন");return};isAuthSubmitting=true;d.getButton(AlertDialog.BUTTON_POSITIVE)?.apply{isEnabled=false;text=if(signup)"অ্যাকাউন্ট তৈরি হচ্ছে…" else "লগইন হচ্ছে…"};lifecycleScope.launch{runCatching{if(signup){if(name.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(phone.filter{it.isDigit()}))throw IllegalArgumentException("নাম ও সঠিক ১১ ডিজিটের ফোন দিন");if(password.length<6)throw IllegalArgumentException("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে");api.signUp(cleanEmail,password,name.trim(),phone.filter{it.isDigit()})}else api.signIn(cleanEmail,password);d.dismiss();refreshUserData();toast(if(signup)"অ্যাকাউন্ট তৈরি হয়েছে" else "লগইন সফল");showProfile()}.onFailure{toast(it.message?:"লগইন ব্যর্থ")};isAuthSubmitting=false;if(d.isShowing)d.getButton(AlertDialog.BUTTON_POSITIVE)?.apply{isEnabled=true;text=if(signup)"রেজিস্ট্রেশন করুন" else "লগইন করুন"}}}
+    private fun doAuth(email:String,password:String,name:String,phone:String,signup:Boolean,submit:Button){
+        if(isAuthSubmitting)return
+        val cleanEmail=email.trim()
+        if(!android.util.Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()){toast("সঠিক ইমেইল ঠিকানা দিন");return}
+        if(password.isBlank()){toast("পাসওয়ার্ড লিখুন");return}
+        isAuthSubmitting=true
+        submit.isEnabled=false
+        lifecycleScope.launch {
+            runCatching {
+                if(signup){
+                    if(name.isBlank()||!Regex("^01[3-9][0-9]{8}$").matches(phone.filter{it.isDigit()}))throw IllegalArgumentException("নাম ও সঠিক ১১ ডিজিটের ফোন দিন")
+                    if(password.length<6)throw IllegalArgumentException("পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে")
+                    api.signUp(cleanEmail,password,name.trim(),phone.filter{it.isDigit()})
+                } else api.signIn(cleanEmail,password)
+                refreshUserData()
+                toast(if(signup)"অ্যাকাউন্ট তৈরি হয়েছে" else "লগইন সফল")
+                showProfile()
+            }.onFailure{toast(it.message?: "লগইন ব্যর্থ")}
+            isAuthSubmitting=false
+            submit.isEnabled=true
+            submit.text=if(signup)"রেজিস্ট্রেশন করুন" else "লগইন করুন"
+        }
+    }
     private fun openReview(p:JSONObject){
         if(api.userId==null){showAuth();return}
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)}
