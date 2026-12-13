@@ -808,8 +808,6 @@ class MainActivity : AppCompatActivity() {
             ad.optString("image_url").takeIf { it.startsWith("https://") }?.let { url ->
                 load(url) {
                     crossfade(false)
-                    placeholder(android.R.color.white)
-                    error(android.R.color.white)
                 }
             }
         }
