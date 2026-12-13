@@ -364,7 +364,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         val hosted = supportFragmentManager.fragments.toList()
         if (hosted.isNotEmpty()) {
             runCatching {
-                supportFragmentManager.beginTransaction().apply { hosted.forEach(::remove) }
+                supportFragmentManager.beginTransaction().apply { hosted.forEach { fragment -> remove(fragment) } }
                     .commitNowAllowingStateLoss()
             }
         }
