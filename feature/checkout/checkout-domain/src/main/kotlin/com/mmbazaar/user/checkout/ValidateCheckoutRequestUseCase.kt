@@ -9,7 +9,8 @@ class ValidateCheckoutRequestUseCase {
                 line.quantity in 1..99 && line.unitPrice.isFinite() && line.unitPrice >= 0.0
         }) { "কার্টের পণ্যের তথ্য সঠিক নয়" }
         require(request.address.recipientName.isNotBlank()) { "প্রাপকের নাম লিখুন" }
-        require(request.address.phone.filter(Char::isDigit).length >= 10) { "সঠিক ফোন নম্বর লিখুন" }
+        val phone = request.address.phone.filter(Char::isDigit)
+        require(Regex("^01[3-9][0-9]{8}$").matches(phone)) { "সঠিক ১১ ডিজিটের নম্বর দিন" }
         require(request.address.addressLine.isNotBlank()) { "ডেলিভারি ঠিকানা লিখুন" }
         require(request.address.deliveryZone in setOf("in", "out")) { "ডেলিভারি এলাকা সঠিক নয়" }
         require(request.paymentCode in setOf("cod", "bkash", "nagad")) { "পেমেন্ট পদ্ধতি সঠিক নয়" }
