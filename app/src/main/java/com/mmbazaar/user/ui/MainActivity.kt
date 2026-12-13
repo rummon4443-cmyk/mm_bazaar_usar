@@ -1056,7 +1056,8 @@ class MainActivity : AppCompatActivity() {
             isNestedScrollingEnabled = true
             clipToPadding = false
             overScrollMode = View.OVER_SCROLL_NEVER
-            addView(scrollContent, android.view.ViewGroup.LayoutParams(-1, -1))
+            // A single vertical scroller owns search, categories, filters and the grid.
+            addView(scrollContent, android.view.ViewGroup.LayoutParams(-1, -2))
         }
         page.addView(scrollArea, LinearLayout.LayoutParams(-1, 0, 1f))
 
@@ -1065,7 +1066,7 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(8), dp(10), dp(8), dp(4))
         }
-        scrollContent.addView(body, LinearLayout.LayoutParams(-1, -1))
+        scrollContent.addView(body, LinearLayout.LayoutParams(-1, -2))
 
         fun title(text: String) = TextView(this).apply {
             this.text = text
@@ -1140,12 +1141,14 @@ class MainActivity : AppCompatActivity() {
             { toggles.optBoolean("f_s_wishlist", true) }
         )
         grid.adapter = catalogProductAdapter
-        body.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
+        // The grid is wrap-content and never scrolls independently. The parent
+        // NestedScrollView is the only vertical scrolling surface on this page.
+        body.addView(grid, LinearLayout.LayoutParams(-1, -2))
 
         var query = ""
         var rows: List<JSONObject> = emptyList()
         var catalogDisplayedCount = 0
-        val catalogInitialBatchSize = 20
+        val catalogInitialBatchSize = 40
         val catalogBatchSize = 100
         var pendingCatalogFilter: Runnable? = null
 
@@ -1156,18 +1159,30 @@ class MainActivity : AppCompatActivity() {
             if (end <= start) return
             catalogDisplayedCount = end
             catalogProductAdapter.append(rows.subList(start, end))
+            scrollArea.post { 
+                val child = scrollArea.getChildAt(0) ?: return@post
+                val threshold = dp(520)
+                if (scrollArea.scrollY + scrollArea.height >= child.height - threshold &&
+                    catalogDisplayedCount < rows.size
+                ) appendNextCatalogBatch()
+            }
         }
 
-        grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                super.onScrolled(recyclerView, dx, dy)
-                if (dy <= 0) return
-                val manager = recyclerView.layoutManager as? GridLayoutManager ?: return
-                if (manager.findLastVisibleItemPosition() >= catalogDisplayedCount - 8) {
-                    appendNextCatalogBatch()
-                }
+        fun appendCatalogWhenNearEnd() {
+            if (catalogDisplayedCount >= rows.size) return
+            val child = scrollArea.getChildAt(0) ?: return
+            val threshold = dp(520)
+            if (scrollArea.scrollY + scrollArea.height >= child.height - threshold) {
+                appendNextCatalogBatch()
             }
-        })
+        }
+
+        scrollArea.setOnScrollChangeListener { _, _, _, _, _ ->
+            appendCatalogWhenNearEnd()
+        }
+        scrollArea.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            scrollArea.post { appendCatalogWhenNearEnd() }
+        }
 
         fun refresh() {
             rows = products.filter { p ->
@@ -1195,10 +1210,8 @@ class MainActivity : AppCompatActivity() {
             catalogProductAdapter.replace(rows.take(catalogDisplayedCount))
             count.text = rows.size.toString() + " টি পণ্য পাওয়া গেছে"
             grid.scrollToPosition(0)
-            grid.post {
-                if (!grid.canScrollVertically(1) && catalogDisplayedCount < rows.size) {
-                    appendNextCatalogBatch()
-                }
+            scrollArea.post {
+                appendCatalogWhenNearEnd()
             }
         }
 
