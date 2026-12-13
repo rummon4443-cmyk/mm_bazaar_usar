@@ -67,6 +67,7 @@ import com.mmbazaar.user.support.ui.SupportActionsOwner
 import com.mmbazaar.user.support.ui.SupportFragment
 import com.mmbazaar.user.account.ui.AccountFragment
 import com.mmbazaar.user.notifications.ui.NotificationsFragment
+import com.mmbazaar.user.orders.OrderSummary
 import com.mmbazaar.user.orders.ui.OrdersFragment
 import com.mmbazaar.user.reviews.ui.ReviewsFragment
 import com.mmbazaar.user.core.network.StoreRealtime
@@ -615,6 +616,17 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         .put("is_flash_sale", isFlashSale).put("flash_ends_at", flashEndsAt)
         .put("avg_rating", averageRating).put("review_count", reviewCount)
         .put("is_active", isActive).put("created_at", createdAt)
+
+    private fun OrderSummary.toLegacyJson() = JSONObject()
+        .put("id", id).put("order_code", orderNumber).put("status", status)
+        .put("total_amount", total).put("created_at", createdAt)
+        .put("items", JSONArray().apply {
+            items.forEach { item -> put(JSONObject().put("title", item.title).put("qty", item.quantity)) }
+        })
+        .put("courier_info", JSONObject().apply {
+            put("service", courierService ?: "")
+            put("trackingId", trackingId ?: "")
+        })
 
     private fun loadStore() {
         if (storeLoadInProgress) { storeReloadPending = true; return }
@@ -1899,10 +1911,16 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         }
         lifecycleScope.launch {
             try {
-                val rows = if (api.userId != null) {
-                    api.selectAll("rpc/get_my_orders_safe", "select=*")
+                val rows = if (!api.userId.isNullOrBlank()) {
+                    featureContainer.supabase.selectAll("rpc/get_my_orders_safe", "select=*")
                 } else {
-                    JSONArray().apply { guestOrderIds.forEach { id -> guestOrderTokens[id]?.takeIf { it.isNotBlank() }?.let { token -> val result = JSONArray(api.rpc("get_guest_orders_with_token", JSONObject().put("p_order_id", id).put("p_access_token", token))); for (j in 0 until result.length()) put(result.getJSONObject(j)) } } }
+                    JSONArray().apply {
+                        guestOrderIds.forEach { id ->
+                            guestOrderTokens[id]?.takeIf { it.isNotBlank() }?.let { token ->
+                                featureContainer.getGuestOrders(id, token).forEach { put(it.toLegacyJson()) }
+                            }
+                        }
+                    }
                 }
                 val content = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(14, 8, 14, 8) }
                 if (rows.length() == 0) {
@@ -1971,7 +1989,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                                     AlertDialog.Builder(this@MainActivity).setMessage("আপনি কি এই অর্ডারটি বাতিল করতে চান?")
                                         .setPositiveButton("হ্যাঁ, বাতিল করুন") { _, _ ->
                                             lifecycleScope.launch {
-                                                runCatching { api.rpc("cancel_guest_order_with_token", JSONObject().put("p_order_id", orderId).put("p_access_token", guestOrderTokens[orderId] ?: JSONObject.NULL)) }
+                                                runCatching { featureContainer.cancelOrder(orderId, guestOrderTokens[orderId]) }
                                                     .onSuccess { toast("অর্ডার বাতিলের অনুরোধ সফল"); showOrders() }
                                                     .onFailure { toast("অর্ডার বাতিল হয়নি: ${it.message}") }
                                             }
