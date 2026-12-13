@@ -611,14 +611,14 @@ class MainActivity : AppCompatActivity() {
         val urls = gallery.filter(String::isNotBlank).distinct().ifEmpty { listOf(url) }
         var index = urls.indexOf(url).coerceAtLeast(0)
         val density = resources.displayMetrics.density
-        val imageMatrix = android.graphics.Matrix()
+        val zoomMatrix = android.graphics.Matrix()
         val image = ImageView(this).apply {
             scaleType = ImageView.ScaleType.MATRIX
             setBackgroundColor(android.graphics.Color.BLACK)
             contentDescription = "বড় করে পণ্যের ছবি দেখুন"
             load(urls[index]) { crossfade(true) }
-            imageMatrix.reset()
-            matrix = imageMatrix
+            zoomMatrix.reset()
+            this.imageMatrix = zoomMatrix
         }
         val counter = TextView(this).apply {
             setTextColor(android.graphics.Color.WHITE)
@@ -639,7 +639,7 @@ class MainActivity : AppCompatActivity() {
         frame.addView(image, FrameLayout.LayoutParams(-1, -1))
         frame.addView(counter, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = (18*density).toInt() })
         frame.addView(close, FrameLayout.LayoutParams((48*density).toInt(), (48*density).toInt(), Gravity.TOP or Gravity.END).apply { topMargin = (12*density).toInt(); marginEnd = (12*density).toInt() })
-        fun resetZoom() { imageMatrix.reset(); image.imageMatrix = imageMatrix; image.invalidate() }
+        fun resetZoom() { zoomMatrix.reset(); image.imageMatrix = zoomMatrix; image.invalidate() }
         fun showIndex() { image.load(urls[index]) { crossfade(true) }; resetZoom(); counter.text = "${index + 1} / ${urls.size}"; counter.visibility = if (urls.size > 1) View.VISIBLE else View.GONE }
         val dialog = AlertDialog.Builder(this).setView(frame).create()
         close.setOnClickListener { dialog.dismiss() }
@@ -653,9 +653,9 @@ class MainActivity : AppCompatActivity() {
             override fun onScale(detector: android.view.ScaleGestureDetector): Boolean {
                 val next = (scale * detector.scaleFactor).coerceIn(1f, 5f)
                 val factor = next / scale
-                imageMatrix.postScale(factor, factor, detector.focusX, detector.focusY)
+                zoomMatrix.postScale(factor, factor, detector.focusX, detector.focusY)
                 scale = next
-                image.imageMatrix = imageMatrix
+                image.imageMatrix = zoomMatrix
                 return true
             }
         })
@@ -666,8 +666,8 @@ class MainActivity : AppCompatActivity() {
                 MotionEvent.ACTION_POINTER_DOWN -> true
                 MotionEvent.ACTION_MOVE -> {
                     if (!scaleDetector.isInProgress && scale > 1.01f && event.pointerCount == 1) {
-                        imageMatrix.postTranslate(event.x - lastX, event.y - lastY)
-                        image.imageMatrix = imageMatrix
+                        zoomMatrix.postTranslate(event.x - lastX, event.y - lastY)
+                        image.imageMatrix = zoomMatrix
                     }
                     lastX = event.x; lastY = event.y
                     true
@@ -676,7 +676,7 @@ class MainActivity : AppCompatActivity() {
                     val now = android.os.SystemClock.elapsedRealtime()
                     if (now - previousTap < 320L) {
                         if (scale > 1.01f) { scale = 1f; resetZoom() }
-                        else { scale = 2.5f; imageMatrix.postScale(2.5f, 2.5f, event.x, event.y); image.imageMatrix = imageMatrix }
+                        else { scale = 2.5f; zoomMatrix.postScale(2.5f, 2.5f, event.x, event.y); image.imageMatrix = zoomMatrix }
                         previousTap = 0L
                     } else {
                         previousTap = now
@@ -976,8 +976,8 @@ class MainActivity : AppCompatActivity() {
         val pageContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         pageContent.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(12, 8, 12, 12) }
-        val addToCart = Button(this).apply { text = "কার্টে যোগ করুন"; styleActionButton(this, false) }
-        val buyNow = Button(this).apply { text = "এখনই কিনুন"; styleActionButton(this, true) }
+        val addToCart = Button(this).apply { text = "কার্টে যোগ করুন"; styleActionButton(this, false); textSize = 11f; setPadding(dpForMainPage(5), dpForMainPage(6), dpForMainPage(5), dpForMainPage(6)); isSingleLine = true; minWidth = 0 }
+        val buyNow = Button(this).apply { text = "এখনই কিনুন"; styleActionButton(this, true); textSize = 11f; setPadding(dpForMainPage(5), dpForMainPage(6), dpForMainPage(5), dpForMainPage(6)); isSingleLine = true; minWidth = 0 }
         actions.addView(addToCart, LinearLayout.LayoutParams(0, dpForMainPage(50), 1f).apply { setMargins(3, 0, 5, 0) })
         actions.addView(buyNow, LinearLayout.LayoutParams(0, dpForMainPage(50), 1f).apply { setMargins(5, 0, 3, 0) })
         pageContent.addView(actions)
