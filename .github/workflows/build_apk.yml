@@ -38,5 +38,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MM-BAZAAR-APK
-          path: release/MM_BAZAAR.APK
+          path: release/MM-BAZAAR.apk
           if-no-files-found: error
