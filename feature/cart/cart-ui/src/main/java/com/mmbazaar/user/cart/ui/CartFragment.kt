@@ -49,9 +49,16 @@ class CartFragment : Fragment() {
                             text = "+"
                             setOnClickListener { viewModel.update(item.key, item.quantity + 1) }
                         })
+                        row.addView(android.widget.Button(requireContext()).apply {
+                            text = "সরান"
+                            setOnClickListener { viewModel.remove(item.key) }
+                        })
                         binding.cartRows.addView(row)
                     }
                     binding.tvCartSubtotal.text = "মোট: ৳ ${String.format(Locale.US, "%,.0f", state.subtotal)}"
+                    binding.tvCartError.text = state.errorMessage.orEmpty()
+                    binding.btnCartCheckout.isEnabled = state.items.isNotEmpty()
+                    binding.btnCartCheckout.setOnClickListener { (requireActivity() as CartActionsOwner).onCartCheckoutRequested() }
                 }
             }
         }
