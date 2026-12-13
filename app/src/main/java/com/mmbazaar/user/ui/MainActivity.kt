@@ -52,6 +52,8 @@ import com.mmbazaar.user.account.ui.AccountViewModelFactoryOwner
 import com.mmbazaar.user.reviews.ui.ReviewsViewModelFactoryOwner
 import com.mmbazaar.user.notifications.ui.NotificationsViewModelFactoryOwner
 import com.mmbazaar.user.support.ui.SupportViewModelFactoryOwner
+import com.mmbazaar.user.account.ui.AccountFragment
+import com.mmbazaar.user.notifications.ui.NotificationsFragment
 import com.mmbazaar.user.core.network.StoreRealtime
 import com.mmbazaar.user.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
@@ -377,6 +379,12 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         b.tvProductHeading.text = "সকল পণ্য"
         applyFilter()
         updateBottomNavigation("home")
+    }
+
+    private fun showFeaturePage(title: String, fragment: androidx.fragment.app.Fragment, tab: String, onBack: () -> Unit = { showProfile() }) {
+        val container = FrameLayout(this).apply { id = View.generateViewId() }
+        createMainPage(title, container, tab, onBack)
+        supportFragmentManager.beginTransaction().replace(container.id, fragment).commit()
     }
 
     private fun createMainPage(title: String, content: View, tab: String, onBack: () -> Unit = { showHomeTab() }): View {
@@ -2170,8 +2178,9 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         }
         section(if (loggedIn) "অ্যাকাউন্ট" else "শুরু করুন")
         if (loggedIn) {
-            action("প্রোফাইল সম্পাদনা", { editProfile() })
+            action("প্রোফাইল ও ঠিকানা", { showFeaturePage("প্রোফাইল ও ঠিকানা", AccountFragment(), "profile") })
             action("আমার অর্ডার", { showOrders() })
+            action("নোটিফিকেশন", { showFeaturePage("নোটিফিকেশন", NotificationsFragment(), "profile") })
             action("অর্ডার ট্র্যাক করুন", { trackByPhone() })
             action("কাস্টমার সাপোর্ট চ্যাট", { openChat() })
         } else {
