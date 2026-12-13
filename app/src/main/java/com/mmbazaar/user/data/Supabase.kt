@@ -110,14 +110,18 @@ class Supabase(context: Context) {
         JSONArray(execute(request("$URL/rest/v1/$table?$query", range = range)))
 
     suspend fun selectAll(table: String, query: String = "select=*"): JSONArray {
+        // Supabase may cap each response below the requested Range size (for example,
+        // a project configured with a 20-row API limit). Keep paging by the number
+        // actually returned instead of treating a short page as the final page.
         val pageSize = 500
         val all = JSONArray()
         var offset = 0
         while (true) {
             val page = select(table, query, "$offset-${offset + pageSize - 1}")
-            for (index in 0 until page.length()) all.put(page.getJSONObject(index))
-            if (page.length() < pageSize) break
-            offset += pageSize
+            val received = page.length()
+            if (received == 0) break
+            for (index in 0 until received) all.put(page.getJSONObject(index))
+            offset += received
         }
         return all
     }
