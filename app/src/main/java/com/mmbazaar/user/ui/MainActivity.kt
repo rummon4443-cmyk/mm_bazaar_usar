@@ -990,7 +990,7 @@ class MainActivity : AppCompatActivity() {
             } finally {
                 productServerLoading = false
                 if (!isFinishing) {
-                    val homeSearchActive = b.etSearch.text?.toString()?.isNotBlank() == true
+                    val homeSearchActive = activeMainTab == "home" && b.etSearch.text?.toString()?.isNotBlank() == true
                     if (homeSearchActive && productServerHasMore) {
                         homeRecycler.post { loadNextProductPage() }
                     } else {
