@@ -54,6 +54,7 @@ import com.mmbazaar.user.notifications.ui.NotificationsViewModelFactoryOwner
 import com.mmbazaar.user.support.ui.SupportViewModelFactoryOwner
 import com.mmbazaar.user.account.ui.AccountFragment
 import com.mmbazaar.user.notifications.ui.NotificationsFragment
+import com.mmbazaar.user.reviews.ui.ReviewsFragment
 import com.mmbazaar.user.core.network.StoreRealtime
 import com.mmbazaar.user.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
@@ -1611,6 +1612,11 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         sizeSpin.onItemSelectedListener=spinnerListener { refreshStock() }; colorSpin.onItemSelectedListener=spinnerListener { refreshStock() }; refreshStock(); box.addView(desc)
         val reviews=TextView(this).apply { text="রিভিউ লোড হচ্ছে…"; setPadding(0,8,0,4); textSize=13f }
         box.addView(reviews)
+        reviews.isClickable = true
+        reviews.setOnClickListener {
+            val args = Bundle().putString(ReviewsFragment.ARG_PRODUCT_ID, p.optString("id"))
+            showFeaturePage("পণ্যের রিভিউ", ReviewsFragment().apply { arguments = args }, activeMainTab)
+        }
         activeReviewView = reviews
         activeReviewProductId = p.optString("id")
         loadProductReviews(p.optString("id"), reviews)
