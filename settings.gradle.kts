@@ -14,9 +14,6 @@ include(
     ":core:core-design"
 )
 
-include(":feature:catalog:catalog-domain")
-project(":feature:catalog:catalog-domain").projectDir = file("feature/catalog-domain")
-
 include(":feature:auth:auth-domain")
 include(":feature:auth:auth-data")
 include(":feature:auth:auth-ui")
