@@ -1,0 +1,126 @@
+package com.mmbazaar.user.checkout.ui
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.mmbazaar.user.checkout.CheckoutLine
+import com.mmbazaar.user.checkout.CheckoutRequest
+import com.mmbazaar.user.checkout.DeliveryAddress
+import com.mmbazaar.user.checkout.PaymentMethod
+import com.mmbazaar.user.feature.checkout.ui.databinding.FragmentCheckoutBinding
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+
+class CheckoutFragment : Fragment() {
+    private var _binding: FragmentCheckoutBinding? = null
+    private val binding get() = requireNotNull(_binding)
+    private val viewModel: CheckoutViewModel by viewModels {
+        (requireActivity() as CheckoutViewModelFactoryOwner).checkoutViewModelFactory()
+    }
+    private var lines: List<CheckoutLine> = emptyList()
+    private val paymentCodes = listOf("cod", "bkash", "nagad")
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        lines = decodeLines(requireArguments().getString(ARG_LINES).orEmpty())
+    }
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        _binding = FragmentCheckoutBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        binding.spDeliveryZone.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, listOf("ঢাকার ভিতরে", "ঢাকার বাইরে"))
+        binding.spPaymentMethod.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, listOf("ক্যাশ অন ডেলিভারি", "বিকাশ", "নগদ"))
+        binding.btnRefreshQuote.setOnClickListener { refreshQuote() }
+        binding.btnSubmitCheckout.setOnClickListener { submit() }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.state.collect { state ->
+                    binding.btnSubmitCheckout.isEnabled = !state.isLoading
+                    binding.btnRefreshQuote.isEnabled = !state.isLoading
+                    state.quote?.let { quote ->
+                        binding.tvCheckoutQuote.text = "সাবটোটাল: ৳${quote.itemSubtotal.toLong()}\nডেলিভারি: ৳${quote.deliveryFee.toLong()}\nডিসকাউন্ট: -৳${quote.discount.toLong()}\nট্যাক্স: ৳${quote.tax.toLong()}\nসর্বমোট: ৳${quote.payableTotal.toLong()}"
+                    }
+                    binding.tvCheckoutError.text = state.error.orEmpty()
+                    binding.tvCheckoutError.visibility = if (state.error == null) View.GONE else View.VISIBLE
+                    state.submission?.let {
+                        parentFragmentManager.setFragmentResult(RESULT_ORDER, Bundle().apply {
+                            putString(KEY_ORDER_ID, it.orderId)
+                            putString(KEY_GUEST_TOKEN, it.guestAccessToken)
+                        })
+                    }
+                }
+            }
+        }
+        if (lines.isEmpty()) {
+            binding.tvCheckoutError.text = "কার্ট খালি"
+            binding.tvCheckoutError.visibility = View.VISIBLE
+            binding.btnSubmitCheckout.isEnabled = false
+        }
+    }
+
+    private fun address() = DeliveryAddress(
+        recipientName = binding.etRecipientName.text.toString().trim(),
+        phone = binding.etPhone.text.toString().filter(Char::isDigit),
+        addressLine = binding.etAddress.text.toString().trim(),
+        deliveryZone = if (binding.spDeliveryZone.selectedItemPosition == 0) "in" else "out"
+    )
+
+    private fun refreshQuote() {
+        viewModel.loadQuote(lines, address(), binding.etCoupon.text.toString().trim())
+    }
+
+    private fun submit() {
+        val code = paymentCodes.getOrElse(binding.spPaymentMethod.selectedItemPosition) { "cod" }
+        val payment = if (code == "cod") PaymentMethod.CASH_ON_DELIVERY else PaymentMethod.ONLINE
+        viewModel.submit(
+            CheckoutRequest(
+                lines = lines,
+                address = address(),
+                paymentMethod = payment,
+                customerNote = null,
+                paymentCode = code,
+                transactionId = binding.etTransactionId.text.toString().trim(),
+                couponCode = binding.etCoupon.text.toString().trim().uppercase()
+            )
+        )
+    }
+
+    private fun decodeLines(raw: String): List<CheckoutLine> = runCatching {
+        val array = JSONArray(raw)
+        buildList {
+            for (i in 0 until array.length()) {
+                val row = array.optJSONObject(i) ?: continue
+                add(CheckoutLine(
+                    productId = row.optString("id"),
+                    title = row.optString("title"),
+                    quantity = row.optInt("qty", 1),
+                    unitPrice = row.optDouble("price"),
+                    size = row.optString("size"),
+                    color = row.optString("color")
+                ))
+            }
+        }
+    }.getOrDefault(emptyList())
+
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
+    }
+
+    companion object {
+        const val ARG_LINES = "checkout_lines_json"
+        const val RESULT_ORDER = "checkout_order_result"
+        const val KEY_ORDER_ID = "order_id"
+        const val KEY_GUEST_TOKEN = "guest_access_token"
+    }
+}
