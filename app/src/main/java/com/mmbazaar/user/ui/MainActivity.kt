@@ -359,6 +359,11 @@ class MainActivity : AppCompatActivity() {
                         else -> "document"
                     }
                     val now = nowIso()
+                    api.upsert("chats", JSONObject().put("id", uid).put("user_id", uid)
+                        .put("user_name", userData.optString("name", api.email))
+                        .put("phone", userData.optString("phone")).put("email", api.email)
+                        .put("last_message", "📎 " + name).put("unread_for_admin", true)
+                        .put("unread_for_user", false).put("updated_at", now))
                     api.insert("chat_messages", JSONObject().put("chat_id", uid).put("sender_id", uid)
                         .put("text", "").put("message_type", type).put("attachment_path", path)
                         .put("attachment_name", name).put("attachment_mime", mime)
