@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.media.MediaRecorder
+import java.io.File
 import android.os.Bundle
 import android.os.Build
 import android.os.Handler
@@ -24,6 +26,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -70,6 +73,12 @@ class MainActivity : AppCompatActivity() {
     private val guestOrderIds = mutableListOf<String>()
     private val guestOrderTokens = mutableMapOf<String, String>()
     private var userData = JSONObject()
+    private var chatRecorder: MediaRecorder? = null
+    private var chatRecordingFile: File? = null
+    private var recordingChatId: String? = null
+    private val recordAudioPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) beginChatVoiceRecording() else toast("ভয়েস মেসেজের জন্য মাইক্রোফোন অনুমতি প্রয়োজন")
+    }
     private lateinit var productAdapter: ProductAdapter
     private lateinit var categoryAdapter: CategoryAdapter
     private lateinit var flashAdapter: ProductAdapter
@@ -2428,6 +2437,22 @@ class MainActivity : AppCompatActivity() {
             setColorFilter(getColor(R.color.gold_dark))
             layoutParams = LinearLayout.LayoutParams(dpForMainPage(52), dpForMainPage(52)).apply { setMargins(8, 0, 0, 0) }
         }
+        val mic = ImageButton(this).apply {
+            setImageResource(android.R.drawable.ic_btn_speak_now)
+            background = getDrawable(R.drawable.bg_card_ripple)
+            contentDescription = "ভয়েস মেসেজ রেকর্ড করুন"
+            setColorFilter(getColor(R.color.text_secondary))
+            layoutParams = LinearLayout.LayoutParams(dpForMainPage(44), dpForMainPage(48)).apply { setMargins(2, 0, 2, 0) }
+        }
+        mic.setOnClickListener {
+            if (chatRecorder != null) stopChatVoiceRecording()
+            else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                recordingChatId = uid
+                beginChatVoiceRecording()
+                mic.setColorFilter(getColor(R.color.danger))
+                mic.contentDescription = "রেকর্ডিং বন্ধ করে পাঠান"
+            } else recordAudioPermission.launch(Manifest.permission.RECORD_AUDIO)
+        }
         val attach = ImageButton(this).apply {
             setImageResource(android.R.drawable.ic_menu_add)
             background = getDrawable(R.drawable.bg_card_ripple)
@@ -2444,6 +2469,7 @@ class MainActivity : AppCompatActivity() {
             startActivityForResult(Intent.createChooser(pick, "চ্যাটে ফাইল নির্বাচন করুন"), 735)
         }
         composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+        composer.addView(mic)
         composer.addView(attach)
         composer.addView(send)
         content.addView(composer)
@@ -2484,6 +2510,56 @@ class MainActivity : AppCompatActivity() {
         }
         activeChatView = messages
         loadChat(uid, messages)
+    }
+
+    private fun beginChatVoiceRecording() {
+        runCatching {
+            val output = File(cacheDir, "chat-voice-${System.currentTimeMillis()}.m4a")
+            val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            recorder.setAudioEncodingBitRate(64000)
+            recorder.setAudioSamplingRate(44100)
+            recorder.setOutputFile(output.absolutePath)
+            recorder.prepare()
+            recorder.start()
+            chatRecorder = recorder
+            chatRecordingFile = output
+            toast("ভয়েস রেকর্ড হচ্ছে। আবার মাইক্রোফোন চাপলে পাঠানো হবে")
+        }.onFailure {
+            chatRecorder?.release()
+            chatRecorder = null
+            toast("রেকর্ডিং শুরু করা যায়নি: ${it.message}")
+        }
+    }
+
+    private fun stopChatVoiceRecording() {
+        val recorder = chatRecorder ?: return
+        val file = chatRecordingFile
+        val uid = recordingChatId
+        chatRecorder = null
+        runCatching { recorder.stop() }.onFailure { toast("রেকর্ডিং সংরক্ষণ করা যায়নি") }
+        recorder.release()
+        chatRecordingFile = null
+        if (file == null || uid.isNullOrBlank() || !file.exists() || file.length() == 0L) return
+        lifecycleScope.launch {
+            runCatching {
+                val bytes = withContext(Dispatchers.IO) { file.readBytes() }
+                val name = file.name
+                val path = api.uploadChatAttachment(uid, name, "audio/mp4", bytes)
+                val now = nowIso()
+                api.insert("chat_messages", JSONObject().put("chat_id", uid).put("sender_id", uid)
+                    .put("text", "").put("message_type", "voice").put("attachment_path", path)
+                    .put("attachment_name", "ভয়েস মেসেজ").put("attachment_mime", "audio/mp4")
+                    .put("attachment_size", bytes.size).put("timestamp", now))
+                api.update("chats", "id=eq.$uid", JSONObject().put("last_message", "🎤 ভয়েস মেসেজ")
+                    .put("unread_for_admin", true).put("unread_for_user", false).put("updated_at", now))
+                activeChatView?.let { loadChat(uid, it) }
+                toast("ভয়েস মেসেজ পাঠানো হয়েছে")
+            }.onFailure { toast("ভয়েস মেসেজ পাঠানো যায়নি: ${it.message}") }
+            file.delete()
+        }
     }
 
     private fun loadChat(uid:String,target:LinearLayout){
