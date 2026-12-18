@@ -79,6 +79,8 @@ class MainActivity : AppCompatActivity() {
     private var activeChatReplyPreview: TextView? = null
     private var activeChatStatusView: TextView? = null
     private var lastChatTypingUpdate = 0L
+    private val chatPresenceHandler = Handler(Looper.getMainLooper())
+    private var chatPresenceRunnable: Runnable? = null
     private var recordingChatId: String? = null
     private val recordAudioPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) beginChatVoiceRecording() else toast("ভয়েস মেসেজের জন্য মাইক্রোফোন অনুমতি প্রয়োজন")
@@ -2533,11 +2535,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         createMainPage("কাস্টমার সাপোর্ট", content, returnTab) {
-            lifecycleScope.launch {
-                runCatching { api.upsert("chat_presence", JSONObject().put("chat_id", uid).put("user_id", uid)
-                    .put("role", "customer").put("is_online", false).put("typing_until", JSONObject.NULL)
-                    .put("last_seen_at", nowIso()).put("updated_at", nowIso())) }
-            }
+            stopChatPresenceHeartbeat(uid)
             activeChatStatusView = null
             activeChatView = null
             when (returnTab) {
@@ -2549,7 +2547,39 @@ class MainActivity : AppCompatActivity() {
             }
         }
         activeChatView = messages
+        startChatPresenceHeartbeat(uid)
         loadChat(uid, messages)
+    }
+
+    private fun startChatPresenceHeartbeat(uid: String) {
+        chatPresenceRunnable?.let { chatPresenceHandler.removeCallbacks(it) }
+        val task = object : Runnable {
+            override fun run() {
+                if (activeChatView == null || api.userId != uid) return
+                lifecycleScope.launch {
+                    runCatching {
+                        api.upsert("chat_presence", JSONObject().put("chat_id", uid).put("user_id", uid)
+                            .put("role", "customer").put("is_online", true).put("typing_until", JSONObject.NULL)
+                            .put("updated_at", nowIso()))
+                    }
+                }
+                chatPresenceHandler.postDelayed(this, 20000L)
+            }
+        }
+        chatPresenceRunnable = task
+        chatPresenceHandler.postDelayed(task, 20000L)
+    }
+
+    private fun stopChatPresenceHeartbeat(uid: String) {
+        chatPresenceRunnable?.let { chatPresenceHandler.removeCallbacks(it) }
+        chatPresenceRunnable = null
+        lifecycleScope.launch {
+            runCatching {
+                api.upsert("chat_presence", JSONObject().put("chat_id", uid).put("user_id", uid)
+                    .put("role", "customer").put("is_online", false).put("typing_until", JSONObject.NULL)
+                    .put("last_seen_at", nowIso()).put("updated_at", nowIso()))
+            }
+        }
     }
 
     private fun beginChatVoiceRecording() {
