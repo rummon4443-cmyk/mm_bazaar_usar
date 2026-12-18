@@ -199,6 +199,44 @@ class Supabase(context: Context) {
     suspend fun rpc(name: String, payload: JSONObject): String =
         execute(request("$URL/rest/v1/rpc/$name", "POST", payload.toString()))
 
+    suspend fun uploadChatAttachment(chatId: String, fileName: String, mimeType: String, bytes: ByteArray): String =
+        withContext(Dispatchers.IO) {
+            require(bytes.isNotEmpty() && bytes.size <= 25 * 1024 * 1024) { "ফাইল সর্বোচ্চ ২৫ MB হতে পারবে" }
+            val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100).ifBlank { "attachment" }
+            val path = "$chatId/${java.util.UUID.randomUUID()}-$safeName"
+            val request = Request.Builder()
+                .url("$URL/storage/v1/object/chat-attachments/${path.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }}")
+                .addHeader("apikey", KEY)
+                .addHeader("Authorization", "Bearer ${currentToken()}")
+                .addHeader("Content-Type", mimeType.ifBlank { "application/octet-stream" })
+                .addHeader("x-upsert", "false")
+                .post(bytes.toRequestBody((mimeType.ifBlank { "application/octet-stream" }).toMediaType()))
+                .build()
+            http.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                if (!response.isSuccessful) throw IllegalStateException("ফাইল আপলোড হয়নি: HTTP ${response.code}")
+            }
+            path
+        }
+
+    suspend fun createChatAttachmentSignedUrl(path: String): String = withContext(Dispatchers.IO) {
+        val encoded = path.split("/").joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+        val body = JSONObject().put("expiresIn", 3600).toString()
+        val request = Request.Builder()
+            .url("$URL/storage/v1/object/sign/chat-attachments/$encoded")
+            .addHeader("apikey", KEY)
+            .addHeader("Authorization", "Bearer ${currentToken()}")
+            .addHeader("Content-Type", "application/json")
+            .post(body.toRequestBody(media))
+            .build()
+        http.newCall(request).execute().use { response ->
+            val raw = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw IllegalStateException("ফাইল খোলা যায়নি")
+            val signed = JSONObject(raw).optString("signedURL")
+            if (signed.startsWith("http")) signed else "$URL/storage/v1$signed"
+        }
+    }
+
     suspend fun signIn(email: String, password: String): JSONObject = withContext(Dispatchers.IO) {
         val body = JSONObject().put("email", email).put("password", password).toString()
         http.newCall(
