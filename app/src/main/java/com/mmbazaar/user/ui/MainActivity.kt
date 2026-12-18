@@ -2497,7 +2497,7 @@ class MainActivity : AppCompatActivity() {
                             .put("sender_id", uid).put("text", msg).put("timestamp", now)
                         if (activeChatReplyToId.isNotBlank()) payload.put("reply_to_id", activeChatReplyToId)
                         api.insert("chat_messages", payload)
-                        replyToId = ""
+                        activeChatReplyToId = ""
                         replyPreview.visibility = View.GONE
                         input.text.clear()
                         loadChat(uid, messages)
@@ -2563,7 +2563,7 @@ class MainActivity : AppCompatActivity() {
                     .put("attachment_size", bytes.size).put("timestamp", now))
                 api.update("chats", "id=eq.$uid", JSONObject().put("last_message", "🎤 ভয়েস মেসেজ")
                     .put("unread_for_admin", true).put("unread_for_user", false).put("updated_at", now))
-                activeChatView?.let { loadChat(uid, it) }
+                (activeChatView as? LinearLayout)?.let { loadChat(uid, it) }
                 toast("ভয়েস মেসেজ পাঠানো হয়েছে")
             }.onFailure { toast("ভয়েস মেসেজ পাঠানো যায়নি: ${it.message}") }
             file.delete()
