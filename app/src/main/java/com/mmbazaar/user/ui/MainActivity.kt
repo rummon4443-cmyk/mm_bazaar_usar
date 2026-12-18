@@ -2671,7 +2671,7 @@ class MainActivity : AppCompatActivity() {
                     val bubble=TextView(this@MainActivity).apply{
                         val reply = messageById[message.optString("reply_to_id")]
                         val replyText = reply?.optString("text").orEmpty()
-                        text=(if (reply != null) "↪ " + replyText.take(70) + "\\n" else "") + message.optString("text").ifBlank { attachmentLabel }
+                        text=(if (reply != null) "↪ " + replyText.take(70) + "\\n" else "") + message.optString("text").ifBlank { attachmentLabel } + if (mine) if (message.optString("read_at").isNotBlank()) "  ✓✓" else "  ✓" else ""
                         textSize=14f
                         setTextColor(getColor(R.color.text_main))
                         setPadding(dp(13),dp(10),dp(13),dp(10))
