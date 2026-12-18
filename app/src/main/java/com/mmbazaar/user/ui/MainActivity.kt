@@ -2410,6 +2410,9 @@ class MainActivity : AppCompatActivity() {
         }
         val chatScroll = ScrollView(this).apply { isFillViewport = true; addView(messages) }
         content.addView(chatScroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        var replyToId = ""
+        val replyPreview = TextView(this).apply { visibility = View.GONE; setTextColor(getColor(R.color.gold_dark)); textSize = 12f; setPadding(8, 6, 8, 2); setOnClickListener { replyToId = ""; visibility = View.GONE } }
+        content.addView(replyPreview)
         val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 8, 0, 4) }
         val input = EditText(this).apply {
             hint = "মেসেজ লিখুন"
@@ -2456,8 +2459,12 @@ class MainActivity : AppCompatActivity() {
                             .put("phone", userData.optString("phone")).put("email", api.email)
                             .put("last_message", msg).put("unread_for_admin", true)
                             .put("unread_for_user", false).put("updated_at", now))
-                        api.insert("chat_messages", JSONObject().put("chat_id", uid)
-                            .put("sender_id", uid).put("text", msg).put("timestamp", now))
+                        val payload = JSONObject().put("chat_id", uid)
+                            .put("sender_id", uid).put("text", msg).put("timestamp", now)
+                        if (replyToId.isNotBlank()) payload.put("reply_to_id", replyToId)
+                        api.insert("chat_messages", payload)
+                        replyToId = ""
+                        replyPreview.visibility = View.GONE
                         input.text.clear()
                         loadChat(uid, messages)
                     }.onFailure { toast("মেসেজ পাঠানো যায়নি: ${it.message}") }
@@ -2488,6 +2495,8 @@ class MainActivity : AppCompatActivity() {
             } else {
                 val density=resources.displayMetrics.density
                 fun dp(value:Int)=(value*density).toInt()
+                val messageById = HashMap<String, JSONObject>()
+                for (index in 0 until a.length()) { val row = a.getJSONObject(index); messageById[row.optString("id")] = row }
                 for(i in 0 until a.length()){
                     val message=a.getJSONObject(i)
                     val mine=message.optString("sender_id")==uid
@@ -2501,7 +2510,9 @@ class MainActivity : AppCompatActivity() {
                         else -> ""
                     }
                     val bubble=TextView(this@MainActivity).apply{
-                        text=message.optString("text").ifBlank { attachmentLabel }
+                        val reply = messageById[message.optString("reply_to_id")]
+                        val replyText = reply?.optString("text").orEmpty()
+                        text=(if (reply != null) "↪ " + replyText.take(70) + "\\n" else "") + message.optString("text").ifBlank { attachmentLabel }
                         textSize=14f
                         setTextColor(getColor(R.color.text_main))
                         setPadding(dp(13),dp(10),dp(13),dp(10))
@@ -2520,6 +2531,33 @@ class MainActivity : AppCompatActivity() {
                                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(signedUrl)))
                             }.onFailure { toast("ফাইল খোলা যায়নি") }
                         }
+                    }
+                    bubble.setOnLongClickListener {
+                        val options = arrayOf("উত্তর দিন", "❤️ রিঅ্যাক্ট", "মেসেজ কপি করুন")
+                        AlertDialog.Builder(this@MainActivity).setItems(options) { _, which ->
+                            when (which) {
+                                0 -> {
+                                    replyToId = message.optString("id")
+                                    replyPreview.text = "↪ " + message.optString("text").ifBlank { message.optString("attachment_name", "সংযুক্ত মেসেজ") } + "  •  বন্ধ করতে ট্যাপ করুন"
+                                    replyPreview.visibility = View.VISIBLE
+                                }
+                                1 -> lifecycleScope.launch {
+                                    runCatching {
+                                        val messageId = message.optString("id")
+                                        val existing = api.select("chat_message_reactions", "select=id&chat_id=eq.$uid&message_id=eq.$messageId&user_id=eq.$uid&reaction=eq.%E2%9D%A4%EF%B8%8F&limit=1")
+                                        if (existing.length() > 0) api.delete("chat_message_reactions", "id=eq.${existing.getJSONObject(0).optString("id")}")
+                                        else api.insert("chat_message_reactions", JSONObject().put("chat_id", uid).put("message_id", messageId).put("user_id", uid).put("reaction", "❤️"))
+                                    }.onSuccess { toast("❤️ রিঅ্যাকশন আপডেট হয়েছে"); loadChat(uid, messages) }
+                                        .onFailure { toast("রিঅ্যাকশন দেওয়া যায়নি") }
+                                }
+                                2 -> {
+                                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("chat message", message.optString("text")))
+                                    toast("মেসেজ কপি হয়েছে")
+                                }
+                            }
+                        }.show()
+                        true
                     }
                     val row=LinearLayout(this@MainActivity).apply{
                         orientation=LinearLayout.HORIZONTAL
