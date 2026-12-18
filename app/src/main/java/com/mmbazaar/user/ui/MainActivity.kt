@@ -2382,7 +2382,23 @@ class MainActivity : AppCompatActivity() {
             setColorFilter(getColor(R.color.gold_dark))
             layoutParams = LinearLayout.LayoutParams(dpForMainPage(52), dpForMainPage(52)).apply { setMargins(8, 0, 0, 0) }
         }
+        val attach = ImageButton(this).apply {
+            setImageResource(android.R.drawable.ic_menu_add)
+            background = getDrawable(R.drawable.bg_card_ripple)
+            contentDescription = "ছবি, ভিডিও বা ফাইল যুক্ত করুন"
+            setColorFilter(getColor(R.color.text_secondary))
+            layoutParams = LinearLayout.LayoutParams(dpForMainPage(44), dpForMainPage(48)).apply { setMargins(4, 0, 4, 0) }
+        }
+        attach.setOnClickListener {
+            val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
+                type = "*/*"
+                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*", "audio/*", "application/pdf", "text/plain"))
+                addCategory(Intent.CATEGORY_OPENABLE)
+            }
+            startActivityForResult(Intent.createChooser(pick, "চ্যাটে ফাইল নির্বাচন করুন"), 735)
+        }
         composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+        composer.addView(attach)
         composer.addView(send)
         content.addView(composer)
         send.setOnClickListener {
