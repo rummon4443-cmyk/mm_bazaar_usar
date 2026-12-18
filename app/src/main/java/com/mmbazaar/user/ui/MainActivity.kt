@@ -2353,7 +2353,11 @@ class MainActivity : AppCompatActivity() {
         if (uid.isNullOrBlank()) { showAuth(); return }
         val returnTab = activeMainTab
         requestChatNotificationPermission()
-        lifecycleScope.launch { runCatching { api.update("chats", "id=eq.$uid", JSONObject().put("unread_for_user", false)) }; refreshChatBadge() }
+        lifecycleScope.launch {
+            runCatching { api.update("chats", "id=eq.$uid", JSONObject().put("unread_for_user", false)) }
+            runCatching { api.update("chat_messages", "chat_id=eq.$uid&sender_id=eq.admin&read_at=is.null", JSONObject().put("read_at", nowIso())) }
+            refreshChatBadge()
+        }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 8, 12, 8) }
         val messages = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2478,8 +2482,17 @@ class MainActivity : AppCompatActivity() {
                 for(i in 0 until a.length()){
                     val message=a.getJSONObject(i)
                     val mine=message.optString("sender_id")==uid
+                    val attachmentPath = message.optString("attachment_path")
+                    val messageType = message.optString("message_type", "text")
+                    val attachmentLabel = when (messageType) {
+                        "image" -> "📷 ছবি খুলুন"
+                        "video" -> "🎬 ভিডিও খুলুন"
+                        "audio", "voice" -> "🎵 অডিও শুনুন"
+                        "document" -> "📎 " + message.optString("attachment_name", "ডকুমেন্ট")
+                        else -> ""
+                    }
                     val bubble=TextView(this@MainActivity).apply{
-                        text=message.optString("text")
+                        text=message.optString("text").ifBlank { attachmentLabel }
                         textSize=14f
                         setTextColor(getColor(R.color.text_main))
                         setPadding(dp(13),dp(10),dp(13),dp(10))
@@ -2489,6 +2502,14 @@ class MainActivity : AppCompatActivity() {
                             cornerRadius=dp(16).toFloat()
                             setColor(getColor(if(mine) R.color.surface_tint else R.color.surface))
                             setStroke(dp(1),getColor(R.color.border))
+                        }
+                    }
+                    if (attachmentPath.isNotBlank()) bubble.setOnClickListener {
+                        lifecycleScope.launch {
+                            runCatching {
+                                val signedUrl = api.createChatAttachmentSignedUrl(attachmentPath)
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(signedUrl)))
+                            }.onFailure { toast("ফাইল খোলা যায়নি") }
                         }
                     }
                     val row=LinearLayout(this@MainActivity).apply{
