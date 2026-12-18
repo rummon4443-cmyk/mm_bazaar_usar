@@ -338,6 +338,40 @@ class MainActivity : AppCompatActivity() {
     @Deprecated("Deprecated by Android, retained for broad device compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 735 && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            val uid = api.userId ?: return
+            lifecycleScope.launch {
+                runCatching {
+                    val mime = contentResolver.getType(uri) ?: "application/octet-stream"
+                    val name = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                        val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                        if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
+                    } ?: "attachment"
+                    val bytes = withContext(Dispatchers.IO) {
+                        contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("ফাইল পড়া যায়নি")
+                    }
+                    val path = api.uploadChatAttachment(uid, name, mime, bytes)
+                    val type = when {
+                        mime.startsWith("image/") -> "image"
+                        mime.startsWith("video/") -> "video"
+                        mime.startsWith("audio/") -> "audio"
+                        else -> "document"
+                    }
+                    val now = nowIso()
+                    api.insert("chat_messages", JSONObject().put("chat_id", uid).put("sender_id", uid)
+                        .put("text", "").put("message_type", type).put("attachment_path", path)
+                        .put("attachment_name", name).put("attachment_mime", mime)
+                        .put("attachment_size", bytes.size).put("timestamp", now))
+                    api.update("chats", "id=eq.$uid", JSONObject().put("last_message", "📎 " + name)
+                        .put("unread_for_admin", true).put("unread_for_user", false).put("updated_at", now))
+                    val target = activeChatView as? LinearLayout
+                    if (target != null) loadChat(uid, target)
+                    toast("ফাইল পাঠানো হয়েছে")
+                }.onFailure { toast(it.message ?: "ফাইল পাঠানো যায়নি") }
+            }
+            return
+        }
         if (requestCode == VOICE_SEARCH_REQUEST && resultCode == RESULT_OK) {
             val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
             if (spoken.isNotBlank()) {
@@ -2440,36 +2474,6 @@ class MainActivity : AppCompatActivity() {
         loadChat(uid, messages)
     }
 
-    @Deprecated("Legacy Activity result bridge for the existing chat screen")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != 735 || resultCode != RESULT_OK) return
-        val uri = data?.data ?: return
-        val uid = api.userId ?: return
-        lifecycleScope.launch {
-            runCatching {
-                val mime = contentResolver.getType(uri) ?: "application/octet-stream"
-                val name = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                    val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                    if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
-                } ?: "attachment"
-                val bytes = withContext(Dispatchers.IO) {
-                    contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("ফাইল পড়া যায়নি")
-                }
-                val path = api.uploadChatAttachment(uid, name, mime, bytes)
-                val type = when { mime.startsWith("image/") -> "image"; mime.startsWith("video/") -> "video"; mime.startsWith("audio/") -> "audio"; else -> "document" }
-                val now = nowIso()
-                api.insert("chat_messages", JSONObject().put("chat_id", uid).put("sender_id", uid)
-                    .put("text", "").put("message_type", type).put("attachment_path", path)
-                    .put("attachment_name", name).put("attachment_mime", mime).put("attachment_size", bytes.size).put("timestamp", now))
-                api.update("chats", "id=eq.$uid", JSONObject().put("last_message", "📎 " + name)
-                    .put("unread_for_admin", true).put("unread_for_user", false).put("updated_at", now))
-                val target = activeChatView as? LinearLayout
-                if (target != null) loadChat(uid, target)
-                toast("ফাইল পাঠানো হয়েছে")
-            }.onFailure { toast(it.message ?: "ফাইল পাঠানো যায়নি") }
-        }
-    }
     private fun loadChat(uid:String,target:LinearLayout){
         lifecycleScope.launch{runCatching{
             val a=api.select("chat_messages","select=*&chat_id=eq.$uid&order=timestamp.desc&limit=100")
