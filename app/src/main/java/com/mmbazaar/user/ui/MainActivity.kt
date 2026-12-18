@@ -77,6 +77,8 @@ class MainActivity : AppCompatActivity() {
     private var chatRecordingFile: File? = null
     private var activeChatReplyToId = ""
     private var activeChatReplyPreview: TextView? = null
+    private var activeChatStatusView: TextView? = null
+    private var lastChatTypingUpdate = 0L
     private var recordingChatId: String? = null
     private val recordAudioPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) beginChatVoiceRecording() else toast("ভয়েস মেসেজের জন্য মাইক্রোফোন অনুমতি প্রয়োজন")
@@ -2406,9 +2408,13 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             runCatching { api.update("chats", "id=eq.$uid", JSONObject().put("unread_for_user", false)) }
             runCatching { api.update("chat_messages", "chat_id=eq.$uid&sender_id=eq.admin&read_at=is.null", JSONObject().put("read_at", nowIso())) }
+            runCatching { api.upsert("chat_presence", JSONObject().put("chat_id", uid).put("user_id", uid).put("role", "customer").put("is_online", true).put("typing_until", JSONObject.NULL).put("last_seen_at", JSONObject.NULL).put("updated_at", nowIso())) }
             refreshChatBadge()
         }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 8, 12, 8) }
+        val chatStatus = TextView(this).apply { text = "সাপোর্ট স্ট্যাটাস লোড হচ্ছে..."; textSize = 11f; setTextColor(getColor(R.color.text_secondary)); setPadding(8, 4, 8, 8) }
+        activeChatStatusView = chatStatus
+        content.addView(chatStatus)
         val messages = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(10, 12, 10, 12)
@@ -2476,6 +2482,26 @@ class MainActivity : AppCompatActivity() {
             }
             startActivityForResult(Intent.createChooser(pick, "চ্যাটে ফাইল নির্বাচন করুন"), 735)
         }
+        input.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                val now = System.currentTimeMillis()
+                if (now - lastChatTypingUpdate > 1500L) {
+                    lastChatTypingUpdate = now
+                    lifecycleScope.launch {
+                        runCatching {
+                            val typingUntil = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+                                .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+                                .format(Date(now + 5000L))
+                            api.upsert("chat_presence", JSONObject().put("chat_id", uid).put("user_id", uid)
+                                .put("role", "customer").put("is_online", true).put("typing_until", typingUntil)
+                                .put("updated_at", nowIso()))
+                        }
+                    }
+                }
+            }
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        })
         composer.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
         composer.addView(mic)
         composer.addView(attach)
@@ -2507,6 +2533,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
         createMainPage("কাস্টমার সাপোর্ট", content, returnTab) {
+            lifecycleScope.launch {
+                runCatching { api.upsert("chat_presence", JSONObject().put("chat_id", uid).put("user_id", uid)
+                    .put("role", "customer").put("is_online", false).put("typing_until", JSONObject.NULL)
+                    .put("last_seen_at", nowIso()).put("updated_at", nowIso())) }
+            }
+            activeChatStatusView = null
             activeChatView = null
             when (returnTab) {
                 "catalog" -> showCategoryPage()
@@ -2573,6 +2605,19 @@ class MainActivity : AppCompatActivity() {
     private fun loadChat(uid:String,target:LinearLayout){
         lifecycleScope.launch{runCatching{
             val a=api.select("chat_messages","select=*&chat_id=eq.$uid&order=timestamp.desc&limit=100")
+            val staffPresence = api.select("chat_presence", "select=is_online,typing_until,last_seen_at&chat_id=eq.$uid&role=eq.staff&limit=1")
+            val staff = staffPresence.optJSONObject(0)
+            val typingUntil = staff?.optString("typing_until").orEmpty()
+            val typingActive = runCatching {
+                SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+                    .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+                    .parse(typingUntil)?.time?.let { it > System.currentTimeMillis() } == true
+            }.getOrDefault(false)
+            activeChatStatusView?.text = when {
+                typingActive -> "সাপোর্ট টিম লিখছে..."
+                staff?.optBoolean("is_online", false) == true -> "সাপোর্ট টিম অনলাইনে"
+                else -> "সাপোর্ট টিমকে মেসেজ পাঠান"
+            }
             target.removeAllViews()
             if(a.length()==0){
                 target.addView(TextView(this@MainActivity).apply{text="এখনো কোনো মেসেজ নেই";gravity=Gravity.CENTER;setTextColor(getColor(R.color.text_secondary));setPadding(12,28,12,28)})
