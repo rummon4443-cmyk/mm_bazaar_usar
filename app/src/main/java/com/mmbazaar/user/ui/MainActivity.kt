@@ -2445,13 +2445,18 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(dpForMainPage(44), dpForMainPage(48)).apply { setMargins(2, 0, 2, 0) }
         }
         mic.setOnClickListener {
-            if (chatRecorder != null) stopChatVoiceRecording()
-            else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            if (chatRecorder != null) {
+                stopChatVoiceRecording()
+                mic.setColorFilter(getColor(R.color.text_secondary))
+                mic.contentDescription = "ভয়েস মেসেজ রেকর্ড করুন"
+            } else {
                 recordingChatId = uid
-                beginChatVoiceRecording()
-                mic.setColorFilter(getColor(R.color.danger))
-                mic.contentDescription = "রেকর্ডিং বন্ধ করে পাঠান"
-            } else recordAudioPermission.launch(Manifest.permission.RECORD_AUDIO)
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    beginChatVoiceRecording()
+                    mic.setColorFilter(getColor(R.color.danger))
+                    mic.contentDescription = "রেকর্ডিং বন্ধ করে পাঠান"
+                } else recordAudioPermission.launch(Manifest.permission.RECORD_AUDIO)
+            }
         }
         val attach = ImageButton(this).apply {
             setImageResource(android.R.drawable.ic_menu_add)
@@ -2515,7 +2520,7 @@ class MainActivity : AppCompatActivity() {
     private fun beginChatVoiceRecording() {
         runCatching {
             val output = File(cacheDir, "chat-voice-${System.currentTimeMillis()}.m4a")
-            val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this) else @Suppress("DEPRECATION") MediaRecorder()
+            val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this) else MediaRecorder()
             recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
             recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
