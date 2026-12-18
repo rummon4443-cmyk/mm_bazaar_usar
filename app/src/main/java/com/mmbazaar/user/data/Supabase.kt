@@ -196,6 +196,9 @@ class Supabase(context: Context) {
     suspend fun update(table: String, query: String, payload: JSONObject): String =
         execute(request("$URL/rest/v1/$table?$query", "PATCH", payload.toString(), "return=representation"))
 
+    suspend fun delete(table: String, query: String): String =
+        execute(request("$URL/rest/v1/$table?$query", "DELETE", null, "return=minimal"))
+
     suspend fun rpc(name: String, payload: JSONObject): String =
         execute(request("$URL/rest/v1/rpc/$name", "POST", payload.toString()))
 
