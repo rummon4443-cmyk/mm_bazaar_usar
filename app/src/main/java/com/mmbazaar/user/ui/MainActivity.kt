@@ -75,6 +75,8 @@ class MainActivity : AppCompatActivity() {
     private var userData = JSONObject()
     private var chatRecorder: MediaRecorder? = null
     private var chatRecordingFile: File? = null
+    private var activeChatReplyToId = ""
+    private var activeChatReplyPreview: TextView? = null
     private var recordingChatId: String? = null
     private val recordAudioPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) beginChatVoiceRecording() else toast("ভয়েস মেসেজের জন্য মাইক্রোফোন অনুমতি প্রয়োজন")
@@ -2419,8 +2421,9 @@ class MainActivity : AppCompatActivity() {
         }
         val chatScroll = ScrollView(this).apply { isFillViewport = true; addView(messages) }
         content.addView(chatScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        var replyToId = ""
-        val replyPreview = TextView(this).apply { visibility = View.GONE; setTextColor(getColor(R.color.gold_dark)); textSize = 12f; setPadding(8, 6, 8, 2); setOnClickListener { replyToId = ""; visibility = View.GONE } }
+        activeChatReplyToId = ""
+        val replyPreview = TextView(this).apply { visibility = View.GONE; setTextColor(getColor(R.color.gold_dark)); textSize = 12f; setPadding(8, 6, 8, 2); setOnClickListener { activeChatReplyToId = ""; visibility = View.GONE } }
+        activeChatReplyPreview = replyPreview
         content.addView(replyPreview)
         val composer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 8, 0, 4) }
         val input = EditText(this).apply {
@@ -2492,7 +2495,7 @@ class MainActivity : AppCompatActivity() {
                             .put("unread_for_user", false).put("updated_at", now))
                         val payload = JSONObject().put("chat_id", uid)
                             .put("sender_id", uid).put("text", msg).put("timestamp", now)
-                        if (replyToId.isNotBlank()) payload.put("reply_to_id", replyToId)
+                        if (activeChatReplyToId.isNotBlank()) payload.put("reply_to_id", activeChatReplyToId)
                         api.insert("chat_messages", payload)
                         replyToId = ""
                         replyPreview.visibility = View.GONE
@@ -2618,9 +2621,9 @@ class MainActivity : AppCompatActivity() {
                         AlertDialog.Builder(this@MainActivity).setItems(options) { _, which ->
                             when (which) {
                                 0 -> {
-                                    replyToId = message.optString("id")
-                                    replyPreview.text = "↪ " + message.optString("text").ifBlank { message.optString("attachment_name", "সংযুক্ত মেসেজ") } + "  •  বন্ধ করতে ট্যাপ করুন"
-                                    replyPreview.visibility = View.VISIBLE
+                                    activeChatReplyToId = message.optString("id")
+                                    activeChatReplyPreview?.text = "↪ " + message.optString("text").ifBlank { message.optString("attachment_name", "সংযুক্ত মেসেজ") } + "  •  বন্ধ করতে ট্যাপ করুন"
+                                    activeChatReplyPreview?.visibility = View.VISIBLE
                                 }
                                 1 -> lifecycleScope.launch {
                                     runCatching {
@@ -2628,7 +2631,7 @@ class MainActivity : AppCompatActivity() {
                                         val existing = api.select("chat_message_reactions", "select=id&chat_id=eq.$uid&message_id=eq.$messageId&user_id=eq.$uid&reaction=eq.%E2%9D%A4%EF%B8%8F&limit=1")
                                         if (existing.length() > 0) api.delete("chat_message_reactions", "id=eq.${existing.getJSONObject(0).optString("id")}")
                                         else api.insert("chat_message_reactions", JSONObject().put("chat_id", uid).put("message_id", messageId).put("user_id", uid).put("reaction", "❤️"))
-                                    }.onSuccess { toast("❤️ রিঅ্যাকশন আপডেট হয়েছে"); loadChat(uid, messages) }
+                                    }.onSuccess { toast("❤️ রিঅ্যাকশন আপডেট হয়েছে"); loadChat(uid, target) }
                                         .onFailure { toast("রিঅ্যাকশন দেওয়া যায়নি") }
                                 }
                                 2 -> {
