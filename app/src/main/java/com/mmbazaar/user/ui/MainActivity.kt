@@ -2201,7 +2201,7 @@ class MainActivity : AppCompatActivity() {
             action("প্রোফাইল সম্পাদনা", { editProfile() })
             action("আমার অর্ডার", { showOrders() })
             action("অর্ডার ট্র্যাক করুন", { trackByPhone() })
-            action("কাস্টমার সাপোর্ট চ্যাট", { openChat() })
+            action("এডমিনের সঙ্গে চ্যাট", { openChat() })
         } else {
             action("লগইন / নতুন অ্যাকাউন্ট", { showAuth() })
             action("আমার অর্ডারসমূহ", { showOrders() })
@@ -2414,7 +2414,7 @@ class MainActivity : AppCompatActivity() {
             refreshChatBadge()
         }
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12, 8, 12, 8) }
-        val chatStatus = TextView(this).apply { text = "সাপোর্ট স্ট্যাটাস লোড হচ্ছে..."; textSize = 11f; setTextColor(getColor(R.color.text_secondary)); setPadding(8, 4, 8, 8) }
+        val chatStatus = TextView(this).apply { text = "এডমিন সাপোর্ট স্ট্যাটাস লোড হচ্ছে..."; textSize = 11f; setTextColor(getColor(R.color.text_secondary)); setPadding(8, 4, 8, 8) }
         activeChatStatusView = chatStatus
         content.addView(chatStatus)
         val messages = LinearLayout(this).apply {
@@ -2648,8 +2648,8 @@ class MainActivity : AppCompatActivity() {
                     .parse(typingUntil)?.time?.let { it > System.currentTimeMillis() } == true
             }.getOrDefault(false)
             activeChatStatusView?.text = when {
-                typingActive -> "সাপোর্ট টিম লিখছে..."
-                staff?.optBoolean("is_online", false) == true -> "সাপোর্ট টিম অনলাইনে"
+                typingActive -> "এডমিন টিম লিখছে..."
+                staff?.optBoolean("is_online", false) == true -> "এডমিন টিম অনলাইনে"
                 else -> "সাপোর্ট টিমকে মেসেজ পাঠান"
             }
             target.removeAllViews()
