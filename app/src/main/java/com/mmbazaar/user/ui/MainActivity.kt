@@ -2692,15 +2692,17 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     bubble.setOnLongClickListener {
-                        val options = arrayOf("উত্তর দিন", "❤️ রিঅ্যাক্ট", "মেসেজ কপি করুন")
+                        val ownMessage = message.optString("sender_id") == uid && message.optString("deleted_at").isBlank()
+                        val options = if (ownMessage) arrayOf("উত্তর দিন", "❤️ রিঅ্যাক্ট", "সম্পাদনা", "মুছে ফেলুন", "ফরওয়ার্ড", "মেসেজ কপি করুন")
+                            else arrayOf("উত্তর দিন", "❤️ রিঅ্যাক্ট", "ফরওয়ার্ড", "মেসেজ কপি করুন")
                         AlertDialog.Builder(this@MainActivity).setItems(options) { _, which ->
-                            when (which) {
-                                0 -> {
+                            when (options[which]) {
+                                "উত্তর দিন" -> {
                                     activeChatReplyToId = message.optString("id")
                                     activeChatReplyPreview?.text = "↪ " + message.optString("text").ifBlank { message.optString("attachment_name", "সংযুক্ত মেসেজ") } + "  •  বন্ধ করতে ট্যাপ করুন"
                                     activeChatReplyPreview?.visibility = View.VISIBLE
                                 }
-                                1 -> lifecycleScope.launch {
+                                "❤️ রিঅ্যাক্ট" -> lifecycleScope.launch {
                                     runCatching {
                                         val messageId = message.optString("id")
                                         val existing = api.select("chat_message_reactions", "select=id&chat_id=eq.$uid&message_id=eq.$messageId&user_id=eq.$uid&reaction=eq.%E2%9D%A4%EF%B8%8F&limit=1")
@@ -2709,7 +2711,39 @@ class MainActivity : AppCompatActivity() {
                                     }.onSuccess { toast("❤️ রিঅ্যাকশন আপডেট হয়েছে"); loadChat(uid, target) }
                                         .onFailure { toast("রিঅ্যাকশন দেওয়া যায়নি") }
                                 }
-                                2 -> {
+                                "সম্পাদনা" -> {
+                                    val editor = EditText(this@MainActivity).apply {
+                                        setText(message.optString("text"))
+                                        setSelection(text.length)
+                                    }
+                                    AlertDialog.Builder(this@MainActivity).setTitle("মেসেজ সম্পাদনা").setView(editor)
+                                        .setNegativeButton("বাতিল", null)
+                                        .setPositiveButton("সংরক্ষণ") { _, _ ->
+                                            lifecycleScope.launch {
+                                                runCatching {
+                                                    api.update("chat_messages", "id=eq.${message.optString("id")}&chat_id=eq.$uid&sender_id=eq.$uid&deleted_at=is.null",
+                                                        JSONObject().put("text", editor.text.toString().trim()).put("edited_at", nowIso()))
+                                                }.onSuccess { loadChat(uid, target) }.onFailure { toast("১৫ মিনিটের মধ্যে নিজের টেক্সট মেসেজ সম্পাদনা করুন") }
+                                            }
+                                        }.show()
+                                }
+                                "মুছে ফেলুন" -> AlertDialog.Builder(this@MainActivity).setMessage("এই মেসেজটি মুছে ফেলবেন?")
+                                    .setNegativeButton("না", null).setPositiveButton("মুছুন") { _, _ ->
+                                        lifecycleScope.launch {
+                                            runCatching {
+                                                api.update("chat_messages", "id=eq.${message.optString("id")}&chat_id=eq.$uid&sender_id=eq.$uid&deleted_at=is.null",
+                                                    JSONObject().put("text", "এই মেসেজটি মুছে ফেলা হয়েছে").put("deleted_at", nowIso()))
+                                            }.onSuccess { loadChat(uid, target) }.onFailure { toast("মেসেজ মুছতে পারেনি") }
+                                        }
+                                    }.show()
+                                "ফরওয়ার্ড" -> lifecycleScope.launch {
+                                    runCatching {
+                                        val forwarded = "↪ ফরওয়ার্ডেড: " + message.optString("text").ifBlank { message.optString("attachment_name", "সংযুক্ত মেসেজ") }
+                                        api.insert("chat_messages", JSONObject().put("chat_id", uid).put("sender_id", uid).put("text", forwarded).put("timestamp", nowIso()))
+                                        api.update("chats", "id=eq.$uid", JSONObject().put("last_message", forwarded).put("unread_for_admin", true).put("updated_at", nowIso()))
+                                    }.onSuccess { loadChat(uid, target) }.onFailure { toast("ফরওয়ার্ড করা যায়নি") }
+                                }
+                                "মেসেজ কপি করুন" -> {
                                     val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                                     clipboard.setPrimaryClip(android.content.ClipData.newPlainText("chat message", message.optString("text")))
                                     toast("মেসেজ কপি হয়েছে")
