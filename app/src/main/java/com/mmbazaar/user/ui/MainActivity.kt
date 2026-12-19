@@ -511,7 +511,7 @@ class MainActivity : AppCompatActivity() {
             }
             applyAdminVisibility()
             val c=api.select("categories", "select=*&order=sort_order.asc"); categories.clear(); for(i in 0 until c.length()) if(c.getJSONObject(i).optBoolean("is_active",true)) categories.add(c.getJSONObject(i)); categoryAdapter.replace(categories)
-            val ba=api.select("banners", "select=*&order=sort_order.asc"); banners.clear(); for(i in 0 until ba.length()) if(ba.getJSONObject(i).optBoolean("is_active",true)) banners.add(ba.getJSONObject(i))
+            val ba=api.select("banners", "select=*&order=sort_order.asc&limit=100"); banners.clear(); for(i in 0 until ba.length()) if(ba.getJSONObject(i).optBoolean("is_active",true)) banners.add(ba.getJSONObject(i))
             products.clear()
             productServerOffset = 0
             productServerHasMore = true
@@ -837,7 +837,7 @@ class MainActivity : AppCompatActivity() {
         generatedBannerView?.let { b.bannerFrame.removeView(it) }
         generatedBannerView = null
 
-        // The 20 seeded campaign banners use category-matched catalogue photography.
+        // Campaign banners use category-matched catalogue photography.
         // A real image URL saved by Admin still takes precedence.
         val imageUrl = if (imageValue.startsWith("mmbazaar-banner://")) {
             resolveBannerImage(item)
@@ -850,23 +850,9 @@ class MainActivity : AppCompatActivity() {
         generatedBannerView = photoBanner
         b.bannerFrame.addView(photoBanner, 0, FrameLayout.LayoutParams(-1, -1))
 
+        // Do not expose campaign count or a long row of 100 position dots to customers.
         b.bannerDots.removeAllViews()
-        if (banners.size > 1) {
-            banners.indices.forEach { index ->
-                val dot = TextView(this).apply {
-                    text = if (index == bannerIndex) "●" else "○"
-                    textSize = 11f
-                    setTextColor(android.graphics.Color.WHITE)
-                    setPadding(5, 0, 5, 0)
-                    setOnClickListener { bannerIndex = index; showCurrentBanner() }
-                }
-                b.bannerDots.addView(dot)
-            }
-            b.bannerDots.visibility = View.VISIBLE
-        } else {
-            b.bannerDots.visibility = View.GONE
-        }
-        b.bannerDots.bringToFront()
+        b.bannerDots.visibility = View.GONE
     }
 
     private fun resolveBannerImage(item: JSONObject): String {
