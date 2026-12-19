@@ -2635,6 +2635,10 @@ class MainActivity : AppCompatActivity() {
     private fun loadChat(uid:String,target:LinearLayout){
         lifecycleScope.launch{runCatching{
             val a=api.select("chat_messages","select=*&chat_id=eq.$uid&order=timestamp.desc&limit=100")
+            val starredRows = api.select("chat_message_stars", "select=message_id&chat_id=eq.$uid&user_id=eq.$uid")
+            val starredMessageIds = HashSet<String>().apply {
+                for (index in 0 until starredRows.length()) add(starredRows.getJSONObject(index).optString("message_id"))
+            }
             val staffPresence = api.select("chat_presence", "select=is_online,typing_until,last_seen_at&chat_id=eq.$uid&role=eq.staff&limit=1")
             val staff = staffPresence.optJSONObject(0)
             val typingUntil = staff?.optString("typing_until").orEmpty()
@@ -2671,7 +2675,7 @@ class MainActivity : AppCompatActivity() {
                     val bubble=TextView(this@MainActivity).apply{
                         val reply = messageById[message.optString("reply_to_id")]
                         val replyText = reply?.optString("text").orEmpty()
-                        text=(if (reply != null) "↪ " + replyText.take(70) + "\\n" else "") + message.optString("text").ifBlank { attachmentLabel } + if (mine) if (message.optString("read_at").isNotBlank()) "  ✓✓" else "  ✓" else ""
+                        text=(if (starredMessageIds.contains(message.optString("id"))) "⭐ " else "") + (if (reply != null) "↪ " + replyText.take(70) + "\\n" else "") + message.optString("text").ifBlank { attachmentLabel } + if (mine) if (message.optString("read_at").isNotBlank()) "  ✓✓" else "  ✓" else ""
                         textSize=14f
                         setTextColor(getColor(R.color.text_main))
                         setPadding(dp(13),dp(10),dp(13),dp(10))
@@ -2693,8 +2697,8 @@ class MainActivity : AppCompatActivity() {
                     }
                     bubble.setOnLongClickListener {
                         val ownMessage = message.optString("sender_id") == uid && message.optString("deleted_at").isBlank()
-                        val options = if (ownMessage) arrayOf("উত্তর দিন", "❤️ রিঅ্যাক্ট", "সম্পাদনা", "মুছে ফেলুন", "ফরওয়ার্ড", "মেসেজ কপি করুন")
-                            else arrayOf("উত্তর দিন", "❤️ রিঅ্যাক্ট", "ফরওয়ার্ড", "মেসেজ কপি করুন")
+                        val options = if (ownMessage) arrayOf("উত্তর দিন", "❤️ রিঅ্যাক্ট", "⭐ Star / Unstar", "সম্পাদনা", "মুছে ফেলুন", "ফরওয়ার্ড", "মেসেজ কপি করুন")
+                            else arrayOf("উত্তর দিন", "❤️ রিঅ্যাক্ট", "⭐ Star / Unstar", "ফরওয়ার্ড", "মেসেজ কপি করুন")
                         AlertDialog.Builder(this@MainActivity).setItems(options) { _, which ->
                             when (options[which]) {
                                 "উত্তর দিন" -> {
@@ -2710,6 +2714,18 @@ class MainActivity : AppCompatActivity() {
                                         else api.insert("chat_message_reactions", JSONObject().put("chat_id", uid).put("message_id", messageId).put("user_id", uid).put("reaction", "❤️"))
                                     }.onSuccess { toast("❤️ রিঅ্যাকশন আপডেট হয়েছে"); loadChat(uid, target) }
                                         .onFailure { toast("রিঅ্যাকশন দেওয়া যায়নি") }
+                                }
+                                "⭐ Star / Unstar" -> lifecycleScope.launch {
+                                    runCatching {
+                                        val messageId = message.optString("id")
+                                        val existing = api.select("chat_message_stars", "select=id&chat_id=eq.$uid&message_id=eq.$messageId&user_id=eq.$uid&limit=1")
+                                        if (existing.length() > 0) {
+                                            api.delete("chat_message_stars", "id=eq.${existing.getJSONObject(0).optString("id")}")
+                                        } else {
+                                            api.insert("chat_message_stars", JSONObject().put("chat_id", uid).put("message_id", messageId).put("user_id", uid))
+                                        }
+                                    }.onSuccess { toast("⭐ Starred মেসেজ আপডেট হয়েছে"); loadChat(uid, target) }
+                                        .onFailure { toast("Starred মেসেজ সংরক্ষণ হয়নি") }
                                 }
                                 "সম্পাদনা" -> {
                                     val editor = EditText(this@MainActivity).apply {
