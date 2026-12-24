@@ -127,7 +127,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private var productServerHasMore = true
     private var productServerLoading = false
     private var catalogDataChanged: (() -> Unit)? = null
-    private val productSelectQuery = "select=id,title,price,old_price,brand,description,category_id,category_review_status,stock,image_url,image_gallery,sizes,colors,variant_stock,is_flash_sale,flash_ends_at,avg_rating,review_count,is_active,created_at&order=created_at.desc,id.asc"
     private var lastBackPressedAt = 0L
     private var profileDialog: AlertDialog? = null
     private var activeMainTab = "home"
