@@ -179,7 +179,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
 
     override fun onWishlistItemRemoved(productId: String) {
         wishlist.remove(productId)
-        saveLocal()
     }
     override fun ordersViewModelFactory() = featureContainer.ordersViewModelFactory()
     override fun checkoutViewModelFactory() = featureContainer.checkoutViewModelFactory()
@@ -536,7 +535,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         // Cart persistence belongs exclusively to the Cart feature repository.
         cartSaveJob?.cancel()
         cartSaveJob = lifecycleScope.launch {
-            runCatching { featureContainer.saveWishlistProductIds(wishlist.toSet()) }
             runCatching { featureContainer.saveGuestOrderAccess(guestOrderIds.toList(), guestOrderTokens.toMap()) }
         }
         updateHeaderCartCount()
@@ -1307,7 +1305,23 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         val color = if (toggles.optBoolean("f_p_color", true)) stringArray(p.optJSONArray("colors")).firstOrNull().orEmpty() else ""
         addLine(p, size, color, checkoutAfterAdd = true)
     }
-    private fun toggleWish(p:JSONObject) { if(!toggles.optBoolean("f_s_wishlist",true)){toast("পছন্দের তালিকা Admin থেকে বন্ধ রাখা হয়েছে");return}; val id=p.optString("id"); if(!wishlist.add(id)) wishlist.remove(id); saveLocal(); toast(if(wishlist.contains(id)) "পছন্দের তালিকায় যোগ হয়েছে" else "পছন্দের তালিকা থেকে সরানো হয়েছে") }
+    private fun toggleWish(p: JSONObject) {
+        if (!toggles.optBoolean("f_s_wishlist", true)) {
+            toast("পছন্দের তালিকা Admin থেকে বন্ধ রাখা হয়েছে")
+            return
+        }
+        val id = p.optString("id")
+        if (id.isBlank()) return
+        lifecycleScope.launch {
+            runCatching { featureContainer.toggleWishlistProductId(id) }
+                .onSuccess { ids ->
+                    wishlist.clear()
+                    wishlist.addAll(ids)
+                    toast(if (id in wishlist) "পছন্দের তালিকায় যোগ হয়েছে" else "পছন্দের তালিকা থেকে সরানো হয়েছে")
+                }
+                .onFailure { toast(it.message ?: "পছন্দের তালিকা আপডেট হয়নি") }
+        }
+    }
     private fun showWishlist() {
         if (!toggles.optBoolean("f_s_wishlist", true)) {
             toast("পছন্দের তালিকা Admin থেকে বন্ধ রাখা হয়েছে")
