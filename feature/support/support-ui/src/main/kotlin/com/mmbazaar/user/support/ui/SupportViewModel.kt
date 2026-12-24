@@ -21,7 +21,8 @@ data class SupportUiState(
     val error: String? = null,
     val status: String = "সাপোর্ট টিমকে মেসেজ পাঠান",
     val replyToMessageId: String = "",
-    val replyPreview: String = ""
+    val replyPreview: String = "",
+    val currentUserId: String = ""
 )
 
 class SupportViewModel(
@@ -41,7 +42,7 @@ class SupportViewModel(
                 val status = repository.getSupportStatus()
                 messages to status
             }.onSuccess { (messages, status) ->
-                mutable.value = mutable.value.copy(loading = false, messages = messages, status = status)
+                mutable.value = mutable.value.copy(loading = false, messages = messages, status = status, currentUserId = repository.currentUserId().orEmpty())
             }.onFailure {
                 mutable.value = mutable.value.copy(
                     loading = false,
