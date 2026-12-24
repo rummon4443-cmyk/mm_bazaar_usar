@@ -39,6 +39,16 @@ tasks.register("verifyFeatureIsolation") {
             val layer = source.name.substringAfterLast("-", "")
             val ownPackage = if (group == "product-details") "productdetails" else group
 
+            val declaredProjectDependencies = source.configurations.flatMap { configuration ->
+                configuration.dependencies
+                    .withType(org.gradle.api.artifacts.ProjectDependency::class.java)
+                    .map { it.dependencyProject.path }
+            }.toSet()
+            val ownDomainPath = ":feature:$group:$group-domain"
+            if ((layer == "data" || layer == "ui") && ownDomainPath !in declaredProjectDependencies) {
+                violations += "${source.path} must depend on its own domain contract module"
+            }
+
             source.configurations.forEach { configuration ->
                 configuration.dependencies
                     .withType(org.gradle.api.artifacts.ProjectDependency::class.java)
@@ -113,6 +123,16 @@ tasks.register("verifyFeatureIsolation") {
                     }
                 }
 
+                if (layer == "domain" &&
+                    Regex("""com\\.mmbazaar\\.user\\.$ownPackage\\.(data|ui)(?:\\.|\\b)""").containsMatchIn(sourceText)) {
+                    violations += "${source.path} / ${file.name}: domain references its data/UI implementation"
+                }
+
+                if (layer == "data" &&
+                    Regex("""com\\.mmbazaar\\.user\\.$ownPackage\\.ui(?:\\.|\\b)""").containsMatchIn(sourceText)) {
+                    violations += "${source.path} / ${file.name}: data references its UI implementation"
+                }
+
                 if (layer == "ui") {
                     sourceText.lineSequence().filter { it.trimStart().startsWith("import ") }.forEach { line ->
                         val imported = line.trim().removePrefix("import ")
@@ -122,6 +142,17 @@ tasks.register("verifyFeatureIsolation") {
                             imported.startsWith("okhttp3.") || imported.startsWith("retrofit2.") ||
                             imported.startsWith("io.ktor.")) {
                             violations += "${source.path} / ${file.name}: UI imports infrastructure/data implementation $imported"
+                        }
+                    }
+                    source.configurations.forEach { configuration ->
+                        configuration.dependencies.forEach { dependency ->
+                            val groupId = dependency.group.orEmpty()
+                            val artifact = dependency.name.lowercase()
+                            if (groupId in setOf("com.squareup.okhttp3", "com.squareup.retrofit2", "io.ktor", "org.json") ||
+                                artifact.contains("serialization") || artifact.contains("retrofit") ||
+                                artifact.contains("okhttp") || artifact.contains("ktor")) {
+                                violations += "${source.path} -> $groupId:$artifact (network/serialization dependency in UI)"
+                            }
                         }
                     }
                 }
