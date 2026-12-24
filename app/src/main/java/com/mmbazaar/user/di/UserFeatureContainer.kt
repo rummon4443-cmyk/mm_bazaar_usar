@@ -140,7 +140,9 @@ class UserFeatureContainer(context: Context) {
     )
 
     fun createSupportViewModel() = SupportViewModel(
-        GetSupportMessagesUseCase(supportRepository), SendSupportMessageUseCase(supportRepository)
+        GetSupportMessagesUseCase(supportRepository),
+        SendSupportMessageUseCase(supportRepository),
+        supportRepository
     )
 
     fun createWishlistViewModel() = WishlistViewModel(
