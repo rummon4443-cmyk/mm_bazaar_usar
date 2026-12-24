@@ -1210,16 +1210,16 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         productServerLoading = true
         lifecycleScope.launch {
             try {
-                val page = api.selectPage("products", productSelectQuery, productServerOffset, homeBatchSize)
-                productServerOffset += page.length()
-                productServerHasMore = page.length() == homeBatchSize
-                for (index in 0 until page.length()) {
-                    val product = page.getJSONObject(index)
-                    if (product.optBoolean("is_active", true) &&
-                        (!toggles.optBoolean("f_s_hide_out_stock", false) || availableStock(product, "", "") > 0)
-                    ) products.add(product)
+                val page = featureContainer.loadHomeProductPage(productServerOffset, homeBatchSize)
+                productServerOffset += page.size
+                productServerHasMore = page.size == homeBatchSize
+                page.forEach { product ->
+                    val legacyProduct = product.toLegacyJson()
+                    if (product.isActive &&
+                        (!toggles.optBoolean("f_s_hide_out_stock", false) || product.availableStock() > 0)
+                    ) products.add(legacyProduct)
                 }
-                if (page.length() > 0) {
+                if (page.isNotEmpty()) {
                     val flash = products.filter { product ->
                         product.optBoolean("is_flash_sale", false) &&
                             (product.optString("flash_ends_at").isBlank() ||
