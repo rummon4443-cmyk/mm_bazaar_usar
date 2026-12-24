@@ -24,6 +24,7 @@ import com.mmbazaar.user.catalog.CatalogQuery
 import com.mmbazaar.user.catalog.data.SupabaseCatalogRepository
 import com.mmbazaar.user.catalog.ui.CatalogViewModel
 import com.mmbazaar.user.core.network.Supabase
+import com.mmbazaar.user.core.network.StoreRealtime
 import com.mmbazaar.user.home.GetHomeContentUseCase
 import com.mmbazaar.user.home.GetHomeProductPageUseCase
 import com.mmbazaar.user.home.GetStoreSettingsUseCase
@@ -69,6 +70,8 @@ class UserFeatureContainer(context: Context) {
     val currentUserId: String? get() = supabase.userId
     val currentEmail: String? get() = supabase.email
     suspend fun signOut() = SignOutUseCase(authRepository)()
+
+    fun createStoreRealtime(onChange: (String) -> Unit): StoreRealtime = StoreRealtime(supabase, onChange)
 
     private val authRepository = SupabaseAuthRepository(supabase)
     private val catalogRepository = SupabaseCatalogRepository(supabase)
