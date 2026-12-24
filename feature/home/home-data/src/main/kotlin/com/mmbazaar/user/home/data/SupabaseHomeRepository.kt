@@ -6,6 +6,20 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class SupabaseHomeRepository(private val api: Supabase) : HomeRepository {
+    override suspend fun loadStoreSettings(): StoreSettings {
+        val rows = api.select("settings", "select=*")
+        var globalConfig = JSONObject()
+        var featureToggles = JSONObject()
+        for (index in 0 until rows.length()) {
+            val row = rows.optJSONObject(index) ?: continue
+            when (row.optString("id")) {
+                "global_config" -> globalConfig = row.optJSONObject("data") ?: JSONObject()
+                "feature_toggles" -> featureToggles = row.optJSONObject("data") ?: JSONObject()
+            }
+        }
+        return StoreSettings(globalConfig.toString(), featureToggles.toString())
+    }
+
     override suspend fun load(): HomeContent {
         val banners = api.select("banners", "select=*&order=sort_order.asc")
         val categories = api.select("categories", "select=*&order=sort_order.asc")
