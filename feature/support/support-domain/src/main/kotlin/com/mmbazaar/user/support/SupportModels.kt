@@ -20,6 +20,8 @@ data class SupportMessage(
 interface SupportRepository {
     fun currentUserId(): String?
     suspend fun getMessages(): List<SupportMessage>
+    suspend fun getLatestIncomingMessage(): SupportMessage?
+    suspend fun hasUnreadMessages(): Boolean
     suspend fun sendMessage(text: String, replyToId: String = "")
     suspend fun sendAttachment(fileName: String, mimeType: String, bytes: ByteArray, messageType: String)
     suspend fun markRead()
@@ -42,4 +44,12 @@ class SendSupportMessageUseCase(private val repository: SupportRepository) {
         require(text.isNotBlank()) { "মেসেজ লিখুন" }
         repository.sendMessage(text.trim(), replyToId)
     }
+}
+
+class GetLatestIncomingSupportMessageUseCase(private val repository: SupportRepository) {
+    suspend operator fun invoke(): SupportMessage? = repository.getLatestIncomingMessage()
+}
+
+class HasUnreadSupportMessagesUseCase(private val repository: SupportRepository) {
+    suspend operator fun invoke(): Boolean = repository.hasUnreadMessages()
 }
