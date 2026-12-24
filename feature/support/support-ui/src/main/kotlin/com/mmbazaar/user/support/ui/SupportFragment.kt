@@ -148,8 +148,9 @@ class SupportFragment : Fragment() {
         vm.refresh()
         presenceJob = viewLifecycleOwner.lifecycleScope.launch {
             while (isActive) {
-                delay(20_000L)
+                delay(10_000L)
                 vm.updatePresence(true)
+                vm.refresh()
             }
         }
         viewLifecycleOwner.lifecycleScope.launch {
