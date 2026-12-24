@@ -15,7 +15,7 @@ class SupabaseProductDetailsRepository(
     override suspend fun getProduct(productId: String): ProductDetails? = withContext(Dispatchers.IO) {
         val rows = supabase.select(
             "products",
-            "select=*&id=eq.${Uri.encode(productId)}&is_active=eq.true"
+            "select=*&id=eq.${Uri.encode(productId)}&limit=1"
         )
         rows.optJSONObject(0)?.toProductDetails()
     }
@@ -41,7 +41,15 @@ class SupabaseProductDetailsRepository(
             sizes = optStringList(optJSONArray("sizes")),
             colors = optStringList(optJSONArray("colors")),
             stock = optInt("stock", 0).coerceAtLeast(0),
-            variantStock = variants
+            variantStock = variants,
+            categoryId = optString("category_id"),
+            categoryReviewStatus = optString("category_review_status"),
+            isFlashSale = optBoolean("is_flash_sale"),
+            flashEndsAt = optString("flash_ends_at"),
+            averageRating = optDouble("avg_rating"),
+            reviewCount = optInt("review_count"),
+            isActive = optBoolean("is_active", true),
+            createdAt = optString("created_at")
         )
     }
 
