@@ -9,6 +9,8 @@ import com.mmbazaar.user.checkout.CheckoutPricingConfig
 import com.mmbazaar.user.checkout.CheckoutPricingPolicy
 import com.mmbazaar.user.checkout.CouponOffer
 import com.mmbazaar.user.checkout.CouponDiscountPolicy
+import com.mmbazaar.user.checkout.CheckoutSubmissionPolicy
+import com.mmbazaar.user.checkout.CheckoutSubmissionRules
 import com.mmbazaar.user.checkout.DeliveryAddress
 import com.mmbazaar.user.core.network.Supabase
 import org.json.JSONArray
@@ -54,33 +56,32 @@ class SupabaseCheckoutRepository(
     override suspend fun submit(request: CheckoutRequest): CheckoutSubmission {
         val config = loadStoreSettings()
         val toggles = loadFeatureToggles()
-        check(!config.optBoolean("maintenance", false)) { "দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে" }
-        if (supabase.userId == null) {
-            check(toggles.optBoolean("f_s_guest_checkout", true)) { "অর্ডার করতে আগে লগইন করুন" }
+        val userId = supabase.userId
+        val isBlocked = if (userId.isNullOrBlank()) {
+            false
         } else {
-            val userRows = supabase.select("users", "select=is_blocked&id=eq.${supabase.userId}")
-            check(userRows.length() == 0 || !userRows.getJSONObject(0).optBoolean("is_blocked", false)) {
-                "আপনার অ্যাকাউন্ট ব্লক করা হয়েছে"
-            }
-        }
-        when (request.paymentCode) {
-            "cod" -> check(config.optBoolean("cod_on", true)) { "ক্যাশ অন ডেলিভারি বন্ধ আছে" }
-            "bkash" -> check(config.optBoolean("bkash_on", true) && config.optString("bkash").isNotBlank()) {
-                "বিকাশ পেমেন্ট বর্তমানে চালু নেই"
-            }
-            "nagad" -> check(config.optBoolean("nagad_on", true) && config.optString("nagad").isNotBlank()) {
-                "নগদ পেমেন্ট বর্তমানে চালু নেই"
-            }
-        }
-
-        if (request.paymentCode != "cod" && toggles.optBoolean("f_s_trx_required", true)) {
-            check(request.transactionId.isNotBlank()) { "TrxID দিন" }
+            val userRows = supabase.select("users", "select=is_blocked&id=eq.$userId")
+            userRows.length() > 0 && userRows.getJSONObject(0).optBoolean("is_blocked", false)
         }
         val quote = quote(request.lines, request.address, request.couponCode)
-        val minimumOrder = config.optDouble("min_order", 0.0)
-        check(quote.payableTotal >= minimumOrder) {
-            "ন্যূনতম অর্ডার ৳${minimumOrder.toLong()}"
-        }
+        CheckoutSubmissionPolicy.validate(
+            CheckoutSubmissionRules(
+                maintenanceMode = config.optBoolean("maintenance", false),
+                isAuthenticated = !userId.isNullOrBlank(),
+                guestCheckoutEnabled = toggles.optBoolean("f_s_guest_checkout", true),
+                isBlocked = isBlocked,
+                paymentCode = request.paymentCode,
+                cashOnDeliveryEnabled = config.optBoolean("cod_on", true),
+                bkashEnabled = config.optBoolean("bkash_on", true),
+                bkashNumberConfigured = config.optString("bkash").isNotBlank(),
+                nagadEnabled = config.optBoolean("nagad_on", true),
+                nagadNumberConfigured = config.optString("nagad").isNotBlank(),
+                transactionIdRequired = toggles.optBoolean("f_s_trx_required", true),
+                transactionId = request.transactionId,
+                payableTotal = quote.payableTotal,
+                minimumOrder = config.optDouble("min_order", 0.0)
+            )
+        )
 
         val items = JSONArray().apply {
             request.lines.forEach { line ->
