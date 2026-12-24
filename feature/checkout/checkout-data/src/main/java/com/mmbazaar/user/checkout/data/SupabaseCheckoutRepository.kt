@@ -7,6 +7,8 @@ import com.mmbazaar.user.checkout.CheckoutRequest
 import com.mmbazaar.user.checkout.CheckoutSubmission
 import com.mmbazaar.user.checkout.CheckoutPricingConfig
 import com.mmbazaar.user.checkout.CheckoutPricingPolicy
+import com.mmbazaar.user.checkout.CouponOffer
+import com.mmbazaar.user.checkout.CouponDiscountPolicy
 import com.mmbazaar.user.checkout.DeliveryAddress
 import com.mmbazaar.user.core.network.Supabase
 import org.json.JSONArray
@@ -15,7 +17,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import kotlin.math.roundToInt
 
 /**
  * Supabase adapter for the legacy checkout contract.
@@ -170,21 +171,19 @@ class SupabaseCheckoutRepository(
         require(rows.length() > 0) { "অবৈধ কুপন কোড" }
         val coupon = rows.getJSONObject(0)
         val expiry = coupon.optString("expires_at")
-        val expired = if (expiry.isBlank()) false else {
-            parseIsoMillis(expiry)?.let { it < System.currentTimeMillis() }
-                ?: (expiry.take(19) < SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date()))
+        val expiryMillis = if (expiry.isBlank()) null else {
+            parseIsoMillis(expiry) ?: throw IllegalArgumentException("কুপনের মেয়াদ সঠিক নয়")
         }
-        require(!expired) { "কুপনের মেয়াদ শেষ" }
-        val usageLimit = coupon.optInt("usage_limit", 0)
-        require(usageLimit <= 0 || usageLimit > coupon.optInt("used_count", 0)) { "কুপনের ব্যবহার সীমা শেষ" }
-        require(subtotal >= coupon.optDouble("min_order", 0.0)) {
-            "ন্যূনতম অর্ডার ৳${coupon.optDouble("min_order").roundToInt()}"
-        }
-        var discount = if (coupon.optString("type") == "percent") {
-            (subtotal * coupon.optDouble("value") / 100.0).roundToInt().toDouble()
-        } else coupon.optDouble("value")
-        if (!coupon.isNull("max_discount")) discount = minOf(discount, coupon.optDouble("max_discount"))
-        return discount.coerceIn(0.0, subtotal)
+        val offer = CouponOffer(
+            type = coupon.optString("type"),
+            value = coupon.optDouble("value"),
+            minimumOrder = coupon.optDouble("min_order", 0.0),
+            maximumDiscount = if (coupon.isNull("max_discount")) null else coupon.optDouble("max_discount"),
+            usageLimit = coupon.optInt("usage_limit", 0),
+            usedCount = coupon.optInt("used_count", 0),
+            expiresAtMillis = expiryMillis
+        )
+        return CouponDiscountPolicy.calculate(offer, subtotal, System.currentTimeMillis())
     }
 
     private fun parseIsoMillis(raw: String): Long? {
