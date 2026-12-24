@@ -646,16 +646,9 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         lifecycleScope.launch {
         b.swipeRefresh.isRefreshing = true
         try {
-            val s = api.select("settings", "select=*")
-            settings = mergeRemoteConfig(defaultStoreSettings(), null)
-            toggles = mergeRemoteConfig(defaultFeatureToggles(), null)
-            for (i in 0 until s.length()) {
-                val row = s.getJSONObject(i)
-                when (row.optString("id")) {
-                    "global_config" -> settings = mergeRemoteConfig(defaultStoreSettings(), row.optJSONObject("data"))
-                    "feature_toggles" -> toggles = mergeRemoteConfig(defaultFeatureToggles(), row.optJSONObject("data"))
-                }
-            }
+            val remoteSettings = featureContainer.loadStoreSettings()
+            settings = mergeRemoteConfig(defaultStoreSettings(), JSONObject(remoteSettings.globalConfigJson))
+            toggles = mergeRemoteConfig(defaultFeatureToggles(), JSONObject(remoteSettings.featureTogglesJson))
             applyAdminVisibility()
             val homeContent = featureContainer.loadHomeContent()
             categories.clear()
