@@ -165,7 +165,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     override fun catalogViewModelFactory() = featureContainer.catalogViewModelFactory()
     override fun productDetailsViewModelFactory() = featureContainer.productDetailsViewModelFactory()
     override fun cartViewModelFactory() = featureContainer.cartViewModelFactory()
-    override fun onCartStateChanged(items: List<CartItem>) = Unit
 
     override fun onCartCheckoutRequested(items: List<CartItem>) = openCheckoutFromFeature(items)
     override fun wishlistViewModelFactory() = featureContainer.wishlistViewModelFactory()
