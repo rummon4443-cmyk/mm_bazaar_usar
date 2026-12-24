@@ -25,6 +25,7 @@ import com.mmbazaar.user.catalog.data.SupabaseCatalogRepository
 import com.mmbazaar.user.catalog.ui.CatalogViewModel
 import com.mmbazaar.user.core.network.Supabase
 import com.mmbazaar.user.home.GetHomeContentUseCase
+import com.mmbazaar.user.home.GetHomeProductPageUseCase
 import com.mmbazaar.user.home.GetStoreSettingsUseCase
 import com.mmbazaar.user.home.HomeContent
 import com.mmbazaar.user.home.data.SupabaseHomeRepository
@@ -123,6 +124,8 @@ class UserFeatureContainer(context: Context) {
     suspend fun loadHomeContent(): HomeContent = GetHomeContentUseCase(homeRepository)()
 
     suspend fun loadStoreSettings() = GetStoreSettingsUseCase(homeRepository)()
+
+    suspend fun loadHomeProductPage(offset: Int, limit: Int) = GetHomeProductPageUseCase(homeRepository)(offset, limit)
 
     fun createHomeViewModel() = HomeViewModel(GetHomeContentUseCase(homeRepository))
 
