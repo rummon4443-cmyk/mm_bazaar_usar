@@ -47,6 +47,9 @@ import com.mmbazaar.user.orders.ui.OrdersViewModelFactoryOwner
 import com.mmbazaar.user.checkout.ui.CheckoutViewModelFactoryOwner
 import com.mmbazaar.user.checkout.ui.CheckoutActionsOwner
 import com.mmbazaar.user.checkout.ui.CheckoutFragment
+import com.mmbazaar.user.checkout.CheckoutLine
+import com.mmbazaar.user.checkout.CheckoutPricingConfig
+import com.mmbazaar.user.checkout.CheckoutPricingPolicy
 import com.mmbazaar.user.catalog.ui.CatalogViewModelFactoryOwner
 import com.mmbazaar.user.productdetails.ui.ProductDetailsViewModelFactoryOwner
 import com.mmbazaar.user.cart.CartItem
@@ -1784,7 +1787,30 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
 
     private fun subtotal()=cart.values.sumOf{it.product.optDouble("price")*it.qty}
     private fun couponDiscount(code:String, sub:Double, c:JSONObject):Double { var d=if(c.optString("type")=="percent") (sub*c.optDouble("value")/100.0).roundToInt().toDouble() else c.optDouble("value"); if(c.has("max_discount")&&!c.isNull("max_discount")) d=minOf(d,c.optDouble("max_discount")); return d.coerceIn(0.0,sub) }
-    private fun totals():Triple<Double,Double,Double> { val sub=subtotal(); val discount=if(appliedCoupon.isBlank())0.0 else discountPreview; val after=(sub-discount).coerceAtLeast(0.0); val free=settings.optDouble("free_delivery_threshold",0.0)>0&&after>=settings.optDouble("free_delivery_threshold",0.0); val delivery=if(free)0.0 else settings.optDouble(if(currentZone=="in")"del_in" else "del_out",if(currentZone=="in")60.0 else 120.0); val tax=(after*settings.optDouble("tax",0.0)/100.0).roundToInt().toDouble(); return Triple(delivery,tax,after+delivery+tax) }
+    private fun totals(): Triple<Double, Double, Double> {
+        val lines = cart.values.map { line ->
+            CheckoutLine(
+                productId = line.product.optString("id"),
+                title = line.product.optString("title"),
+                quantity = line.qty,
+                unitPrice = line.product.optDouble("price"),
+                size = line.size,
+                color = line.color
+            )
+        }
+        val quote = CheckoutPricingPolicy.quote(
+            lines = lines,
+            deliveryZone = currentZone,
+            discount = if (appliedCoupon.isBlank()) 0.0 else discountPreview,
+            config = CheckoutPricingConfig(
+                deliveryInside = settings.optDouble("del_in", 60.0),
+                deliveryOutside = settings.optDouble("del_out", 120.0),
+                freeDeliveryThreshold = settings.optDouble("free_delivery_threshold", 0.0),
+                taxPercent = settings.optDouble("tax", 0.0)
+            )
+        )
+        return Triple(quote.deliveryFee, quote.tax, quote.payableTotal)
+    }
 
     private fun openCheckoutFromFeature(items: List<CartItem>) {
         if (settings.optBoolean("maintenance", false)) {
