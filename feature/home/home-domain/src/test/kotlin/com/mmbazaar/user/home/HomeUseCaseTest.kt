@@ -1,11 +1,12 @@
 package com.mmbazaar.user.home
 
+import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class HomeUseCaseTest {
     @Test
-    fun productPageUseCaseDelegatesOffsetAndLimit() {
+    fun productPageUseCaseDelegatesOffsetAndLimit() = runBlocking {
         val expected = listOf(product("p-1"), product("p-2"))
         val repository = FakeHomeRepository(productPage = expected)
         val result = GetHomeProductPageUseCase(repository)(offset = 40, limit = 20)
