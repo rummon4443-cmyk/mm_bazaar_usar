@@ -127,7 +127,7 @@ class UserFeatureContainer(context: Context) {
 
     fun createOrdersViewModel() = OrdersViewModel(
         GetOrdersUseCase(ordersRepository), GetOrderDetailsUseCase(ordersRepository),
-        CancelOrderUseCase(ordersRepository)
+        CancelOrderUseCase(ordersRepository), GetGuestOrdersUseCase(ordersRepository)
     )
 
     suspend fun loadHomeContent(): HomeContent = GetHomeContentUseCase(homeRepository)()
