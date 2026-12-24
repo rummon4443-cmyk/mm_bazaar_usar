@@ -194,7 +194,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
 
     override fun onWishlistItemRemoved(productId: String) {
         wishlist.remove(productId)
-        updateHeaderCartCount()
+        saveLocal()
     }
     override fun ordersViewModelFactory() = featureContainer.ordersViewModelFactory()
     override fun checkoutViewModelFactory() = featureContainer.checkoutViewModelFactory()
@@ -529,7 +529,10 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     override fun onPause() { refreshHandler.removeCallbacks(refreshFallback); bannerSlideHandler.removeCallbacks(bannerSlideRunnable); flashHandler.removeCallbacks(flashTicker); activeRealtime?.close(); activeRealtime = null; super.onPause() }
 
     private fun restoreLocal() {
-        runCatching { val a = JSONArray(prefs.getString("wishlist", "[]")); for (i in 0 until a.length()) wishlist.add(a.optString(i)) }
+        lifecycleScope.launch {
+            runCatching { featureContainer.getWishlistProductIds() }
+                .onSuccess { ids -> wishlist.clear(); wishlist.addAll(ids) }
+        }
         runCatching { val a = JSONArray(prefs.getString("guest_orders", "[]")); for (i in 0 until a.length()) guestOrderIds.add(a.optString(i)) }
         runCatching { val o = JSONObject(prefs.getString("guest_order_tokens", "{}")); val k = o.keys(); while (k.hasNext()) { val id = k.next(); guestOrderTokens[id] = o.optString(id) } }
         lifecycleScope.launch {
@@ -539,7 +542,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
     private fun cartKey(id: String, size: String, color: String) = "$id|$size|$color"
     private fun saveLocal() {
-        prefs.edit().putString("wishlist", JSONArray(wishlist.toList()).toString()).putString("guest_orders", JSONArray(guestOrderIds).toString()).putString("guest_order_tokens", JSONObject().apply { guestOrderTokens.forEach { (id, token) -> put(id, token) } }.toString()).apply()
+        prefs.edit().putString("guest_orders", JSONArray(guestOrderIds).toString()).putString("guest_order_tokens", JSONObject().apply { guestOrderTokens.forEach { (id, token) -> put(id, token) } }.toString()).apply()
         val snapshot = cart.values.map { line ->
             val variants = line.product.optJSONObject("variant_stock") ?: JSONObject()
             val stock = buildMap {
@@ -565,7 +568,10 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
             )
         }
         cartSaveJob?.cancel()
-        cartSaveJob = lifecycleScope.launch { runCatching { featureContainer.saveCartItems(snapshot) } }
+        cartSaveJob = lifecycleScope.launch {
+            runCatching { featureContainer.saveCartItems(snapshot) }
+            runCatching { featureContainer.saveWishlistProductIds(wishlist.toSet()) }
+        }
         updateHeaderCartCount()
     }
 
