@@ -470,10 +470,10 @@
     <!-- Premium floating bottom navigation dock -->
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="82dp"
+        android:layout_height="56dp"
         android:layout_marginStart="12dp"
         android:layout_marginEnd="12dp"
-        android:layout_marginBottom="5dp"
+        android:layout_marginBottom="3dp"
         android:background="@drawable/bg_bottom_nav_dock"
         android:elevation="16dp"
         android:clipToPadding="false">
@@ -485,8 +485,8 @@
             android:gravity="center"
             android:paddingStart="7dp"
             android:paddingEnd="7dp"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp">
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp">
 
             
 
@@ -507,11 +507,11 @@
                 android:layout_gravity="center_vertical"
                 android:gravity="center"
                 android:includeFontPadding="false"
-                android:text="কার্ট"
+                android:text=""
                 android:textColor="@color/text_secondary"
                 android:textSize="10sp"
                 android:drawableTop="@drawable/ic_nav_cart"
-                android:drawablePadding="4dp"
+                android:drawablePadding="0dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:clickable="true"
                 android:focusable="true" />
@@ -523,7 +523,7 @@
                 android:layout_weight="1"
                 android:gravity="center"
                 android:includeFontPadding="false"
-                android:text="ক্যাটালগ"
+                android:text=""
                 android:textColor="@color/text_secondary"
                 android:textSize="10sp"
                 android:drawableTop="@drawable/ic_nav_catalog"
@@ -535,19 +535,19 @@
             <TextView
                 android:id="@+id/navHome"
                 android:layout_width="0dp"
-                android:layout_height="62dp"
+                android:layout_height="46dp"
                 android:layout_weight="1"
                 android:gravity="center"
                 android:includeFontPadding="false"
-                android:text="হোম"
+                android:text=""
                 android:textColor="#FFFFFF"
                 android:textStyle="bold"
                 android:textSize="10sp"
                 android:drawableTop="@drawable/ic_nav_home"
-                android:drawablePadding="3dp"
+                android:drawablePadding="0dp"
                 android:drawableTint="#FFFFFF"
                 android:background="@drawable/bg_nav_cart_button"
-                android:translationY="-6dp"
+                android:translationY="-2dp"
                 android:elevation="7dp"
                 android:clickable="true"
                 android:focusable="true" />
@@ -559,7 +559,7 @@
                 android:layout_weight="1"
                 android:gravity="center"
                 android:includeFontPadding="false"
-                android:text="পছন্দ"
+                android:text=""
                 android:textColor="@color/text_secondary"
                 android:textSize="10sp"
                 android:drawableTop="@drawable/ic_nav_wishlist"
@@ -575,7 +575,7 @@
                 android:layout_weight="1"
                 android:gravity="center"
                 android:includeFontPadding="false"
-                android:text="প্রোফাইল"
+                android:text=""
                 android:textColor="@color/text_secondary"
                 android:textSize="10sp"
                 android:drawableTop="@drawable/ic_nav_profile"
