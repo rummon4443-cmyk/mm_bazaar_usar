@@ -1380,11 +1380,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
 
     override fun buyProductNow(product: ProductDetails, size: String, color: String) {
-        val legacy = product.toLegacyJson()
-        val key = cartKey(product.id, size, color)
-        val before = cart[key]?.qty ?: 0
-        addLine(legacy, size, color)
-        if ((cart[key]?.qty ?: 0) > before) showCheckout()
+        addLine(product.toLegacyJson(), size, color, checkoutAfterAdd = true)
     }
 
     override fun showProductReviews(product: ProductDetails) {
