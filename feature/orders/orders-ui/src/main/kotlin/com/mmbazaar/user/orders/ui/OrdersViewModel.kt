@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.mmbazaar.user.orders.GetOrderDetailsUseCase
 import com.mmbazaar.user.orders.GetOrdersUseCase
 import com.mmbazaar.user.orders.GetGuestOrdersUseCase
+import com.mmbazaar.user.orders.TrackOrderByPhoneAndCodeUseCase
 import com.mmbazaar.user.orders.CancelOrderUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,7 +16,8 @@ class OrdersViewModel(
     private val getOrders: GetOrdersUseCase,
     private val getOrderDetails: GetOrderDetailsUseCase,
     private val cancelOrder: CancelOrderUseCase,
-    private val getGuestOrders: GetGuestOrdersUseCase? = null
+    private val getGuestOrders: GetGuestOrdersUseCase? = null,
+    private val trackOrder: TrackOrderByPhoneAndCodeUseCase? = null
 ) : ViewModel() {
     private val _state = MutableStateFlow(OrdersUiState())
     private var guestTokens: Map<String, String> = emptyMap()
@@ -55,6 +57,22 @@ class OrdersViewModel(
             runCatching { cancelOrder(orderId, guestAccessToken ?: guestTokens[orderId]) }
                 .onSuccess { if (guestTokens.isNotEmpty()) refreshGuest(guestTokens) else refresh() }
                 .onFailure { _state.value = _state.value.copy(isLoading = false, errorMessage = it.message ?: "অর্ডার বাতিল করা যায়নি") }
+        }
+    }
+
+
+    fun trackByPhoneAndCode(phone: String, orderCode: String) {
+        val useCase = trackOrder
+        if (useCase == null) {
+            _state.value = _state.value.copy(errorMessage = "Order tracking is unavailable")
+            return
+        }
+        viewModelScope.launch {
+            _state.value = _state.value.copy(isLoading = true, errorMessage = null, trackedOrder = null)
+            runCatching { useCase(phone, orderCode) }
+                .onSuccess { _state.value = _state.value.copy(isLoading = false, trackedOrder = it,
+                    errorMessage = if (it == null) "কোনো অর্ডার পাওয়া যায়নি" else null) }
+                .onFailure { _state.value = _state.value.copy(isLoading = false, errorMessage = it.message ?: "অর্ডার খুঁজতে সমস্যা হয়েছে") }
         }
     }
 
