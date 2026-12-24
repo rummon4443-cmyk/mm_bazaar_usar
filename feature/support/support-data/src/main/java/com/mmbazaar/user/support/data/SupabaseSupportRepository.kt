@@ -70,6 +70,29 @@ class SupabaseSupportRepository(private val api: Supabase) : SupportRepository {
         }
     }
 
+    override suspend fun getLatestIncomingMessage(): SupportMessage? {
+        val uid = api.userId ?: return null
+        val row = api.select(
+            "chat_messages",
+            "select=id,sender_id,text,timestamp&chat_id=eq.$uid&order=timestamp.desc&limit=1"
+        ).optJSONObject(0) ?: return null
+        return SupportMessage(
+            id = row.optString("id"),
+            senderId = row.optString("sender_id"),
+            text = row.optString("text"),
+            timestamp = row.optString("timestamp")
+        )
+    }
+
+    override suspend fun hasUnreadMessages(): Boolean {
+        val uid = api.userId ?: return false
+        val row = api.select(
+            "chats",
+            "select=unread_for_user&id=eq.$uid&limit=1"
+        ).optJSONObject(0)
+        return row?.optBoolean("unread_for_user", false) == true
+    }
+
     override suspend fun sendMessage(text: String, replyToId: String) {
         val uid = api.userId ?: error("লগইন প্রয়োজন")
         val message = text.trim()
