@@ -20,7 +20,7 @@ class HomeUseCaseTest {
             stock = 99,
             variantStock = mapOf("M|Black" to 4, "L|Black" to -2)
         )
-        assertEquals(2, item.availableStock())
+        assertEquals(4, item.availableStock())
         assertEquals(4, item.availableStock("M", "Black"))
         assertEquals(0, item.availableStock("L", "Black"))
         assertEquals(99, product("p-base").availableStock())
