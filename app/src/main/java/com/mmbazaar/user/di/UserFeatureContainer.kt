@@ -123,6 +123,12 @@ class UserFeatureContainer(context: Context) {
 
     fun createHomeViewModel() = HomeViewModel(GetHomeContentUseCase(homeRepository))
 
+    suspend fun getCustomerProfile() = GetCustomerProfileUseCase(accountRepository)()
+
+    suspend fun getProductDetails(productId: String) = GetProductDetailsUseCase(productDetailsRepository)(productId)
+
+    suspend fun getProductReviews(productId: String) = GetProductReviewsUseCase(reviewsRepository)(productId)
+
     fun createAccountViewModel() = AccountViewModel(
         GetCustomerProfileUseCase(accountRepository), SaveCustomerProfileUseCase(accountRepository),
         GetSavedAddressesUseCase(accountRepository)
