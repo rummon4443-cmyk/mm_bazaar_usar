@@ -11,7 +11,7 @@ class SupabaseReviewsRepository(private val api:Supabase):ReviewsRepository {
  }
  override suspend fun submit(productId:String,rating:Int,text:String) {
   check(!api.userId.isNullOrBlank()) { "রিভিউ দিতে লগইন করুন" }
-  val profile=api.select("users","select=name&id=eq.\${api.userId}&limit=1")
+  val profile=api.select("users","select=name&id=eq.${api.userId}&limit=1")
   val userName=profile.optJSONObject(0)?.optString("name").orEmpty().ifBlank { "গ্রাহক" }
   api.rpc("submit_review_atomic",JSONObject().put("p_product_id",productId).put("p_user_name",userName).put("p_rating",rating).put("p_text",text))
  }
