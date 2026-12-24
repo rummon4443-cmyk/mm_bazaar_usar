@@ -20,12 +20,19 @@ class SupabaseHomeRepository(private val api: Supabase) : HomeRepository {
         return StoreSettings(globalConfig.toString(), featureToggles.toString())
     }
 
+    override suspend fun loadProductPage(offset: Int, limit: Int): List<HomeProduct> {
+        require(offset >= 0) { "offset cannot be negative" }
+        require(limit in 1..100) { "limit must be between 1 and 100" }
+        val rows = api.selectPage("products", PRODUCT_SELECT_QUERY, offset, limit)
+        return (0 until rows.length()).mapNotNull { index -> rows.optJSONObject(index)?.toHomeProduct() }
+    }
+
     override suspend fun load(): HomeContent {
         val banners = api.select("banners", "select=*&order=sort_order.asc")
         val categories = api.select("categories", "select=*&order=sort_order.asc")
         val products = api.selectPage(
             "products",
-            "select=id,title,price,old_price,brand,description,category_id,category_review_status,stock,image_url,image_gallery,sizes,colors,variant_stock,is_flash_sale,flash_ends_at,avg_rating,review_count,is_active,created_at&order=created_at.desc,id.asc",
+            PRODUCT_SELECT_QUERY,
             0,
             INITIAL_PRODUCT_PAGE_SIZE
         )
@@ -102,5 +109,6 @@ class SupabaseHomeRepository(private val api: Supabase) : HomeRepository {
 
     private companion object {
         const val INITIAL_PRODUCT_PAGE_SIZE = 40
+        const val PRODUCT_SELECT_QUERY = "select=id,title,price,old_price,brand,description,category_id,category_review_status,stock,image_url,image_gallery,sizes,colors,variant_stock,is_flash_sale,flash_ends_at,avg_rating,review_count,is_active,created_at&order=created_at.desc,id.asc"
     }
 }
