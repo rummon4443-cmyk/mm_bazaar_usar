@@ -289,7 +289,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
             val orderId = result.getString(CheckoutFragment.KEY_ORDER_ID).orEmpty()
             if (orderId.isNotBlank()) {
                 val guestToken = result.getString(CheckoutFragment.KEY_GUEST_TOKEN).orEmpty()
-                if (api.userId == null) {
+                if (featureContainer.currentUserId == null) {
                     if (guestToken.isNotBlank()) guestOrderTokens[orderId] = guestToken
                     guestOrderIds.remove(orderId)
                     guestOrderIds.add(0, orderId)
@@ -302,7 +302,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                 appliedCoupon = ""
                 discountPreview = 0.0
                 saveLocal()
-                if (api.userId != null) refreshUserData()
+                if (featureContainer.currentUserId != null) refreshUserData()
                 supportFragmentManager.popBackStackImmediate()
                 showOrderSuccess(orderId)
             }
@@ -717,7 +717,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                 bannerSlideHandler.removeCallbacks(bannerSlideRunnable)
                 b.bannerFrame.setOnTouchListener(null)
             }
-            if(api.userId!=null) { refreshUserData(); refreshChatBadge() } else { b.tvHeaderChat.text="" }
+            if(featureContainer.currentUserId!=null) { refreshUserData(); refreshChatBadge() } else { b.tvHeaderChat.text="" }
             applyFilter()
             if (intent.getBooleanExtra("open_chat", false)) { intent.removeExtra("open_chat"); openChat() }
             else if (!initialDeepLinkHandled) { initialDeepLinkHandled = true; handleDeepLink(intent) }
@@ -1771,7 +1771,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
             toast("ন্যূনতম ৳${money(minimum)} অর্ডার করুন")
             return
         }
-        if (!toggles.optBoolean("f_s_guest_checkout", true) && api.userId == null) {
+        if (!toggles.optBoolean("f_s_guest_checkout", true) && featureContainer.currentUserId == null) {
             showAuth()
             return
         }
@@ -1836,7 +1836,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
             return
         }
         if (cart.isEmpty()) return
-        if (!toggles.optBoolean("f_s_guest_checkout", true) && api.userId == null) {
+        if (!toggles.optBoolean("f_s_guest_checkout", true) && featureContainer.currentUserId == null) {
             showAuth()
             return
         }
@@ -1862,8 +1862,8 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
 
     private fun showOrders() {
-        if (api.userId == null && guestOrderIds.isEmpty()) { showAuth(); return }
-        if (!api.userId.isNullOrBlank()) {
+        if (featureContainer.currentUserId == null && guestOrderIds.isEmpty()) { showAuth(); return }
+        if (!featureContainer.currentUserId.isNullOrBlank()) {
             showFeaturePage("আমার অর্ডারসমূহ", OrdersFragment(), "profile") { showProfile() }
             return
         }
@@ -2062,7 +2062,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
 
     private fun showProfile() {
-        if (api.userId == null) {
+        if (featureContainer.currentUserId == null) {
             profileActions(false)
             return
         }
@@ -2101,7 +2101,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
             setPadding(0, dp(4), 0, dp(3))
         })
         identity.addView(TextView(this).apply {
-            text = if (loggedIn) listOfNotNull(api.email, userData.optString("phone").takeIf { it.isNotBlank() }).joinToString("  •  ") else "লগইন করে অর্ডার ও প্রোফাইল পরিচালনা করুন"
+            text = if (loggedIn) listOfNotNull(featureContainer.currentEmail, userData.optString("phone").takeIf { it.isNotBlank() }).joinToString("  •  ") else "লগইন করে অর্ডার ও প্রোফাইল পরিচালনা করুন"
             textSize = 12f
             setTextColor(getColor(R.color.text_secondary))
         })
@@ -2169,7 +2169,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
             action("লগআউট", {
                 lifecycleScope.launch {
                     runCatching {
-                        api.signOut()
+                        featureContainer.signOut()
                         userData = JSONObject()
                         toast("লগআউট হয়েছে")
                         profileDialog?.dismiss()
@@ -2211,7 +2211,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
 
         private fun openReview(p:JSONObject){
-        if(api.userId==null){showAuth();return}
+        if(featureContainer.currentUserId==null){showAuth();return}
         val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)}
         val rating=RatingBar(this).apply{numStars=5;stepSize=1f;rating=5f}
         val text=EditText(this).apply{hint="আপনার মন্তব্য লিখুন";minLines=3;gravity=Gravity.TOP;styleFormField(this)}
@@ -2245,7 +2245,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
 
     private fun notifyLatestIncomingChatMessage() {
-        val uid = api.userId ?: return
+        val uid = featureContainer.currentUserId ?: return
         if (activeChatView != null) return
         lifecycleScope.launch {
             runCatching {
@@ -2276,7 +2276,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
 
     private fun refreshChatBadge() {
-        val uid = api.userId
+        val uid = featureContainer.currentUserId
         if (uid.isNullOrBlank()) { b.tvHeaderChat.text = ""; return }
         lifecycleScope.launch {
             runCatching {
@@ -2288,7 +2288,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
 
     private fun openChat() {
-        val uid = api.userId
+        val uid = featureContainer.currentUserId
         if (uid.isNullOrBlank()) { showAuth(); return }
         val returnTab = activeMainTab
         showFeaturePage("কাস্টমার সাপোর্ট", SupportFragment(), returnTab) {
