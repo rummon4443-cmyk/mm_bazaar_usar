@@ -2240,11 +2240,9 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         if (activeChatView != null) return
         lifecycleScope.launch {
             runCatching {
-                val rows = api.select("chat_messages", "select=id,sender_id,text,timestamp&chat_id=eq.$uid&order=timestamp.desc&limit=1")
-                if (rows.length() == 0) return@launch
-                val message = rows.getJSONObject(0)
-                if (message.optString("sender_id") == uid) return@launch
-                val messageKey = message.optString("id").ifBlank { message.optString("timestamp") + message.optString("text") }
+                val message = featureContainer.getLatestIncomingSupportMessage() ?: return@launch
+                if (message.senderId == uid) return@launch
+                val messageKey = message.id.ifBlank { message.timestamp + message.text }
                 val prefsKey = "last_chat_notification_key"
                 if (messageKey.isBlank() || prefs.getString(prefsKey, "") == messageKey) return@launch
                 prefs.edit().putString(prefsKey, messageKey).apply()
@@ -2257,8 +2255,8 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                 val notification = NotificationCompat.Builder(this@MainActivity, chatNotificationChannelId)
                     .setSmallIcon(android.R.drawable.ic_dialog_email)
                     .setContentTitle("MM BAZAAR সাপোর্ট")
-                    .setContentText(message.optString("text").ifBlank { "আপনার নতুন মেসেজ এসেছে" })
-                    .setStyle(NotificationCompat.BigTextStyle().bigText(message.optString("text").ifBlank { "আপনার নতুন মেসেজ এসেছে" }))
+                    .setContentText(message.text.ifBlank { "আপনার নতুন মেসেজ এসেছে" })
+                    .setStyle(NotificationCompat.BigTextStyle().bigText(message.text.ifBlank { "আপনার নতুন মেসেজ এসেছে" }))
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
                     .setAutoCancel(true)
                     .setContentIntent(pending)
@@ -2273,8 +2271,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         if (uid.isNullOrBlank()) { b.tvHeaderChat.text = ""; return }
         lifecycleScope.launch {
             runCatching {
-                val rows = api.select("chats", "select=unread_for_user&id=eq.$uid&limit=1")
-                val unread = rows.length() > 0 && rows.optJSONObject(0)?.optBoolean("unread_for_user", false) == true
+                val unread = featureContainer.hasUnreadSupportMessages()
                 b.tvHeaderChat.text = if (unread) "1" else ""
                 b.tvHeaderChat.contentDescription = if (unread) "কাস্টমার চ্যাট, নতুন মেসেজ আছে" else "কাস্টমার চ্যাট"
             }
