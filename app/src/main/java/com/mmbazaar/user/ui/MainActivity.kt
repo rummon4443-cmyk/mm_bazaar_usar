@@ -1915,105 +1915,18 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
 
     private fun showOrders() {
-        if (featureContainer.currentUserId == null && guestOrderIds.isEmpty()) { showAuth(); return }
-        if (!featureContainer.currentUserId.isNullOrBlank()) {
-            showFeaturePage("আমার অর্ডারসমূহ", OrdersFragment(), "profile") { showProfile() }
+        if (featureContainer.currentUserId == null && guestOrderIds.isEmpty()) {
+            showAuth()
             return
         }
-        lifecycleScope.launch {
-            try {
-                val rows = JSONArray().apply {
-                    guestOrderIds.forEach { id ->
-                        guestOrderTokens[id]?.takeIf { it.isNotBlank() }?.let { token ->
-                            featureContainer.getGuestOrders(id, token).forEach { put(it.toLegacyJson()) }
-                        }
-                    }
-                }
-                val content = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(14, 8, 14, 8) }
-                if (rows.length() == 0) {
-                    content.addView(TextView(this@MainActivity).apply { text = "আপনি এখনো কোনো অর্ডার করেননি।"; setPadding(12, 24, 12, 24); gravity = Gravity.CENTER; setTextColor(getColor(R.color.text_secondary)) })
-                } else {
-                    for (i in 0 until rows.length()) {
-                        val order = rows.getJSONObject(i)
-                        val orderId = order.optString("id")
-                        val status = order.optString("status", "unknown")
-                        val items = order.optJSONArray("items")
-                        val itemSummary = if (items == null) "" else (0 until items.length()).joinToString(", ") { index ->
-                            val item = items.optJSONObject(index) ?: JSONObject()
-                            "${item.optString("title", "পণ্য")} × ${item.optInt("qty", 1)}"
-                        }
-                        val card = LinearLayout(this@MainActivity).apply {
-                            orientation = LinearLayout.VERTICAL
-                            setPadding(16, 14, 16, 14)
-                            background = getDrawable(R.drawable.bg_card_ripple)
-                            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 12 }
-                        }
-                        val statusLabel = when (status.lowercase()) {
-                            "pending" -> "অপেক্ষমাণ"
-                            "confirmed" -> "নিশ্চিত"
-                            "processing" -> "প্রস্তুত হচ্ছে"
-                            "shipped" -> "পথে আছে"
-                            "delivered" -> "ডেলিভারি সম্পন্ন"
-                            "cancelled" -> "বাতিল"
-                            else -> status
-                        }
-                        card.addView(TextView(this@MainActivity).apply {
-                            text = "#${orderId.take(8)}"
-                            textSize = 15f
-                            setTextColor(getColor(R.color.text_main))
-                            setTypeface(null, android.graphics.Typeface.BOLD)
-                        })
-                        card.addView(TextView(this@MainActivity).apply {
-                            text = statusLabel
-                            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.RECTANGLE; cornerRadius = 24f; setColor(getColor(R.color.surface_tint)) }
-                            setPadding(10, 5, 10, 5)
-                            textSize = 12f
-                            setTypeface(null, android.graphics.Typeface.BOLD)
-                            setTextColor(getColor(when (status.lowercase()) {
-                                "delivered", "confirmed" -> R.color.success
-                                "cancelled" -> R.color.danger
-                                else -> R.color.gold_dark
-                            }))
-                            setPadding(0, 5, 0, 2)
-                        })
-                        card.addView(TextView(this@MainActivity).apply {
-                            text = "তারিখ: ${order.optString("created_at")}\nমোট: ৳${money(order.optDouble("total_amount"))}"
-                            textSize = 13f
-                            setTextColor(getColor(R.color.text_secondary))
-                            setPadding(0, 5, 0, 7)
-                            setLineSpacing(2f, 1f)
-                        })
-                        if (itemSummary.isNotBlank()) card.addView(TextView(this@MainActivity).apply { text = "আইটেম: $itemSummary"; textSize = 12f; setTextColor(getColor(R.color.text_secondary)) })
-                        val courier = order.optJSONObject("courier_info")
-                        val tracking = courier?.optString("trackingId").orEmpty()
-                        if (tracking.isNotBlank()) card.addView(TextView(this@MainActivity).apply { text = "ট্র্যাকিং: ${courier?.optString("service").orEmpty()} - $tracking"; textSize = 12f; setTextColor(getColor(R.color.success)); setPadding(0, 6, 0, 0) })
-                        if (status.equals("pending", true)) {
-                            card.addView(Button(this@MainActivity).apply {
-                                text = "অর্ডার বাতিল করুন"
-                                styleActionButton(this, false)
-                                setTextColor(getColor(R.color.danger))
-                                setOnClickListener {
-                                    AlertDialog.Builder(this@MainActivity).setMessage("আপনি কি এই অর্ডারটি বাতিল করতে চান?")
-                                        .setPositiveButton("হ্যাঁ, বাতিল করুন") { _, _ ->
-                                            lifecycleScope.launch {
-                                                runCatching { featureContainer.cancelOrder(orderId, guestOrderTokens[orderId]) }
-                                                    .onSuccess { toast("অর্ডার বাতিলের অনুরোধ সফল"); showOrders() }
-                                                    .onFailure { toast("অর্ডার বাতিল হয়নি: ${it.message}") }
-                                            }
-                                        }.setNegativeButton("ফিরে যান", null).show()
-                                }
-                            })
-                        }
-                        content.addView(card)
-                    }
-                }
-                val scroll = ScrollView(this@MainActivity).apply { isFillViewport = true; addView(content) }
-                createMainPage("আমার অর্ডারসমূহ", scroll, "profile") { showProfile() }
-            } catch (e: Exception) {
-                toast("অর্ডার লোড হয়নি: ${e.message}")
-            }
+        val fragment = if (featureContainer.currentUserId.isNullOrBlank()) {
+            OrdersFragment.newGuestInstance(guestOrderTokens.toMap())
+        } else {
+            OrdersFragment()
         }
+        showFeaturePage("আমার অর্ডারসমূহ", fragment, "profile") { showProfile() }
     }
+
     private fun trackByPhone() {
         val phoneInput = EditText(this).apply {
             hint = "01XXXXXXXXX"
