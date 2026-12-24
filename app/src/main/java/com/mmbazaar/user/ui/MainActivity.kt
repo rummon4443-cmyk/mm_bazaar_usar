@@ -60,7 +60,6 @@ import com.mmbazaar.user.productdetails.ui.ProductDetailsViewModelFactoryOwner
 import com.mmbazaar.user.productdetails.ui.ProductDetailsActionsOwner
 import com.mmbazaar.user.productdetails.ui.ProductDetailsFragment
 import com.mmbazaar.user.cart.CartItem
-import com.mmbazaar.user.cart.CartProductSnapshot
 import com.mmbazaar.user.cart.ui.CartViewModelFactoryOwner
 import com.mmbazaar.user.cart.ui.CartActionsOwner
 import com.mmbazaar.user.cart.ui.CartFragment
@@ -308,6 +307,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                     }
                 }
                 cart.clear()
+                lifecycleScope.launch { runCatching { featureContainer.clearCartItems() } }
                 appliedCoupon = ""
                 discountPreview = 0.0
                 saveLocal()
@@ -551,34 +551,9 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
     private fun cartKey(id: String, size: String, color: String) = "$id|$size|$color"
     private fun saveLocal() {
-        
-        val snapshot = cart.values.map { line ->
-            val variants = line.product.optJSONObject("variant_stock") ?: JSONObject()
-            val stock = buildMap {
-                val keys = variants.keys()
-                while (keys.hasNext()) {
-                    val key = keys.next()
-                    put(key, variants.optInt(key, 0))
-                }
-            }
-            CartItem(
-                product = CartProductSnapshot(
-                    id = line.product.optString("id"),
-                    title = line.product.optString("title"),
-                    price = line.product.optDouble("price"),
-                    imageUrl = line.product.optString("image_url"),
-                    stock = line.product.optInt("stock", 0),
-                    variantStock = stock,
-                    dataSnapshot = line.product.toString()
-                ),
-                quantity = line.qty,
-                size = line.size,
-                color = line.color
-            )
-        }
+        // Cart persistence belongs exclusively to the Cart feature repository.
         cartSaveJob?.cancel()
         cartSaveJob = lifecycleScope.launch {
-            runCatching { featureContainer.saveCartItems(snapshot) }
             runCatching { featureContainer.saveWishlistProductIds(wishlist.toSet()) }
             runCatching { featureContainer.saveGuestOrderAccess(guestOrderIds.toList(), guestOrderTokens.toMap()) }
         }
@@ -1293,18 +1268,52 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         }
         return 0
     }
-    private fun addLine(p:JSONObject,size:String,color:String,qty:Int=1) {
-        if (settings.optBoolean("maintenance", false)) { toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে"); return }
+    private fun addLine(p: JSONObject, size: String, color: String, qty: Int = 1, checkoutAfterAdd: Boolean = false) {
+        if (settings.optBoolean("maintenance", false)) {
+            toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে")
+            return
+        }
         val configuredVariants = p.optJSONObject("variant_stock")
         if (configuredVariants != null && configuredVariants.length() > 0 &&
-            size.isBlank() && color.isBlank() && !configuredVariants.has("|")) {
+            size.isBlank() && color.isBlank() && !configuredVariants.has("|")
+        ) {
             toast("এই পণ্যটি কিনতে আগে সাইজ বা রঙ নির্বাচন করুন")
             return
         }
-        val left=availableStock(p,size,color); val key=cartKey(p.optString("id"),size,color); val old=cart[key]?.qty ?: 0
-        if(left<=old) { toast("এই ভ্যারিয়েন্টের পর্যাপ্ত স্টক নেই"); return }
-        val line=cart[key]; if(line==null) cart[key]=CartLine(p,qty,size,color) else line.qty=(line.qty+qty).coerceAtMost(left)
-        saveLocal(); toast("কার্টে যোগ হয়েছে")
+        val variantStock = configuredVariants ?: JSONObject()
+        val stock = buildMap {
+            val keys = variantStock.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                put(key, variantStock.optInt(key, 0))
+            }
+        }
+        val item = CartItem(
+            product = com.mmbazaar.user.cart.CartProductSnapshot(
+                id = p.optString("id"),
+                title = p.optString("title"),
+                price = p.optDouble("price"),
+                imageUrl = p.optString("image_url"),
+                stock = p.optInt("stock", 0),
+                variantStock = stock,
+                dataSnapshot = p.toString()
+            ),
+            quantity = qty,
+            size = size,
+            color = color
+        )
+        lifecycleScope.launch {
+            runCatching { featureContainer.addCartItem(item) }
+                .onSuccess { updated ->
+                    onCartStateChanged(updated)
+                    saveLocal()
+                    toast("কার্টে যোগ হয়েছে")
+                    if (checkoutAfterAdd) showCheckout()
+                }
+                .onFailure { error ->
+                    toast(error.message ?: "কার্টে যোগ করা যায়নি")
+                }
+        }
     }
     private fun quickAdd(p:JSONObject) {
         val size = if (toggles.optBoolean("f_p_size", true)) stringArray(p.optJSONArray("sizes")).firstOrNull().orEmpty() else ""
@@ -1312,13 +1321,13 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         addLine(p, size, color)
     }
     private fun buyNow(p: JSONObject) {
-        if (settings.optBoolean("maintenance", false)) { toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে"); return }
+        if (settings.optBoolean("maintenance", false)) {
+            toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে")
+            return
+        }
         val size = if (toggles.optBoolean("f_p_size", true)) stringArray(p.optJSONArray("sizes")).firstOrNull().orEmpty() else ""
         val color = if (toggles.optBoolean("f_p_color", true)) stringArray(p.optJSONArray("colors")).firstOrNull().orEmpty() else ""
-        val key = cartKey(p.optString("id"), size, color)
-        val before = cart[key]?.qty ?: 0
-        addLine(p, size, color)
-        if ((cart[key]?.qty ?: 0) > before) showCheckout()
+        addLine(p, size, color, checkoutAfterAdd = true)
     }
     private fun toggleWish(p:JSONObject) { if(!toggles.optBoolean("f_s_wishlist",true)){toast("পছন্দের তালিকা Admin থেকে বন্ধ রাখা হয়েছে");return}; val id=p.optString("id"); if(!wishlist.add(id)) wishlist.remove(id); saveLocal(); toast(if(wishlist.contains(id)) "পছন্দের তালিকায় যোগ হয়েছে" else "পছন্দের তালিকা থেকে সরানো হয়েছে") }
     private fun showWishlist() {
