@@ -1353,7 +1353,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private fun filterCategory(id:String,name:String) { categoryFilter=id; b.tvProductHeading.text=if(id=="all") "সকল পণ্য" else name; applyFilter() }
 
     private fun showCategoryPage() {
-        catalogDataChanged = null
         showFeaturePage(
             "ক্যাটালগ",
             CatalogFragment.newInstance(categoryFilter),
