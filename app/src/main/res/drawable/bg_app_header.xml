@@ -11,7 +11,7 @@
     <path android:fillColor="#D7EEE2"
         android:pathData="M0,39 C31,24 62,27 91,46 C122,67 151,78 185,60 C219,42 246,24 279,36 C311,48 336,45 360,28 V64 Q360,84 340,84 H20 Q0,84 0,64 Z" />
     <path android:fillColor="#C8E7D7"
-        android:pathData="M0,54 C34,38 66,42 98,60 C130,79 159,83 193,68 C226,53 254,39 286,49 C316,59 340,57 360,43 V64 Q360,84 340,84 H20 Q0,0 0,64 Z" />
+        android:pathData="M0,54 C34,38 66,42 98,60 C130,79 159,83 193,68 C226,53 254,39 286,49 C316,59 340,57 360,43 V64 Q360,84 340,84 H20 Q0,84 0,64 Z" />
     <path android:fillColor="#EAF6EF"
         android:pathData="M0,67 C37,53 69,55 103,69 C136,83 164,85 197,73 C231,61 260,51 293,60 C322,68 344,66 360,58 V64 Q360,84 340,84 H20 Q0,84 0,64 Z" />
     <path android:fillColor="#FFFFFF" android:fillAlpha="0.62"
