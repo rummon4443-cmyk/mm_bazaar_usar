@@ -1094,6 +1094,9 @@ class MainActivity : AppCompatActivity() {
      */
     private fun setupHomeProductRecycler() {
         val scroll = b.mainScroll
+        // The header is moved into a RecyclerView item; do not let NestedScrollView
+        // stretch it to the viewport height, which creates a large blank gap above products.
+        scroll.isFillViewport = false
         val header = scroll.getChildAt(0) as? LinearLayout
             ?: throw IllegalStateException("Home content header is missing")
         header.removeView(b.rvProducts)
