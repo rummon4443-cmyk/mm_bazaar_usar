@@ -57,6 +57,7 @@ import com.mmbazaar.user.productdetails.data.SupabaseProductDetailsRepository
 import com.mmbazaar.user.productdetails.ui.ProductDetailsViewModel
 import com.mmbazaar.user.wishlist.GetWishlistUseCase
 import com.mmbazaar.user.wishlist.ToggleWishlistUseCase
+import com.mmbazaar.user.wishlist.ReplaceWishlistProductIdsUseCase
 import com.mmbazaar.user.wishlist.data.LocalWishlistRepository
 import com.mmbazaar.user.wishlist.ui.WishlistViewModel
 
@@ -73,6 +74,8 @@ class UserFeatureContainer(context: Context) {
     suspend fun signOut() = SignOutUseCase(authRepository)()
     suspend fun getCartItems() = GetCartItemsUseCase(cartRepository)()
     suspend fun saveCartItems(items: List<com.mmbazaar.user.cart.CartItem>) = ReplaceCartItemsUseCase(cartRepository)(items)
+    suspend fun getWishlistProductIds() = GetWishlistUseCase(wishlistRepository)()
+    suspend fun saveWishlistProductIds(ids: Set<String>) = ReplaceWishlistProductIdsUseCase(wishlistRepository)(ids)
 
     fun createStoreRealtime(onChange: (String) -> Unit): StoreRealtime = StoreRealtime(supabase, onChange)
 
