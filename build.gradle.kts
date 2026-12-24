@@ -18,10 +18,10 @@ tasks.register("verifyFeatureIsolation") {
             "checkout", "orders", "account", "reviews", "notifications", "support"
         )
         val featurePackagePattern = Regex(
-            """com\\.mmbazaar\\.user\\.(""" + featurePackages.joinToString("|") + """)(?:\\.|\\b)"""
+            """com\.mmbazaar\.user\.(""" + featurePackages.joinToString("|") + """)(?:\.|\\b)"""
         )
         val forbiddenDomainImports = Regex(
-            """^(android\\.|androidx\\.|com\\.android\\.|com\\.squareup\\.okhttp3\\.|retrofit2\\.|io\\.ktor\\.|kotlinx\\.serialization\\.|androidx\\.room\\.|androidx\\.datastore\\.)"""
+            """^(android\.|androidx\.|com\.android\.|com\.squareup\.okhttp3\.|retrofit2\.|io\.ktor\.|kotlinx\.serialization\.|androidx\.room\.|androidx\.datastore\.)"""
         )
 
         val featureGroups = featureProjects.map { it.path.split(":").getOrNull(2) }.toSet()
@@ -139,7 +139,7 @@ tasks.register("verifyFeatureIsolation") {
         }
 
         if (violations.isNotEmpty()) {
-            throw GradleException("Feature isolation violations found:\\n" + violations.distinct().joinToString("\\n"))
+            throw GradleException("Feature isolation violations found:\n" + violations.distinct().joinToString("\n"))
         }
         logger.lifecycle(
             "Feature isolation checks passed: ${featureProjects.size} feature modules across ${featureGroups.size} feature groups."
