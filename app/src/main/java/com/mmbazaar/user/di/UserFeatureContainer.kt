@@ -185,7 +185,17 @@ class UserFeatureContainer(context: Context) {
     fun createSupportViewModel() = SupportViewModel(
         GetSupportMessagesUseCase(supportRepository),
         SendSupportMessageUseCase(supportRepository),
-        supportRepository
+        GetCurrentSupportUserIdUseCase(supportRepository),
+        MarkSupportMessagesReadUseCase(supportRepository),
+        GetSupportStatusUseCase(supportRepository),
+        SendSupportAttachmentUseCase(supportRepository),
+        GetSupportAttachmentUrlUseCase(supportRepository),
+        ToggleSupportReactionUseCase(supportRepository),
+        ToggleSupportStarUseCase(supportRepository),
+        EditSupportMessageUseCase(supportRepository),
+        DeleteSupportMessageUseCase(supportRepository),
+        ForwardSupportMessageUseCase(supportRepository),
+        SetSupportPresenceUseCase(supportRepository)
     )
 
     fun createWishlistViewModel() = WishlistViewModel(
