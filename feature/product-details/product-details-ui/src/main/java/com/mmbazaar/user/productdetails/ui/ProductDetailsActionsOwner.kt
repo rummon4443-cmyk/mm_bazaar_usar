@@ -7,8 +7,6 @@ interface ProductDetailsActionsOwner {
     fun isProductOptionEnabled(option: String): Boolean
     fun addProductToCart(product: ProductDetails, size: String, color: String)
     fun buyProductNow(product: ProductDetails, size: String, color: String)
-    fun shareProduct(product: ProductDetails)
     fun showProductReviews(product: ProductDetails)
     fun writeProductReview(product: ProductDetails)
-    fun zoomProductImage(url: String, gallery: List<String>)
 }
