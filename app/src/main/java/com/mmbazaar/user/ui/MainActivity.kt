@@ -52,6 +52,8 @@ import com.mmbazaar.user.checkout.CheckoutPricingConfig
 import com.mmbazaar.user.checkout.CheckoutPricingPolicy
 import com.mmbazaar.user.catalog.ui.CatalogViewModelFactoryOwner
 import com.mmbazaar.user.productdetails.ui.ProductDetailsViewModelFactoryOwner
+import com.mmbazaar.user.productdetails.ui.ProductDetailsActionsOwner
+import com.mmbazaar.user.productdetails.ui.ProductDetailsFragment
 import com.mmbazaar.user.cart.CartItem
 import com.mmbazaar.user.cart.CartProductSnapshot
 import com.mmbazaar.user.cart.ui.CartViewModelFactoryOwner
@@ -91,7 +93,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Fully native Kotlin/XML customer UI. No WebView is used. */
-class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, WishlistActionsOwner, CartActionsOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, AuthActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner, SupportActionsOwner {
+class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, ProductDetailsActionsOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, WishlistActionsOwner, CartActionsOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, AuthActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner, SupportActionsOwner {
     companion object { private const val VOICE_SEARCH_REQUEST = 731 }
     private lateinit var b: ActivityMainBinding
     private lateinit var featureContainer: UserFeatureContainer
@@ -1702,91 +1704,104 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         showFeaturePage("পছন্দের তালিকা", WishlistFragment(), "wishlist") { showHomeTab() }
     }
 
-    private fun showProduct(p:JSONObject) {
+    private fun showProduct(p: JSONObject) {
+        val productId = p.optString("id")
+        if (productId.isBlank()) return
         val recent = runCatching { JSONArray(prefs.getString("recent_products", "[]")) }.getOrElse { JSONArray() }
-        val ids = (0 until recent.length()).map { recent.optString(it) }.filter { it != p.optString("id") }.toMutableList(); ids.add(0, p.optString("id")); val saved = JSONArray(); ids.take(10).forEach { saved.put(it) }; prefs.edit().putString("recent_products", saved.toString()).apply(); renderRecentlyViewed()
-        val box=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(20,14,20,12) }
-        val galleryUrls = (listOf(p.optString("image_url")) + stringArray(p.optJSONArray("image_gallery")) + stringArray(p.optJSONArray("imageGallery"))).filter { it.isNotBlank() }.distinct()
-        var selectedImage = galleryUrls.firstOrNull().orEmpty()
-        val image=ImageView(this).apply {
-            layoutParams=LinearLayout.LayoutParams(-1,220)
-            scaleType=ImageView.ScaleType.FIT_CENTER
-            contentDescription = "পণ্যের ছবি"
-            setBackgroundColor(getColor(R.color.image_placeholder))
-            load(selectedImage)
-            setOnClickListener { showImageZoom(selectedImage, galleryUrls) }
-        }
-        val galleryStrip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        galleryUrls.forEach { url -> val thumb = ImageView(this).apply { layoutParams = LinearLayout.LayoutParams(68,68).apply { setMargins(4,8,4,8) }
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            contentDescription = "পণ্যের ছবির থাম্বনেইল"
-            background = getDrawable(R.drawable.bg_card_ripple)
-            load(url)
-            setOnClickListener { selectedImage = url; image.load(url); } }; galleryStrip.addView(thumb) }
-        val title=TextView(this).apply { text=p.optString("title"); textSize=20f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(getColor(R.color.text_main)); setPadding(0,14,0,6) }
-        val price=TextView(this).apply { text="৳ ${money(p.optDouble("price"))}"; textSize=22f; setTypeface(null, android.graphics.Typeface.BOLD); setTextColor(getColor(R.color.gold_dark)) }
-        val desc=TextView(this).apply {
-            text=p.optString("description","বিবরণ নেই")
-            textSize=14f
-            setTextColor(getColor(R.color.text_secondary))
-            setPadding(0,10,0,12)
-            setLineSpacing(3f, 1f)
-        }
-        box.addView(image); if (galleryUrls.size > 1) box.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(galleryStrip) }); box.addView(title); box.addView(price)
-        val share = Button(this).apply { text = "পণ্য শেয়ার করুন"; styleActionButton(this, false); setOnClickListener { shareProduct(p) } }; box.addView(share)
-        val sizes=stringArray(p.optJSONArray("sizes")); val colors=stringArray(p.optJSONArray("colors"))
-        val sizeSpin=Spinner(this); val colorSpin=Spinner(this); styleSpinner(sizeSpin); styleSpinner(colorSpin)
-        if(sizes.isNotEmpty() && toggles.optBoolean("f_p_size",true)) { box.addView(label("সাইজ নির্বাচন করুন")); sizeSpin.adapter=spinnerAdapter(sizes); box.addView(sizeSpin) }
-        if(colors.isNotEmpty() && toggles.optBoolean("f_p_color",true)) { box.addView(label("কালার নির্বাচন করুন")); colorSpin.adapter=spinnerAdapter(colors); box.addView(colorSpin) }
-        val stock=TextView(this).apply {
-            setPadding(12,9,12,9)
-            textSize = 13f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            background = getDrawable(R.drawable.bg_card)
-        }; box.addView(stock)
-        fun refreshStock() { val sz=if(sizeSpin.parent!=null && sizes.isNotEmpty() && toggles.optBoolean("f_p_size",true)) sizeSpin.selectedItem?.toString().orEmpty() else ""; val co=if(colorSpin.parent!=null && colors.isNotEmpty() && toggles.optBoolean("f_p_color",true)) colorSpin.selectedItem?.toString().orEmpty() else ""; val n=availableStock(p,sz,co); stock.text=if(n>0) "এই ভ্যারিয়েন্টে স্টক: $n" else "এই ভ্যারিয়েন্টের স্টক শেষ"; stock.setTextColor(getColor(if(n>0) R.color.success else R.color.danger)) }
-        sizeSpin.onItemSelectedListener=spinnerListener { refreshStock() }; colorSpin.onItemSelectedListener=spinnerListener { refreshStock() }; refreshStock(); box.addView(desc)
-        val reviews=TextView(this).apply { text="রিভিউ লোড হচ্ছে…"; setPadding(0,8,0,4); textSize=13f }
-        box.addView(reviews)
-        reviews.isClickable = true
-        reviews.setOnClickListener {
-            val args = Bundle().apply { putString(ReviewsFragment.ARG_PRODUCT_ID, p.optString("id")) }
-            showFeaturePage("পণ্যের রিভিউ", ReviewsFragment().apply { arguments = args }, activeMainTab) { showProduct(p) }
-        }
-        activeReviewView = reviews
-        activeReviewProductId = p.optString("id")
-        loadProductReviews(p.optString("id"), reviews)
+        val ids = (0 until recent.length()).map { recent.optString(it) }
+            .filter { it != productId }.toMutableList()
+        ids.add(0, productId)
+        val saved = JSONArray()
+        ids.take(10).forEach { saved.put(it) }
+        prefs.edit().putString("recent_products", saved.toString()).apply()
+        renderRecentlyViewed()
+
         val returnTab = activeMainTab
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(box) }
-        val pageContent = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        pageContent.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(12, 8, 12, 12) }
-        val addToCart = Button(this).apply { text = "কার্টে যোগ করুন"; styleActionButton(this, false); textSize = 11f; setPadding(dpForMainPage(5), dpForMainPage(6), dpForMainPage(5), dpForMainPage(6)); isSingleLine = true; minWidth = 0 }
-        val buyNow = Button(this).apply { text = "এখনই কিনুন"; styleActionButton(this, true); textSize = 11f; setPadding(dpForMainPage(5), dpForMainPage(6), dpForMainPage(5), dpForMainPage(6)); isSingleLine = true; minWidth = 0 }
-        actions.addView(addToCart, LinearLayout.LayoutParams(0, dpForMainPage(50), 1f).apply { setMargins(3, 0, 5, 0) })
-        actions.addView(buyNow, LinearLayout.LayoutParams(0, dpForMainPage(50), 1f).apply { setMargins(5, 0, 3, 0) })
-        pageContent.addView(actions)
-        fun selectedVariant(): Pair<String, String> {
-            val size = if (sizes.isNotEmpty() && toggles.optBoolean("f_p_size", true)) sizeSpin.selectedItem?.toString().orEmpty() else ""
-            val color = if (colors.isNotEmpty() && toggles.optBoolean("f_p_color", true)) colorSpin.selectedItem?.toString().orEmpty() else ""
-            return size to color
+        val back: () -> Unit = {
+            when (returnTab) {
+                "catalog" -> showCategoryPage()
+                "cart" -> showCart()
+                "wishlist" -> showWishlist()
+                "profile" -> showProfile()
+                else -> showHomeTab()
+            }
         }
-        addToCart.setOnClickListener {
-            val (size, color) = selectedVariant()
-            addLine(p, size, color)
+        showFeaturePage(
+            "পণ্যের বিবরণ",
+            ProductDetailsFragment.newInstance(productId),
+            returnTab,
+            back
+        )
+    }
+
+
+    override fun isProductOptionEnabled(option: String): Boolean = when (option) {
+        "size" -> toggles.optBoolean("f_p_size", true)
+        "color" -> toggles.optBoolean("f_p_color", true)
+        else -> true
+    }
+
+    private fun ProductDetails.toLegacyJson(): JSONObject {
+        val existing = products.firstOrNull { it.optString("id") == id }
+            ?.let { JSONObject(it.toString()) } ?: JSONObject()
+        val variants = JSONObject().apply {
+            variantStock.forEach { (key, value) -> put(key, value) }
         }
-        buyNow.setOnClickListener {
-            val (size, color) = selectedVariant()
-            val before = cart[cartKey(p.optString("id"), size, color)]?.qty ?: 0
-            addLine(p, size, color)
-            if ((cart[cartKey(p.optString("id"), size, color)]?.qty ?: 0) > before) showCheckout()
+        return existing
+            .put("id", id)
+            .put("title", title)
+            .put("brand", brand)
+            .put("description", description)
+            .put("price", price)
+            .put("old_price", oldPrice)
+            .put("image_url", imageUrl)
+            .put("image_gallery", JSONArray(gallery))
+            .put("sizes", JSONArray(sizes))
+            .put("colors", JSONArray(colors))
+            .put("stock", stock)
+            .put("variant_stock", variants)
+            .put("category_id", categoryId)
+            .put("category_review_status", categoryReviewStatus)
+            .put("is_flash_sale", isFlashSale)
+            .put("flash_ends_at", flashEndsAt)
+            .put("average_rating", averageRating)
+            .put("review_count", reviewCount)
+            .put("is_active", isActive)
+            .put("created_at", createdAt)
+    }
+
+    override fun addProductToCart(product: ProductDetails, size: String, color: String) {
+        addLine(product.toLegacyJson(), size, color)
+    }
+
+    override fun buyProductNow(product: ProductDetails, size: String, color: String) {
+        val legacy = product.toLegacyJson()
+        val key = cartKey(product.id, size, color)
+        val before = cart[key]?.qty ?: 0
+        addLine(legacy, size, color)
+        if ((cart[key]?.qty ?: 0) > before) showCheckout()
+    }
+
+    override fun shareProduct(product: ProductDetails) {
+        shareProduct(product.toLegacyJson())
+    }
+
+    override fun showProductReviews(product: ProductDetails) {
+        val returnTab = activeMainTab
+        val fragment = ReviewsFragment().apply {
+            arguments = Bundle().apply { putString(ReviewsFragment.ARG_PRODUCT_ID, product.id) }
         }
-        val reviewButton = Button(this).apply { text = "রিভিউ লিখুন"; styleActionButton(this, false); setOnClickListener { openReview(p) } }
-        box.addView(reviewButton)
-        createMainPage("পণ্যের বিবরণ", pageContent, returnTab) {
-            if (activeReviewView === reviews) { activeReviewView = null; activeReviewProductId = null }
-            when (returnTab) { "catalog" -> showCategoryPage(); "cart" -> showCart(); "wishlist" -> showWishlist(); "profile" -> showProfile(); else -> showHomeTab() }
+        showFeaturePage("পণ্যের রিভিউ", fragment, returnTab) {
+            showProduct(product.toLegacyJson())
         }
+    }
+
+    override fun writeProductReview(product: ProductDetails) {
+        openReview(product.toLegacyJson())
+    }
+
+    override fun zoomProductImage(url: String, gallery: List<String>) {
+        showImageZoom(url, gallery)
     }
 
     private fun shareProduct(p: JSONObject) {
