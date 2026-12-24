@@ -156,7 +156,6 @@ class UserFeatureContainer(context: Context) {
 
     suspend fun getProductDetails(productId: String) = GetProductDetailsUseCase(productDetailsRepository)(productId)
 
-    suspend fun getProductReviews(productId: String) = GetProductReviewsUseCase(reviewsRepository)(productId)
 
     fun createAccountViewModel() = AccountViewModel(
         GetCustomerProfileUseCase(accountRepository), SaveCustomerProfileUseCase(accountRepository),
