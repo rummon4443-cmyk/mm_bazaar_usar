@@ -138,4 +138,15 @@ class OrdersFragment : Fragment() {
             content.addView(card)
         }
     }
+    companion object {
+        const val ARG_GUEST_TOKENS = "guest_order_tokens_json"
+
+        fun newGuestInstance(tokensByOrderId: Map<String, String>): OrdersFragment =
+            OrdersFragment().apply {
+                arguments = Bundle().apply {
+                    putString(ARG_GUEST_TOKENS, JSONObject(tokensByOrderId).toString())
+                }
+            }
+    }
+
 }
