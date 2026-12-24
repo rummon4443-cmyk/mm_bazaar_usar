@@ -50,6 +50,10 @@ import com.mmbazaar.user.orders.CancelOrderUseCase
 import com.mmbazaar.user.orders.TrackOrderByPhoneAndCodeUseCase
 import com.mmbazaar.user.orders.GetOrdersUseCase
 import com.mmbazaar.user.orders.GetGuestOrdersUseCase
+import com.mmbazaar.user.orders.GetGuestOrderAccessUseCase
+import com.mmbazaar.user.orders.SaveGuestOrderAccessUseCase
+import com.mmbazaar.user.orders.GuestOrderAccess
+import com.mmbazaar.user.orders.data.LocalGuestOrderAccessRepository
 import com.mmbazaar.user.orders.data.SupabaseOrdersRepository
 import com.mmbazaar.user.orders.ui.OrdersViewModel
 import com.mmbazaar.user.productdetails.GetProductDetailsUseCase
@@ -85,6 +89,7 @@ class UserFeatureContainer(context: Context) {
     private val cartRepository = LocalCartRepository(appContext)
     private val wishlistRepository = LocalWishlistRepository(appContext)
     private val ordersRepository = SupabaseOrdersRepository(supabase)
+    private val guestOrderAccessRepository = LocalGuestOrderAccessRepository(appContext)
     private val checkoutRepository = SupabaseCheckoutRepository(supabase)
     private val homeRepository = SupabaseHomeRepository(supabase)
     private val accountRepository = SupabaseAccountRepository(supabase)
@@ -121,6 +126,11 @@ class UserFeatureContainer(context: Context) {
 
     suspend fun trackOrderByPhoneAndCode(phone: String, orderCode: String) =
         TrackOrderByPhoneAndCodeUseCase(ordersRepository)(phone, orderCode)
+
+    suspend fun getGuestOrderAccess() = GetGuestOrderAccessUseCase(guestOrderAccessRepository)()
+
+    suspend fun saveGuestOrderAccess(orderIds: List<String>, tokens: Map<String, String>) =
+        SaveGuestOrderAccessUseCase(guestOrderAccessRepository)(GuestOrderAccess(orderIds, tokens))
 
     suspend fun getGuestOrders(orderId: String, accessToken: String) =
         GetGuestOrdersUseCase(ordersRepository)(orderId, accessToken)
