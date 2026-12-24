@@ -139,6 +139,12 @@ class UserFeatureContainer(context: Context) {
         GetNotificationsUseCase(notificationsRepository), MarkNotificationReadUseCase(notificationsRepository)
     )
 
+    suspend fun getLatestIncomingSupportMessage() =
+        GetLatestIncomingSupportMessageUseCase(supportRepository)()
+
+    suspend fun hasUnreadSupportMessages(): Boolean =
+        HasUnreadSupportMessagesUseCase(supportRepository)()
+
     fun createSupportViewModel() = SupportViewModel(
         GetSupportMessagesUseCase(supportRepository),
         SendSupportMessageUseCase(supportRepository),
