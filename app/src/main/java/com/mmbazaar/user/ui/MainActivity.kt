@@ -673,16 +673,35 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         .put("id", id).put("name", name).put("phone", phone).put("email", email)
         .put("address", address).put("loyalty_points", loyaltyPoints).put("is_blocked", isBlocked)
 
-    private fun ProductDetails.toLegacyJson() = JSONObject()
-        .put("id", id).put("title", title).put("price", price).put("old_price", oldPrice)
-        .put("brand", brand).put("description", description).put("category_id", categoryId)
-        .put("category_review_status", categoryReviewStatus).put("stock", stock)
-        .put("image_url", imageUrl).put("image_gallery", JSONArray(gallery))
-        .put("sizes", JSONArray(sizes)).put("colors", JSONArray(colors))
-        .put("variant_stock", JSONObject().apply { variantStock.forEach { (key, value) -> put(key, value) } })
-        .put("is_flash_sale", isFlashSale).put("flash_ends_at", flashEndsAt)
-        .put("avg_rating", averageRating).put("review_count", reviewCount)
-        .put("is_active", isActive).put("created_at", createdAt)
+    private fun ProductDetails.toLegacyJson(): JSONObject {
+        val existing = products.firstOrNull { it.optString("id") == id }
+            ?.let { JSONObject(it.toString()) } ?: JSONObject()
+        val variants = JSONObject().apply {
+            variantStock.forEach { (key, value) -> put(key, value) }
+        }
+        return existing
+            .put("id", id)
+            .put("title", title)
+            .put("brand", brand)
+            .put("description", description)
+            .put("price", price)
+            .put("old_price", oldPrice)
+            .put("category_id", categoryId)
+            .put("category_review_status", categoryReviewStatus)
+            .put("stock", stock)
+            .put("image_url", imageUrl)
+            .put("image_gallery", JSONArray(gallery))
+            .put("sizes", JSONArray(sizes))
+            .put("colors", JSONArray(colors))
+            .put("variant_stock", variants)
+            .put("is_flash_sale", isFlashSale)
+            .put("flash_ends_at", flashEndsAt)
+            .put("avg_rating", averageRating)
+            .put("review_count", reviewCount)
+            .put("is_active", isActive)
+            .put("created_at", createdAt)
+    }
+
     private fun loadStore() {
         if (storeLoadInProgress) { storeReloadPending = true; return }
         storeLoadInProgress = true
@@ -1739,35 +1758,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         "size" -> toggles.optBoolean("f_p_size", true)
         "color" -> toggles.optBoolean("f_p_color", true)
         else -> true
-    }
-
-    private fun ProductDetails.toLegacyJson(): JSONObject {
-        val existing = products.firstOrNull { it.optString("id") == id }
-            ?.let { JSONObject(it.toString()) } ?: JSONObject()
-        val variants = JSONObject().apply {
-            variantStock.forEach { (key, value) -> put(key, value) }
-        }
-        return existing
-            .put("id", id)
-            .put("title", title)
-            .put("brand", brand)
-            .put("description", description)
-            .put("price", price)
-            .put("old_price", oldPrice)
-            .put("image_url", imageUrl)
-            .put("image_gallery", JSONArray(gallery))
-            .put("sizes", JSONArray(sizes))
-            .put("colors", JSONArray(colors))
-            .put("stock", stock)
-            .put("variant_stock", variants)
-            .put("category_id", categoryId)
-            .put("category_review_status", categoryReviewStatus)
-            .put("is_flash_sale", isFlashSale)
-            .put("flash_ends_at", flashEndsAt)
-            .put("average_rating", averageRating)
-            .put("review_count", reviewCount)
-            .put("is_active", isActive)
-            .put("created_at", createdAt)
     }
 
     override fun addProductToCart(product: ProductDetails, size: String, color: String) {
