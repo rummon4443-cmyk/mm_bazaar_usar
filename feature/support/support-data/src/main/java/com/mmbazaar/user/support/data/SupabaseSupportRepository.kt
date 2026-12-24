@@ -10,6 +10,8 @@ import java.util.Locale
 import java.util.TimeZone
 
 class SupabaseSupportRepository(private val api: Supabase) : SupportRepository {
+    override fun currentUserId(): String? = api.userId
+
     private fun nowIso(): String =
         SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
             .apply { timeZone = TimeZone.getTimeZone("UTC") }
