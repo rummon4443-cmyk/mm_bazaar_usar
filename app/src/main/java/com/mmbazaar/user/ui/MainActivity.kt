@@ -7,8 +7,6 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.media.MediaRecorder
-import java.io.File
 import android.os.Bundle
 import android.os.Build
 import android.os.Handler
@@ -26,7 +24,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -111,18 +108,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private val guestOrderIds = mutableListOf<String>()
     private val guestOrderTokens = mutableMapOf<String, String>()
     private var userData = JSONObject()
-    private var chatRecorder: MediaRecorder? = null
-    private var chatRecordingFile: File? = null
-    private var activeChatReplyToId = ""
-    private var activeChatReplyPreview: TextView? = null
-    private var activeChatStatusView: TextView? = null
-    private var lastChatTypingUpdate = 0L
-    private val chatPresenceHandler = Handler(Looper.getMainLooper())
-    private var chatPresenceRunnable: Runnable? = null
-    private var recordingChatId: String? = null
-    private val recordAudioPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) beginChatVoiceRecording() else toast("ভয়েস মেসেজের জন্য মাইক্রোফোন অনুমতি প্রয়োজন")
-    }
     private lateinit var productAdapter: ProductAdapter
     private lateinit var categoryAdapter: CategoryAdapter
     private lateinit var flashAdapter: ProductAdapter
@@ -217,10 +202,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         activeChatView = messageContainer
         requestChatNotificationPermission()
         val uid = api.userId ?: return
-        lifecycleScope.launch {
-            runCatching { api.update("chats", "id=eq.$uid", JSONObject().put("unread_for_user", false)) }
-            refreshChatBadge()
-        }
+        refreshChatBadge()
     }
 
     override fun onSupportClosed() {
@@ -508,48 +490,9 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
             .onFailure { toast("এই ফোনে ভয়েস সার্চ চালু করা যাচ্ছে না") }
     }
 
-    @Deprecated("Deprecated by Android, retained for broad device compatibility")
+        @Deprecated("Deprecated by Android, retained for broad device compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 735 && resultCode == RESULT_OK) {
-            val uri = data?.data ?: return
-            val uid = api.userId ?: return
-            lifecycleScope.launch {
-                runCatching {
-                    val mime = contentResolver.getType(uri) ?: "application/octet-stream"
-                    val name = contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                        val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
-                        if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
-                    } ?: "attachment"
-                    val bytes = withContext(Dispatchers.IO) {
-                        contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: error("ফাইল পড়া যায়নি")
-                    }
-                    val path = api.uploadChatAttachment(uid, name, mime, bytes)
-                    val type = when {
-                        mime.startsWith("image/") -> "image"
-                        mime.startsWith("video/") -> "video"
-                        mime.startsWith("audio/") -> "audio"
-                        else -> "document"
-                    }
-                    val now = nowIso()
-                    api.upsert("chats", JSONObject().put("id", uid).put("user_id", uid)
-                        .put("user_name", userData.optString("name", api.email))
-                        .put("phone", userData.optString("phone")).put("email", api.email)
-                        .put("last_message", "📎 " + name).put("unread_for_admin", true)
-                        .put("unread_for_user", false).put("updated_at", now))
-                    api.insert("chat_messages", JSONObject().put("chat_id", uid).put("sender_id", uid)
-                        .put("text", "").put("message_type", type).put("attachment_path", path)
-                        .put("attachment_name", name).put("attachment_mime", mime)
-                        .put("attachment_size", bytes.size).put("timestamp", now))
-                    api.update("chats", "id=eq.$uid", JSONObject().put("last_message", "📎 " + name)
-                        .put("unread_for_admin", true).put("unread_for_user", false).put("updated_at", now))
-                    val target = activeChatView as? LinearLayout
-                    if (target != null) loadChat(uid, target)
-                    toast("ফাইল পাঠানো হয়েছে")
-                }.onFailure { toast(it.message ?: "ফাইল পাঠানো যায়নি") }
-            }
-            return
-        }
         if (requestCode == VOICE_SEARCH_REQUEST && resultCode == RESULT_OK) {
             val spoken = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
             if (spoken.isNotBlank()) {
@@ -809,10 +752,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                     "users" -> refreshUserData()
                     "chats", "chat_messages" -> {
                         refreshChatBadge()
-                        val view = activeChatView
-                        val uid = api.userId
-                        if (view is LinearLayout && uid != null) loadChat(uid, view)
-                        else if (table == "chat_messages") notifyLatestIncomingChatMessage()
+                        if (activeChatView == null && table == "chat_messages") notifyLatestIncomingChatMessage()
                     }
                     "reviews" -> {
                         val productId = activeReviewProductId
@@ -2355,239 +2295,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                 else -> showHomeTab()
             }
         }
-    }
-
-    private fun startChatPresenceHeartbeat(uid: String) {
-        chatPresenceRunnable?.let { chatPresenceHandler.removeCallbacks(it) }
-        val task = object : Runnable {
-            override fun run() {
-                if (activeChatView == null || api.userId != uid) return
-                lifecycleScope.launch {
-                    runCatching {
-                        api.upsert("chat_presence", JSONObject().put("chat_id", uid).put("user_id", uid)
-                            .put("role", "customer").put("is_online", true).put("typing_until", JSONObject.NULL)
-                            .put("updated_at", nowIso()))
-                    }
-                }
-                chatPresenceHandler.postDelayed(this, 20000L)
-            }
-        }
-        chatPresenceRunnable = task
-        chatPresenceHandler.postDelayed(task, 20000L)
-    }
-
-    private fun stopChatPresenceHeartbeat(uid: String) {
-        chatPresenceRunnable?.let { chatPresenceHandler.removeCallbacks(it) }
-        chatPresenceRunnable = null
-        lifecycleScope.launch {
-            runCatching {
-                api.upsert("chat_presence", JSONObject().put("chat_id", uid).put("user_id", uid)
-                    .put("role", "customer").put("is_online", false).put("typing_until", JSONObject.NULL)
-                    .put("last_seen_at", nowIso()).put("updated_at", nowIso()))
-            }
-        }
-    }
-
-    private fun beginChatVoiceRecording() {
-        runCatching {
-            val output = File(cacheDir, "chat-voice-${System.currentTimeMillis()}.m4a")
-            val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaRecorder(this) else MediaRecorder()
-            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
-            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            recorder.setAudioEncodingBitRate(64000)
-            recorder.setAudioSamplingRate(44100)
-            recorder.setOutputFile(output.absolutePath)
-            recorder.prepare()
-            recorder.start()
-            chatRecorder = recorder
-            chatRecordingFile = output
-            toast("ভয়েস রেকর্ড হচ্ছে। আবার মাইক্রোফোন চাপলে পাঠানো হবে")
-        }.onFailure {
-            chatRecorder?.release()
-            chatRecorder = null
-            toast("রেকর্ডিং শুরু করা যায়নি: ${it.message}")
-        }
-    }
-
-    private fun stopChatVoiceRecording() {
-        val recorder = chatRecorder ?: return
-        val file = chatRecordingFile
-        val uid = recordingChatId
-        chatRecorder = null
-        runCatching { recorder.stop() }.onFailure { toast("রেকর্ডিং সংরক্ষণ করা যায়নি") }
-        recorder.release()
-        chatRecordingFile = null
-        if (file == null || uid.isNullOrBlank() || !file.exists() || file.length() == 0L) return
-        lifecycleScope.launch {
-            runCatching {
-                val bytes = withContext(Dispatchers.IO) { file.readBytes() }
-                val name = file.name
-                val path = api.uploadChatAttachment(uid, name, "audio/mp4", bytes)
-                val now = nowIso()
-                api.insert("chat_messages", JSONObject().put("chat_id", uid).put("sender_id", uid)
-                    .put("text", "").put("message_type", "voice").put("attachment_path", path)
-                    .put("attachment_name", "ভয়েস মেসেজ").put("attachment_mime", "audio/mp4")
-                    .put("attachment_size", bytes.size).put("timestamp", now))
-                api.update("chats", "id=eq.$uid", JSONObject().put("last_message", "🎤 ভয়েস মেসেজ")
-                    .put("unread_for_admin", true).put("unread_for_user", false).put("updated_at", now))
-                (activeChatView as? LinearLayout)?.let { loadChat(uid, it) }
-                toast("ভয়েস মেসেজ পাঠানো হয়েছে")
-            }.onFailure { toast("ভয়েস মেসেজ পাঠানো যায়নি: ${it.message}") }
-            file.delete()
-        }
-    }
-
-    private fun loadChat(uid:String,target:LinearLayout){
-        lifecycleScope.launch{runCatching{
-            val a=api.select("chat_messages","select=*&chat_id=eq.$uid&order=timestamp.desc&limit=100")
-            val starredRows = api.select("chat_message_stars", "select=message_id&chat_id=eq.$uid&user_id=eq.$uid")
-            val starredMessageIds = HashSet<String>().apply {
-                for (index in 0 until starredRows.length()) add(starredRows.getJSONObject(index).optString("message_id"))
-            }
-            val staffPresence = api.select("chat_presence", "select=is_online,typing_until,last_seen_at&chat_id=eq.$uid&role=eq.staff&limit=1")
-            val staff = staffPresence.optJSONObject(0)
-            val typingUntil = staff?.optString("typing_until").orEmpty()
-            val typingActive = runCatching {
-                SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
-                    .apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
-                    .parse(typingUntil)?.time?.let { it > System.currentTimeMillis() } == true
-            }.getOrDefault(false)
-            activeChatStatusView?.text = when {
-                typingActive -> "এডমিন টিম লিখছে..."
-                staff?.optBoolean("is_online", false) == true -> "এডমিন টিম অনলাইনে"
-                else -> "সাপোর্ট টিমকে মেসেজ পাঠান"
-            }
-            target.removeAllViews()
-            if(a.length()==0){
-                target.addView(TextView(this@MainActivity).apply{text="এখনো কোনো মেসেজ নেই";gravity=Gravity.CENTER;setTextColor(getColor(R.color.text_secondary));setPadding(12,28,12,28)})
-            } else {
-                val density=resources.displayMetrics.density
-                fun dp(value:Int)=(value*density).toInt()
-                val messageById = HashMap<String, JSONObject>()
-                for (index in 0 until a.length()) { val row = a.getJSONObject(index); messageById[row.optString("id")] = row }
-                for(i in 0 until a.length()){
-                    val message=a.getJSONObject(i)
-                    val mine=message.optString("sender_id")==uid
-                    val attachmentPath = message.optString("attachment_path")
-                    val messageType = message.optString("message_type", "text")
-                    val attachmentLabel = when (messageType) {
-                        "image" -> "📷 ছবি খুলুন"
-                        "video" -> "🎬 ভিডিও খুলুন"
-                        "audio", "voice" -> "🎵 অডিও শুনুন"
-                        "document" -> "📎 " + message.optString("attachment_name", "ডকুমেন্ট")
-                        else -> ""
-                    }
-                    val bubble=TextView(this@MainActivity).apply{
-                        val reply = messageById[message.optString("reply_to_id")]
-                        val replyText = reply?.optString("text").orEmpty()
-                        text=(if (starredMessageIds.contains(message.optString("id"))) "⭐ " else "") + (if (reply != null) "↪ " + replyText.take(70) + "\\n" else "") + message.optString("text").ifBlank { attachmentLabel } + if (mine) if (message.optString("read_at").isNotBlank()) "  ✓✓" else "  ✓" else ""
-                        textSize=14f
-                        setTextColor(getColor(R.color.text_main))
-                        setPadding(dp(13),dp(10),dp(13),dp(10))
-                        maxWidth=(resources.displayMetrics.widthPixels*.72f).toInt()
-                        background=android.graphics.drawable.GradientDrawable().apply{
-                            shape=android.graphics.drawable.GradientDrawable.RECTANGLE
-                            cornerRadius=dp(16).toFloat()
-                            setColor(getColor(if(mine) R.color.surface_tint else R.color.surface))
-                            setStroke(dp(1),getColor(R.color.border))
-                        }
-                    }
-                    if (attachmentPath.isNotBlank()) bubble.setOnClickListener {
-                        lifecycleScope.launch {
-                            runCatching {
-                                val signedUrl = api.createChatAttachmentSignedUrl(attachmentPath)
-                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(signedUrl)))
-                            }.onFailure { toast("ফাইল খোলা যায়নি") }
-                        }
-                    }
-                    bubble.setOnLongClickListener {
-                        val ownMessage = message.optString("sender_id") == uid && message.optString("deleted_at").isBlank()
-                        val options = if (ownMessage) arrayOf("উত্তর দিন", "❤️ রিঅ্যাক্ট", "⭐ Star / Unstar", "সম্পাদনা", "মুছে ফেলুন", "ফরওয়ার্ড", "মেসেজ কপি করুন")
-                            else arrayOf("উত্তর দিন", "❤️ রিঅ্যাক্ট", "⭐ Star / Unstar", "ফরওয়ার্ড", "মেসেজ কপি করুন")
-                        AlertDialog.Builder(this@MainActivity).setItems(options) { _, which ->
-                            when (options[which]) {
-                                "উত্তর দিন" -> {
-                                    activeChatReplyToId = message.optString("id")
-                                    activeChatReplyPreview?.text = "↪ " + message.optString("text").ifBlank { message.optString("attachment_name", "সংযুক্ত মেসেজ") } + "  •  বন্ধ করতে ট্যাপ করুন"
-                                    activeChatReplyPreview?.visibility = View.VISIBLE
-                                }
-                                "❤️ রিঅ্যাক্ট" -> lifecycleScope.launch {
-                                    runCatching {
-                                        val messageId = message.optString("id")
-                                        val existing = api.select("chat_message_reactions", "select=id&chat_id=eq.$uid&message_id=eq.$messageId&user_id=eq.$uid&reaction=eq.%E2%9D%A4%EF%B8%8F&limit=1")
-                                        if (existing.length() > 0) api.delete("chat_message_reactions", "id=eq.${existing.getJSONObject(0).optString("id")}")
-                                        else api.insert("chat_message_reactions", JSONObject().put("chat_id", uid).put("message_id", messageId).put("user_id", uid).put("reaction", "❤️"))
-                                    }.onSuccess { toast("❤️ রিঅ্যাকশন আপডেট হয়েছে"); loadChat(uid, target) }
-                                        .onFailure { toast("রিঅ্যাকশন দেওয়া যায়নি") }
-                                }
-                                "⭐ Star / Unstar" -> lifecycleScope.launch {
-                                    runCatching {
-                                        val messageId = message.optString("id")
-                                        val existing = api.select("chat_message_stars", "select=id&chat_id=eq.$uid&message_id=eq.$messageId&user_id=eq.$uid&limit=1")
-                                        if (existing.length() > 0) {
-                                            api.delete("chat_message_stars", "id=eq.${existing.getJSONObject(0).optString("id")}")
-                                        } else {
-                                            api.insert("chat_message_stars", JSONObject().put("chat_id", uid).put("message_id", messageId).put("user_id", uid))
-                                        }
-                                    }.onSuccess { toast("⭐ Starred মেসেজ আপডেট হয়েছে"); loadChat(uid, target) }
-                                        .onFailure { toast("Starred মেসেজ সংরক্ষণ হয়নি") }
-                                }
-                                "সম্পাদনা" -> {
-                                    val editor = EditText(this@MainActivity).apply {
-                                        setText(message.optString("text"))
-                                        setSelection(text.length)
-                                    }
-                                    AlertDialog.Builder(this@MainActivity).setTitle("মেসেজ সম্পাদনা").setView(editor)
-                                        .setNegativeButton("বাতিল", null)
-                                        .setPositiveButton("সংরক্ষণ") { _, _ ->
-                                            lifecycleScope.launch {
-                                                runCatching {
-                                                    api.update("chat_messages", "id=eq.${message.optString("id")}&chat_id=eq.$uid&sender_id=eq.$uid&deleted_at=is.null",
-                                                        JSONObject().put("text", editor.text.toString().trim()).put("edited_at", nowIso()))
-                                                }.onSuccess { loadChat(uid, target) }.onFailure { toast("১৫ মিনিটের মধ্যে নিজের টেক্সট মেসেজ সম্পাদনা করুন") }
-                                            }
-                                        }.show()
-                                }
-                                "মুছে ফেলুন" -> AlertDialog.Builder(this@MainActivity).setMessage("এই মেসেজটি মুছে ফেলবেন?")
-                                    .setNegativeButton("না", null).setPositiveButton("মুছুন") { _, _ ->
-                                        lifecycleScope.launch {
-                                            runCatching {
-                                                api.update("chat_messages", "id=eq.${message.optString("id")}&chat_id=eq.$uid&sender_id=eq.$uid&deleted_at=is.null",
-                                                    JSONObject().put("text", "এই মেসেজটি মুছে ফেলা হয়েছে").put("deleted_at", nowIso()))
-                                            }.onSuccess { loadChat(uid, target) }.onFailure { toast("মেসেজ মুছতে পারেনি") }
-                                        }
-                                    }.show()
-                                "ফরওয়ার্ড" -> lifecycleScope.launch {
-                                    runCatching {
-                                        val forwarded = "↪ ফরওয়ার্ডেড: " + message.optString("text").ifBlank { message.optString("attachment_name", "সংযুক্ত মেসেজ") }
-                                        api.insert("chat_messages", JSONObject().put("chat_id", uid).put("sender_id", uid).put("text", forwarded).put("timestamp", nowIso()))
-                                        api.update("chats", "id=eq.$uid", JSONObject().put("last_message", forwarded).put("unread_for_admin", true).put("updated_at", nowIso()))
-                                    }.onSuccess { loadChat(uid, target) }.onFailure { toast("ফরওয়ার্ড করা যায়নি") }
-                                }
-                                "মেসেজ কপি করুন" -> {
-                                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("chat message", message.optString("text")))
-                                    toast("মেসেজ কপি হয়েছে")
-                                }
-                            }
-                        }.show()
-                        true
-                    }
-                    val row=LinearLayout(this@MainActivity).apply{
-                        orientation=LinearLayout.HORIZONTAL
-                        gravity=if(mine) Gravity.END else Gravity.START
-                        setPadding(0,dp(3),0,dp(3))
-                        addView(bubble)
-                    }
-                    target.addView(row,LinearLayout.LayoutParams(-1,-2))
-                }
-            }
-            target.post { (target.parent as? ScrollView)?.fullScroll(View.FOCUS_DOWN) }
-        }.onFailure {
-            target.removeAllViews()
-            target.addView(TextView(this@MainActivity).apply{text="মেসেজ লোড করা যায়নি";setTextColor(getColor(R.color.danger));setPadding(12,20,12,20)})
-        }}
     }
 
     private fun stringArray(a:JSONArray?):List<String> = if(a==null) emptyList() else (0 until a.length()).map{a.optString(it)}.filter{it.isNotBlank()}
