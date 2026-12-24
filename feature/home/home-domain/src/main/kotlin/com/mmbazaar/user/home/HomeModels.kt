@@ -71,3 +71,7 @@ class GetHomeContentUseCase(private val repository: HomeRepository) {
 class GetStoreSettingsUseCase(private val repository: HomeRepository) {
     suspend operator fun invoke() = repository.loadStoreSettings()
 }
+
+class GetHomeProductPageUseCase(private val repository: HomeRepository) {
+    suspend operator fun invoke(offset: Int, limit: Int) = repository.loadProductPage(offset, limit)
+}
