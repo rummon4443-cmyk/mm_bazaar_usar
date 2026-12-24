@@ -81,9 +81,9 @@ for source in APP_SOURCE_ROOT.rglob("*"):
     source_text = source.read_text(encoding="utf-8", errors="replace")
     if "com/mmbazaar/user/di/" not in source.as_posix():
         for imported in IMPORT_RE.findall(source_text):
-            if re.search(r"com\\.mmbazaar\\.user\\.[\\w.]+\\.data(?:\\.|$)", imported):
+            if re.search(r"com\.mmbazaar\.user\.[\w.]+\.data(?:\.|$)", imported):
                 errors.append(f"{source.relative_to(ROOT)}: app UI/source imports feature data package {imported}")
-        if re.search(r"\\bSupabase\\s*\\(|\\bapi\\.(?:select|selectPage|rpc|insert|update|delete)\\s*\\(", source_text):
+        if re.search(r"\bSupabase\s*\(|\bapi\.(?:select|selectPage|rpc|insert|update|delete)\s*\(", source_text):
             errors.append(f"{source.relative_to(ROOT)}: app UI/source accesses Supabase directly")
 
 # Resolve package ownership using longest-prefix matching so nested packages
