@@ -12,7 +12,7 @@ class VariantStockPolicyTest {
 
     @Test
     fun sumsNonNegativeVariantStockForUnspecifiedOptions() {
-        assertEquals(5, VariantStockPolicy.availableStock(99, mapOf("S|Red" to 3, "M|Blue" to 4, "L|Black" to -2)))
+        assertEquals(7, VariantStockPolicy.availableStock(99, mapOf("S|Red" to 3, "M|Blue" to 4, "L|Black" to -2)))
     }
 
     @Test
