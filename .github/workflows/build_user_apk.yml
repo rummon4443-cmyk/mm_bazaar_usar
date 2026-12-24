@@ -2,6 +2,16 @@ name: Verify MM Bazaar User Architecture
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'core/**'
+      - 'feature/**'
+      - 'scripts/**'
+      - '*.gradle.kts'
+      - 'settings.gradle.kts'
+      - '.github/workflows/build_user_apk.yml'
 
 permissions:
   contents: read
@@ -25,6 +35,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
+      - name: Run static feature boundary verifier
+        run: python3 scripts/verify_feature_boundaries.py
       - name: Run feature domain tests and isolation audit
         run: >
           gradle clean --no-build-cache --max-workers=2
