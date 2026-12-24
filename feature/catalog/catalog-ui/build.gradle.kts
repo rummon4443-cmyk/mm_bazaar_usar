@@ -18,6 +18,7 @@ android {
 dependencies {
     implementation(project(":core:core-design"))
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("io.coil-kt:coil:2.7.0")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.fragment:fragment-ktx:1.8.5")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
