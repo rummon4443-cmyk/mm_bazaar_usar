@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.mmbazaar.user.support.GetSupportMessagesUseCase
 import com.mmbazaar.user.support.SendSupportMessageUseCase
 import com.mmbazaar.user.support.SupportMessage
-import com.mmbazaar.user.support.SupportRepository
+import com.mmbazaar.user.support.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -28,7 +28,17 @@ data class SupportUiState(
 class SupportViewModel(
     private val getMessages: GetSupportMessagesUseCase,
     private val sendMessage: SendSupportMessageUseCase,
-    private val repository: SupportRepository
+    private val getCurrentUserId: GetCurrentSupportUserIdUseCase,
+    private val markRead: MarkSupportMessagesReadUseCase,
+    private val getStatus: GetSupportStatusUseCase,
+    private val sendAttachmentUseCase: SendSupportAttachmentUseCase,
+    private val getAttachmentUrl: GetSupportAttachmentUrlUseCase,
+    private val toggleReactionUseCase: ToggleSupportReactionUseCase,
+    private val toggleStarUseCase: ToggleSupportStarUseCase,
+    private val editMessageUseCase: EditSupportMessageUseCase,
+    private val deleteMessageUseCase: DeleteSupportMessageUseCase,
+    private val forwardMessageUseCase: ForwardSupportMessageUseCase,
+    private val setPresenceUseCase: SetSupportPresenceUseCase
 ) : ViewModel() {
     private val mutable = MutableStateFlow(SupportUiState(loading = true))
     val state = mutable.asStateFlow()
@@ -37,12 +47,12 @@ class SupportViewModel(
         viewModelScope.launch {
             mutable.value = mutable.value.copy(loading = true, error = null)
             runCatching {
-                repository.markRead()
+                markRead()
                 val messages = getMessages()
-                val status = repository.getSupportStatus()
+                val status = getStatus()
                 messages to status
             }.onSuccess { (messages, status) ->
-                mutable.value = mutable.value.copy(loading = false, messages = messages, status = status, currentUserId = repository.currentUserId().orEmpty())
+                mutable.value = mutable.value.copy(loading = false, messages = messages, status = status, currentUserId = getCurrentUserId().orEmpty())
             }.onFailure {
                 mutable.value = mutable.value.copy(
                     loading = false,
@@ -70,7 +80,7 @@ class SupportViewModel(
         viewModelScope.launch {
             mutable.value = mutable.value.copy(sending = true, error = null)
             runCatching {
-                repository.sendAttachment(fileName, mimeType, bytes, messageType)
+                sendAttachmentUseCase(fileName, mimeType, bytes, messageType)
                 refreshMessages()
             }.onFailure {
                 mutable.value = mutable.value.copy(error = it.message ?: "ফাইল পাঠানো যায়নি")
@@ -90,16 +100,16 @@ class SupportViewModel(
         mutable.value = mutable.value.copy(replyToMessageId = "", replyPreview = "")
     }
 
-    fun toggleReaction(messageId: String) = perform { repository.toggleReaction(messageId) }
-    fun toggleStar(messageId: String) = perform { repository.toggleStar(messageId) }
-    fun deleteMessage(messageId: String) = perform { repository.deleteMessage(messageId) }
-    fun forwardMessage(messageId: String) = perform { repository.forwardMessage(messageId) }
+    fun toggleReaction(messageId: String) = perform { toggleReactionUseCase(messageId) }
+    fun toggleStar(messageId: String) = perform { toggleStarUseCase(messageId) }
+    fun deleteMessage(messageId: String) = perform { deleteMessageUseCase(messageId) }
+    fun forwardMessage(messageId: String) = perform { forwardMessageUseCase(messageId) }
 
     fun editMessage(messageId: String, text: String) = perform {
-        repository.editMessage(messageId, text)
+        editMessageUseCase(messageId, text)
     }
 
-    suspend fun attachmentUrl(path: String): String = repository.getAttachmentUrl(path)
+    suspend fun attachmentUrl(path: String): String = getAttachmentUrl(path)
 
     fun updatePresence(isOnline: Boolean, typing: Boolean = false) {
         viewModelScope.launch {
@@ -109,7 +119,7 @@ class SupportViewModel(
                         .apply { timeZone = TimeZone.getTimeZone("UTC") }
                         .format(Date(System.currentTimeMillis() + 5000L))
                 } else null
-                repository.setPresence(isOnline, typingUntil)
+                setPresenceUseCase(isOnline, typingUntil)
             }
         }
     }
