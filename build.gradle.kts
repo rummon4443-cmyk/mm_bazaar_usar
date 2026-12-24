@@ -21,7 +21,7 @@ tasks.register("verifyFeatureIsolation") {
             """com\.mmbazaar\.user\.(""" + featurePackages.joinToString("|") + """)(?:\.|\b)"""
         )
         val forbiddenDomainImports = Regex(
-            """^(android\.|androidx\.|com\.android\.|com\.squareup\.okhttp3\.|retrofit2\.|io\.ktor\.|kotlinx\.serialization\.|androidx\.room\.|androidx\.datastore\.)"""
+            """^(android\.|androidx\.|com\.android\.|com\.squareup\.okhttp3\.|retrofit2\.|io\.ktor\.|kotlinx\.serialization\.|androidx\.room\.|androidx\.datastore\.|org\.json\.|java\.net\.)"""
         )
 
         val featureGroups = featureProjects.map { it.path.split(":").getOrNull(2) }.toSet()
@@ -124,12 +124,12 @@ tasks.register("verifyFeatureIsolation") {
                 }
 
                 if (layer == "domain" &&
-                    Regex("""com\\.mmbazaar\\.user\\.$ownPackage\\.(data|ui)(?:\\.|\\b)""").containsMatchIn(sourceText)) {
+                    Regex("""com\.mmbazaar\.user\.$ownPackage\.(data|ui)(?:\.|\b)""").containsMatchIn(sourceText)) {
                     violations += "${source.path} / ${file.name}: domain references its data/UI implementation"
                 }
 
                 if (layer == "data" &&
-                    Regex("""com\\.mmbazaar\\.user\\.$ownPackage\\.ui(?:\\.|\\b)""").containsMatchIn(sourceText)) {
+                    Regex("""com\.mmbazaar\.user\.$ownPackage\.ui(?:\.|\b)""").containsMatchIn(sourceText)) {
                     violations += "${source.path} / ${file.name}: data references its UI implementation"
                 }
 
