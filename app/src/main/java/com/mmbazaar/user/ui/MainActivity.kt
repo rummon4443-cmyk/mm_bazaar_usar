@@ -50,6 +50,7 @@ import com.mmbazaar.user.checkout.ui.CheckoutFragment
 import com.mmbazaar.user.catalog.ui.CatalogViewModelFactoryOwner
 import com.mmbazaar.user.productdetails.ui.ProductDetailsViewModelFactoryOwner
 import com.mmbazaar.user.cart.CartItem
+import com.mmbazaar.user.cart.CartProductSnapshot
 import com.mmbazaar.user.cart.ui.CartViewModelFactoryOwner
 import com.mmbazaar.user.cart.ui.CartActionsOwner
 import com.mmbazaar.user.cart.ui.CartFragment
@@ -114,6 +115,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private lateinit var homeRecycler: RecyclerView
     private val prefs by lazy { getSharedPreferences("mmb_user_local", MODE_PRIVATE) }
     private var activeRealtime: StoreRealtime? = null
+    private var cartSaveJob: kotlinx.coroutines.Job? = null
     private var appliedCoupon = ""
     private var discountPreview = 0.0
     private var bannerIndex = 0
@@ -526,15 +528,40 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         runCatching { val a = JSONArray(prefs.getString("wishlist", "[]")); for (i in 0 until a.length()) wishlist.add(a.optString(i)) }
         runCatching { val a = JSONArray(prefs.getString("guest_orders", "[]")); for (i in 0 until a.length()) guestOrderIds.add(a.optString(i)) }
         runCatching { val o = JSONObject(prefs.getString("guest_order_tokens", "{}")); val k = o.keys(); while (k.hasNext()) { val id = k.next(); guestOrderTokens[id] = o.optString(id) } }
-        runCatching {
-            val a = JSONArray(prefs.getString("cart", "[]"))
-            for (i in 0 until a.length()) { val r = a.getJSONObject(i); val p = r.getJSONObject("product"); val size = r.optString("size"); val color = r.optString("color"); cart[cartKey(p.optString("id"), size, color)] = CartLine(p, r.optInt("qty", 1), size, color) }
+        lifecycleScope.launch {
+            runCatching { featureContainer.getCartItems() }
+                .onSuccess(::onCartStateChanged)
         }
     }
     private fun cartKey(id: String, size: String, color: String) = "$id|$size|$color"
     private fun saveLocal() {
-        val a = JSONArray(); cart.values.forEach { a.put(JSONObject().put("product", it.product).put("qty", it.qty).put("size", it.size).put("color", it.color)) }
-        prefs.edit().putString("cart", a.toString()).putString("wishlist", JSONArray(wishlist.toList()).toString()).putString("guest_orders", JSONArray(guestOrderIds).toString()).putString("guest_order_tokens", JSONObject().apply { guestOrderTokens.forEach { (id, token) -> put(id, token) } }.toString()).apply()
+        prefs.edit().putString("wishlist", JSONArray(wishlist.toList()).toString()).putString("guest_orders", JSONArray(guestOrderIds).toString()).putString("guest_order_tokens", JSONObject().apply { guestOrderTokens.forEach { (id, token) -> put(id, token) } }.toString()).apply()
+        val snapshot = cart.values.map { line ->
+            val variants = line.product.optJSONObject("variant_stock") ?: JSONObject()
+            val stock = buildMap {
+                val keys = variants.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    put(key, variants.optInt(key, 0))
+                }
+            }
+            CartItem(
+                product = CartProductSnapshot(
+                    id = line.product.optString("id"),
+                    title = line.product.optString("title"),
+                    price = line.product.optDouble("price"),
+                    imageUrl = line.product.optString("image_url"),
+                    stock = line.product.optInt("stock", 0),
+                    variantStock = stock,
+                    dataSnapshot = line.product.toString()
+                ),
+                quantity = line.qty,
+                size = line.size,
+                color = line.color
+            )
+        }
+        cartSaveJob?.cancel()
+        cartSaveJob = lifecycleScope.launch { runCatching { featureContainer.saveCartItems(snapshot) } }
         updateHeaderCartCount()
     }
 
