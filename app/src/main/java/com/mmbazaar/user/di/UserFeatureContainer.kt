@@ -83,6 +83,7 @@ class UserFeatureContainer(context: Context) {
     suspend fun clearCartItems() = ReplaceCartItemsUseCase(cartRepository)(emptyList())
     suspend fun getWishlistProductIds() = GetWishlistUseCase(wishlistRepository)()
     suspend fun saveWishlistProductIds(ids: Set<String>) = ReplaceWishlistProductIdsUseCase(wishlistRepository)(ids)
+    suspend fun toggleWishlistProductId(productId: String) = ToggleWishlistUseCase(wishlistRepository)(productId)
 
     fun createStoreRealtime(onChange: (String) -> Unit): StoreRealtime = StoreRealtime(supabase, onChange)
 
