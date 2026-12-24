@@ -1632,23 +1632,21 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         }
     }
 
-        private fun openReview(p:JSONObject){
-        if(featureContainer.currentUserId==null){showAuth();return}
-        val box=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,8,20,0)}
-        val rating=RatingBar(this).apply{numStars=5;stepSize=1f;rating=5f}
-        val text=EditText(this).apply{hint="আপনার মন্তব্য লিখুন";minLines=3;gravity=Gravity.TOP;styleFormField(this)}
-        box.addView(label("আপনার রেটিং"));box.addView(rating);box.addView(text)
-        val dialog=AlertDialog.Builder(this).setTitle("রিভিউ লিখুন").setView(box).setPositiveButton("জমা দিন",null).setNegativeButton("বাতিল",null).create()
-        dialog.setOnShowListener{styleDialogButtons(dialog);dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
-            val comment=text.text.toString().trim()
-            if(comment.isBlank()){toast("রিভিউ লিখুন");return@setOnClickListener}
-            lifecycleScope.launch{runCatching{
-                featureContainer.submitReview(p.optString("id"), rating.rating.toInt(), comment)
-                toast("রিভিউ জমা হয়েছে");dialog.dismiss()
-            }.onFailure{toast("রিভিউ হয়নি: ${it.message}")}}
-        }}
-        dialog.show()
+    private fun openReview(product: JSONObject) {
+        if (featureContainer.currentUserId.isNullOrBlank()) {
+            showAuth()
+            return
+        }
+        val fragment = ReviewsFragment().apply {
+            arguments = Bundle().apply {
+                putString(ReviewsFragment.ARG_PRODUCT_ID, product.optString("id"))
+            }
+        }
+        showFeaturePage("পণ্যের রিভিউ", fragment, activeMainTab) {
+            showProduct(product)
+        }
     }
+
     private fun createChatNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(chatNotificationChannelId, "কাস্টমার সাপোর্ট মেসেজ", NotificationManager.IMPORTANCE_HIGH).apply {
