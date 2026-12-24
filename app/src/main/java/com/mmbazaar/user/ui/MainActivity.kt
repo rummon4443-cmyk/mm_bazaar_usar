@@ -905,119 +905,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         for(pattern in formats){ val parsed=runCatching{SimpleDateFormat(pattern,Locale.US).apply{timeZone=java.util.TimeZone.getTimeZone("UTC")}.parse(raw)?.time}.getOrNull(); if(parsed!=null)return parsed }
         return null
     }
-    private fun showImageZoom(url: String, gallery: List<String>) {
-        if (url.isBlank()) return
-        val urls = gallery.filter(String::isNotBlank).distinct().ifEmpty { listOf(url) }
-        var index = urls.indexOf(url).coerceAtLeast(0)
-        val density = resources.displayMetrics.density
-        val zoomMatrix = android.graphics.Matrix()
-        val image = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.MATRIX
-            setBackgroundColor(android.graphics.Color.BLACK)
-            contentDescription = "বড় করে পণ্যের ছবি দেখুন"
-            load(urls[index]) { crossfade(true) }
-            zoomMatrix.reset()
-            this.imageMatrix = zoomMatrix
-        }
-        val counter = TextView(this).apply {
-            setTextColor(android.graphics.Color.WHITE)
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setPadding((12*density).toInt(), (8*density).toInt(), (12*density).toInt(), (8*density).toInt())
-            setBackgroundColor(0x66000000)
-        }
-        val close = TextView(this).apply {
-            text = "✕"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(android.graphics.Color.WHITE)
-            contentDescription = "ছবি বন্ধ করুন"
-            setBackgroundColor(0x66000000)
-        }
-        val frame = FrameLayout(this).apply { setBackgroundColor(android.graphics.Color.BLACK) }
-        frame.addView(image, FrameLayout.LayoutParams(-1, -1))
-        frame.addView(counter, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = (18*density).toInt() })
-        frame.addView(close, FrameLayout.LayoutParams((48*density).toInt(), (48*density).toInt(), Gravity.TOP or Gravity.END).apply { topMargin = (12*density).toInt(); marginEnd = (12*density).toInt() })
-        var scale = 1f
-        fun fitImage() {
-            val drawable = image.drawable ?: return
-            val viewWidth = image.width.toFloat()
-            val viewHeight = image.height.toFloat()
-            if (viewWidth <= 0f || viewHeight <= 0f || drawable.intrinsicWidth <= 0 || drawable.intrinsicHeight <= 0) return
-            val fit = minOf(viewWidth / drawable.intrinsicWidth, viewHeight / drawable.intrinsicHeight)
-            zoomMatrix.reset()
-            zoomMatrix.setScale(fit, fit)
-            zoomMatrix.postTranslate((viewWidth - drawable.intrinsicWidth * fit) / 2f, (viewHeight - drawable.intrinsicHeight * fit) / 2f)
-            image.imageMatrix = zoomMatrix
-            scale = 1f
-            image.invalidate()
-        }
-        fun resetZoom() = fitImage()
-        fun showIndex() {
-            image.load(urls[index]) {
-                crossfade(true)
-                listener(onSuccess = { _, _ -> image.post { fitImage() } })
-            }
-            counter.text = "${index + 1} / ${urls.size}"
-            counter.visibility = if (urls.size > 1) View.VISIBLE else View.GONE
-        }
-        val dialog = AlertDialog.Builder(this).setView(frame).create()
-        close.setOnClickListener { dialog.dismiss() }
-        var downX = 0f
-        var downY = 0f
-        var lastX = 0f
-        var lastY = 0f
-        var previousTap = 0L
-        val scaleDetector = android.view.ScaleGestureDetector(this, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
-            override fun onScale(detector: android.view.ScaleGestureDetector): Boolean {
-                val next = (scale * detector.scaleFactor).coerceIn(1f, 5f)
-                val factor = next / scale
-                zoomMatrix.postScale(factor, factor, detector.focusX, detector.focusY)
-                scale = next
-                image.imageMatrix = zoomMatrix
-                return true
-            }
-        })
-        image.setOnTouchListener { _, event ->
-            scaleDetector.onTouchEvent(event)
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = event.x; downY = event.y; lastX = event.x; lastY = event.y; true }
-                MotionEvent.ACTION_POINTER_DOWN -> true
-                MotionEvent.ACTION_MOVE -> {
-                    if (!scaleDetector.isInProgress && scale > 1.01f && event.pointerCount == 1) {
-                        zoomMatrix.postTranslate(event.x - lastX, event.y - lastY)
-                        image.imageMatrix = zoomMatrix
-                    }
-                    lastX = event.x; lastY = event.y
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    val now = android.os.SystemClock.elapsedRealtime()
-                    if (now - previousTap < 320L) {
-                        if (scale > 1.01f) { scale = 1f; resetZoom() }
-                        else { scale = 2.5f; zoomMatrix.postScale(2.5f, 2.5f, event.x, event.y); image.imageMatrix = zoomMatrix }
-                        previousTap = 0L
-                    } else {
-                        previousTap = now
-                        val dx = event.x - downX
-                        if (scale <= 1.01f && urls.size > 1 && kotlin.math.abs(dx) > 70f) {
-                            index = (index + (if (dx < 0) 1 else -1) + urls.size) % urls.size
-                            showIndex()
-                        }
-                    }
-                    true
-                }
-                else -> true
-            }
-        }
-        dialog.show()
-        dialog.window?.apply {
-            setBackgroundDrawableResource(android.R.color.black)
-            setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT, android.view.WindowManager.LayoutParams.MATCH_PARENT)
-            decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
-        }
-        showIndex()
-    }
     private fun handleDeepLink(i:Intent?) {
         val uri=i?.data ?: return
         val page=(uri.getQueryParameter("go") ?: uri.getQueryParameter("page") ?: if(uri.host=="product")"product" else "").lowercase()
@@ -1509,10 +1396,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         if ((cart[key]?.qty ?: 0) > before) showCheckout()
     }
 
-    override fun shareProduct(product: ProductDetails) {
-        shareProduct(product.toLegacyJson())
-    }
-
     override fun showProductReviews(product: ProductDetails) {
         val returnTab = activeMainTab
         val fragment = ReviewsFragment().apply {
@@ -1525,10 +1408,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
 
     override fun writeProductReview(product: ProductDetails) {
         openReview(product.toLegacyJson())
-    }
-
-    override fun zoomProductImage(url: String, gallery: List<String>) {
-        showImageZoom(url, gallery)
     }
 
     private fun shareProduct(p: JSONObject) {
