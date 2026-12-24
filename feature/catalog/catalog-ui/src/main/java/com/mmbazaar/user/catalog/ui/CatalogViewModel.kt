@@ -20,7 +20,10 @@ class CatalogViewModel(
     private var query = CatalogQuery()
     private var searchJob: Job? = null
 
-    fun load() = executeSearch(query, debounceMillis = 0L)
+    fun load(value: CatalogQuery = query) {
+        query = value
+        executeSearch(value, debounceMillis = 0L)
+    }
 
     fun search(value: CatalogQuery) {
         query = value
