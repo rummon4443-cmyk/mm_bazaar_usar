@@ -136,7 +136,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private var productServerOffset = 0
     private var productServerHasMore = true
     private var productServerLoading = false
-    private var catalogDataChanged: (() -> Unit)? = null
     private var lastBackPressedAt = 0L
     private var profileDialog: AlertDialog? = null
     private var activeMainTab = "home"
@@ -458,7 +457,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         b.homeSearchHistory.visibility = View.VISIBLE
         activeMainTab = "home"
         activePageBack = null
-        catalogDataChanged = null
         categoryFilter = "all"
         b.tvProductHeading.text = "সকল পণ্য"
         applyFilter()
@@ -1292,7 +1290,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                     }
                     flashAdapter.replace(flash)
                     applyFilter(keepDisplayedCount = true)
-                    catalogDataChanged?.invoke()
                 }
             } catch (error: Exception) {
                 toast("আরও পণ্য লোড করা যায়নি: ${error.message}")
@@ -1303,7 +1300,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                     if (homeSearchActive && productServerHasMore) {
                         homeRecycler.post { loadNextProductPage() }
                     } else {
-                        catalogDataChanged?.invoke()
                     }
                 }
             }
