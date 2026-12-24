@@ -97,15 +97,15 @@ class AccountFragment : Fragment() {
             action("অর্ডার ট্র্যাক করুন", actions::openAccountTracking)
         }
         section("সহায়তা ও তথ্য")
-        action("রিটার্ন পলিসি") { actions.openAccountPolicy("policy_return", "রিটার্ন পলিসি") }
-        action("প্রাইভেসি পলিসি") { actions.openAccountPolicy("policy_privacy", "প্রাইভেসি পলিসি") }
-        action("আমাদের সম্পর্কে") { actions.openAccountPolicy("policy_about", "আমাদের সম্পর্কে") }
+        action("রিটার্ন পলিসি", click = { actions.openAccountPolicy("policy_return", "রিটার্ন পলিসি") })
+        action("প্রাইভেসি পলিসি", click = { actions.openAccountPolicy("policy_privacy", "প্রাইভেসি পলিসি") })
+        action("আমাদের সম্পর্কে", click = { actions.openAccountPolicy("policy_about", "আমাদের সম্পর্কে") })
         action("হটলাইন কল", actions::openAccountHelpline)
         section("আমাদের সঙ্গে যুক্ত থাকুন")
-        action("Facebook পেজ") { actions.openAccountExternal("https://www.facebook.com/profile.php?id=61596001466743") }
-        action("YouTube চ্যানেল") { actions.openAccountExternal("https://www.youtube.com/@mm-bazaar") }
-        action("TikTok") { actions.openAccountExternal("https://www.tiktok.com/@mmbazaar2026") }
-        action("Google Business Profile") { actions.openAccountExternal("https://share.google/5HJY8f60n2tOjSrXX") }
+        action("Facebook পেজ", click = { actions.openAccountExternal("https://www.facebook.com/profile.php?id=61596001466743") })
+        action("YouTube চ্যানেল", click = { actions.openAccountExternal("https://www.youtube.com/@mm-bazaar") })
+        action("TikTok", click = { actions.openAccountExternal("https://www.tiktok.com/@mmbazaar2026") })
+        action("Google Business Profile", click = { actions.openAccountExternal("https://share.google/5HJY8f60n2tOjSrXX") })
         if (loggedIn) {
             section("সেশন")
             action("লগআউট", actions::accountSignOut, destructive = true)
