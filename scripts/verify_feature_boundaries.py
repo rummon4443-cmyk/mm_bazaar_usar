@@ -20,6 +20,11 @@ FORBIDDEN_DOMAIN = re.compile(
 )
 SOURCE_SUFFIXES = {".kt", ".java"}
 SOURCE_SETS = ("src/main", "src/test", "src/androidTest")
+EXPECTED_LAYERS = {"domain", "data", "ui"}
+EXPECTED_FEATURES = {
+    "auth", "home", "catalog", "product-details", "cart", "wishlist",
+    "checkout", "orders", "account", "reviews", "notifications", "support",
+}
 
 errors: list[str] = []
 modules: list[tuple[str, str, Path]] = []
@@ -55,6 +60,31 @@ for feature_dir in sorted(FEATURE_ROOT.iterdir()):
                 source_text = source.read_text(encoding="utf-8", errors="replace")
                 for package_name in PACKAGE_RE.findall(source_text):
                     package_owners[package_name] = (feature, layer)
+
+# Every feature must have all three isolated layers.
+layers_by_feature: dict[str, set[str]] = {}
+for feature, layer, _ in modules:
+    layers_by_feature.setdefault(feature, set()).add(layer)
+for feature in sorted(EXPECTED_FEATURES):
+    missing = EXPECTED_LAYERS - layers_by_feature.get(feature, set())
+    if missing:
+        errors.append(f"feature/{feature}: missing required module layers {', '.join(sorted(missing))}")
+for feature in sorted(layers_by_feature.keys() - EXPECTED_FEATURES):
+    errors.append(f"feature/{feature}: unexpected feature module group")
+
+# The app is the composition root. Feature data implementations may only be
+# imported by its DI/composition package, never by Activity or screen code.
+APP_SOURCE_ROOT = ROOT / "app" / "src" / "main"
+for source in APP_SOURCE_ROOT.rglob("*"):
+    if source.suffix not in SOURCE_SUFFIXES:
+        continue
+    source_text = source.read_text(encoding="utf-8", errors="replace")
+    if "com/mmbazaar/user/di/" not in source.as_posix():
+        for imported in IMPORT_RE.findall(source_text):
+            if re.search(r"com\\.mmbazaar\\.user\\.[\\w.]+\\.data(?:\\.|$)", imported):
+                errors.append(f"{source.relative_to(ROOT)}: app UI/source imports feature data package {imported}")
+        if re.search(r"\\bSupabase\\s*\\(|\\bapi\\.(?:select|selectPage|rpc|insert|update|delete)\\s*\\(", source_text):
+            errors.append(f"{source.relative_to(ROOT)}: app UI/source accesses Supabase directly")
 
 # Resolve package ownership using longest-prefix matching so nested packages
 # are attributed to the feature/layer that actually declares them.
