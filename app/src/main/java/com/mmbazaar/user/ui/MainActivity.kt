@@ -1489,36 +1489,19 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
 
     private fun showCheckout() {
-        val items = cart.values.map { line ->
-            val variants = line.product.optJSONObject("variant_stock") ?: JSONObject()
-            val stock = buildMap {
-                val keys = variants.keys()
-                while (keys.hasNext()) {
-                    val key = keys.next()
-                    put(key, variants.optInt(key, 0))
+        lifecycleScope.launch {
+            runCatching { featureContainer.getCartItems() }
+                .onSuccess { items ->
+                    onCartStateChanged(items)
+                    val blocked = checkoutBlockReason(items)
+                    if (blocked != null) {
+                        handleCheckoutBlock(blocked)
+                    } else {
+                        openCheckoutFeature(items)
+                    }
                 }
-            }
-            CartItem(
-                product = CartProductSnapshot(
-                    id = line.product.optString("id"),
-                    title = line.product.optString("title"),
-                    price = line.product.optDouble("price"),
-                    imageUrl = line.product.optString("image_url"),
-                    stock = line.product.optInt("stock", 0),
-                    variantStock = stock,
-                    dataSnapshot = line.product.toString()
-                ),
-                quantity = line.qty,
-                size = line.size,
-                color = line.color
-            )
+                .onFailure { toast(it.message ?: "কার্ট লোড করা যায়নি") }
         }
-        val blocked = checkoutBlockReason(items)
-        if (blocked != null) {
-            handleCheckoutBlock(blocked)
-            return
-        }
-        openCheckoutFeature(items)
     }
 
     private fun openWhatsApp(name: String, phone: String, address: String, notes: String) {
