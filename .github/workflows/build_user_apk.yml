@@ -41,6 +41,7 @@ jobs:
         run: >
           gradle clean --no-build-cache --max-workers=2
           :feature:auth:auth-domain:test
+          :core:core-model:test
           :feature:home:home-domain:test
           :feature:catalog:catalog-domain:test
           :feature:product-details:product-details-domain:test
