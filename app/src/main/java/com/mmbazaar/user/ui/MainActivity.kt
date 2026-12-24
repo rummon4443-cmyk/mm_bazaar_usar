@@ -526,13 +526,9 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                     guestOrderTokens.putAll(access.accessTokens)
                 }
         }
-        lifecycleScope.launch {
-            runCatching { featureContainer.getCartItems() }
-                .onSuccess(::onCartStateChanged)
-        }
     }
     private fun saveLocal() {
-        // Cart persistence belongs exclusively to the Cart feature repository.
+        // Wishlist and guest-order persistence are owned by their feature repositories.
         cartSaveJob?.cancel()
         cartSaveJob = lifecycleScope.launch {
             runCatching { featureContainer.saveGuestOrderAccess(guestOrderIds.toList(), guestOrderTokens.toMap()) }
@@ -1280,8 +1276,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         )
         lifecycleScope.launch {
             runCatching { featureContainer.addCartItem(item) }
-                .onSuccess { updated ->
-                    onCartStateChanged(updated)
+                .onSuccess {
                     saveLocal()
                     toast("কার্টে যোগ হয়েছে")
                     if (checkoutAfterAdd) showCheckout()
