@@ -76,6 +76,7 @@ import com.mmbazaar.user.support.ui.SupportViewModelFactoryOwner
 import com.mmbazaar.user.support.ui.SupportActionsOwner
 import com.mmbazaar.user.support.ui.SupportFragment
 import com.mmbazaar.user.account.ui.AccountFragment
+import com.mmbazaar.user.account.ui.AccountActionsOwner
 import com.mmbazaar.user.notifications.ui.NotificationsFragment
 import com.mmbazaar.user.orders.OrderSummary
 import com.mmbazaar.user.orders.ui.OrdersFragment
@@ -95,7 +96,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Fully native Kotlin/XML customer UI. No WebView is used. */
-class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, CatalogActionsOwner, ProductDetailsViewModelFactoryOwner, ProductDetailsActionsOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, WishlistActionsOwner, CartActionsOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, AuthActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner, SupportActionsOwner {
+class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, CatalogActionsOwner, ProductDetailsViewModelFactoryOwner, ProductDetailsActionsOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, WishlistActionsOwner, CartActionsOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, AuthActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, AccountActionsOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner, SupportActionsOwner {
     companion object { private const val VOICE_SEARCH_REQUEST = 731 }
     private lateinit var b: ActivityMainBinding
     private lateinit var featureContainer: UserFeatureContainer
@@ -1568,124 +1569,35 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
 
     private fun showProfile() {
-        if (featureContainer.currentUserId == null) {
-            profileActions(false)
-            return
-        }
-        lifecycleScope.launch {
-            runCatching {
-                featureContainer.getCustomerProfile()?.let { userData = it.toLegacyJson() }
+        val loggedIn = !featureContainer.currentUserId.isNullOrBlank()
+        if (loggedIn) {
+            lifecycleScope.launch {
+                runCatching { featureContainer.getCustomerProfile()?.let { userData = it.toLegacyJson() } }
+                showFeaturePage("প্রোফাইল", AccountFragment.newInstance(true), "profile") { showHomeTab() }
             }
-            profileActions(true)
+        } else {
+            showFeaturePage("প্রোফাইল", AccountFragment.newInstance(false), "profile") { showHomeTab() }
         }
     }
 
-    private fun profileActions(loggedIn: Boolean) {
-        profileDialog?.dismiss()
-        val density = resources.displayMetrics.density
-        fun dp(value: Int) = (value * density).toInt()
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(12), dp(18), dp(16))
+
+    override fun openAccountAuth() = showAuth()
+    override fun openAccountOrders() = showOrders()
+    override fun openAccountTracking() = trackByPhone()
+    override fun openAccountNotifications() = showFeaturePage("নোটিফিকেশন", NotificationsFragment(), "profile") { showProfile() }
+    override fun openAccountChat() = openChat()
+    override fun openAccountPolicy(key: String, title: String) = showPolicy(key, title)
+    override fun openAccountHelpline() = callHelpline()
+    override fun openAccountExternal(url: String) = openExternal(url)
+    override fun accountSignOut() {
+        lifecycleScope.launch {
+            runCatching {
+                featureContainer.signOut()
+                userData = JSONObject()
+                toast("লগআউট হয়েছে")
+                showProfile()
+            }.onFailure { toast(it.message ?: "লগআউট ব্যর্থ") }
         }
-        val identity = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(18))
-            background = getDrawable(R.drawable.bg_card)
-        }
-        val displayName = if (loggedIn) userData.optString("name").ifBlank { featureContainer.currentEmail ?: "আমার অ্যাকাউন্ট" } else "স্বাগতম"
-        identity.addView(TextView(this).apply {
-            text = if (loggedIn) "আপনার অ্যাকাউন্ট" else "MM BAZAAR অ্যাকাউন্ট"
-            textSize = 12f
-            setTextColor(getColor(R.color.text_secondary))
-        })
-        identity.addView(TextView(this).apply {
-            text = displayName
-            textSize = 20f
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(getColor(R.color.text_main))
-            setPadding(0, dp(4), 0, dp(3))
-        })
-        identity.addView(TextView(this).apply {
-            text = if (loggedIn) listOfNotNull(featureContainer.currentEmail, userData.optString("phone").takeIf { it.isNotBlank() }).joinToString("  •  ") else "লগইন করে অর্ডার ও প্রোফাইল পরিচালনা করুন"
-            textSize = 12f
-            setTextColor(getColor(R.color.text_secondary))
-        })
-        if (loggedIn) {
-            identity.addView(TextView(this).apply {
-                text = "★  Loyalty Points: ${userData.optInt("loyalty_points")}"
-                textSize = 13f
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                setTextColor(getColor(R.color.gold_dark))
-                setPadding(0, dp(12), 0, 0)
-            })
-        }
-        content.addView(identity)
-        fun section(title: String) {
-            content.addView(TextView(this).apply {
-                text = title
-                textSize = 12f
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                setTextColor(getColor(R.color.text_secondary))
-                setPadding(dp(2), dp(18), 0, dp(7))
-            })
-        }
-        fun action(title: String, onClick: () -> Unit, destructive: Boolean = false) {
-            val button = Button(this).apply {
-                text = title
-                gravity = Gravity.CENTER_VERTICAL
-                styleActionButton(this, false)
-                setTextColor(getColor(if (destructive) R.color.danger else R.color.text_main))
-                contentDescription = title
-                val icon = actionIconFor(title)
-                if (icon != 0) {
-                    val drawable = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, icon)?.mutate()
-                    drawable?.setBounds(0, 0, dp(20), dp(20))
-                    setCompoundDrawables(drawable, null, null, null)
-                    compoundDrawablePadding = dp(12)
-                }
-                setOnClickListener { onClick() }
-            }
-            content.addView(button, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(8) })
-        }
-        section(if (loggedIn) "অ্যাকাউন্ট" else "শুরু করুন")
-        if (loggedIn) {
-            action("প্রোফাইল ও ঠিকানা", { showFeaturePage("প্রোফাইল ও ঠিকানা", AccountFragment(), "profile") })
-            action("আমার অর্ডার", { showOrders() })
-            action("নোটিফিকেশন", { showFeaturePage("নোটিফিকেশন", NotificationsFragment(), "profile") })
-            action("অর্ডার ট্র্যাক করুন", { trackByPhone() })
-            action("এডমিনের সঙ্গে চ্যাট", { openChat() })
-        } else {
-            action("লগইন / নতুন অ্যাকাউন্ট", { showAuth() })
-            action("আমার অর্ডারসমূহ", { showOrders() })
-            action("অর্ডার ট্র্যাক করুন", { trackByPhone() })
-        }
-        section("সহায়তা ও তথ্য")
-        action("রিটার্ন পলিসি", { showPolicy("policy_return", "রিটার্ন পলিসি") })
-        action("প্রাইভেসি পলিসি", { showPolicy("policy_privacy", "প্রাইভেসি পলিসি") })
-        action("আমাদের সম্পর্কে", { showPolicy("policy_about", "আমাদের সম্পর্কে") })
-        action("হটলাইন কল", { callHelpline() })
-        section("আমাদের সঙ্গে যুক্ত থাকুন")
-        action("Facebook পেজ", { openExternal("https://www.facebook.com/profile.php?id=61596001466743") })
-        action("YouTube চ্যানেল", { openExternal("https://www.youtube.com/@mm-bazaar") })
-        action("TikTok", { openExternal("https://www.tiktok.com/@mmbazaar2026") })
-        action("Google Business Profile", { openExternal("https://share.google/5HJY8f60n2tOjSrXX") })
-        if (loggedIn) {
-            section("সেশন")
-            action("লগআউট", {
-                lifecycleScope.launch {
-                    runCatching {
-                        featureContainer.signOut()
-                        userData = JSONObject()
-                        toast("লগআউট হয়েছে")
-                        profileDialog?.dismiss()
-                        profileActions(false)
-                    }.onFailure { toast(it.message ?: "লগআউট ব্যর্থ") }
-                }
-            }, true)
-        }
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(content) }
-        createMainPage("প্রোফাইল", scroll, "profile")
     }
 
     private fun openExternal(url:String){ runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }.onFailure { toast("লিংক খোলা যায়নি") } }
