@@ -107,8 +107,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private val banners = mutableListOf<JSONObject>()
     private var generatedBannerView: View? = null
     private val homeAds = mutableListOf<JSONObject>()
-    private data class CartLine(val product: JSONObject, var qty: Int, val size: String, val color: String)
-    private val cart = linkedMapOf<String, CartLine>()
+    private var activeCheckoutItems: List<CartItem> = emptyList()
     private val wishlist = linkedSetOf<String>()
     private var settings = JSONObject()
     private var toggles = JSONObject()
@@ -166,23 +165,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     override fun catalogViewModelFactory() = featureContainer.catalogViewModelFactory()
     override fun productDetailsViewModelFactory() = featureContainer.productDetailsViewModelFactory()
     override fun cartViewModelFactory() = featureContainer.cartViewModelFactory()
-    override fun onCartStateChanged(items: List<CartItem>) {
-        cart.clear()
-        items.forEach { item ->
-            val product = runCatching { JSONObject(item.product.dataSnapshot) }.getOrDefault(JSONObject())
-            val variants = JSONObject().apply {
-                item.product.variantStock.forEach { (key, value) -> put(key, value) }
-            }
-            product.put("id", item.product.id)
-                .put("title", item.product.title)
-                .put("price", item.product.price)
-                .put("image_url", item.product.imageUrl)
-                .put("stock", item.product.stock)
-                .put("variant_stock", variants)
-            cart[cartKey(item.product.id, item.size, item.color)] =
-                CartLine(product, item.quantity, item.size, item.color)
-        }
-    }
+    override fun onCartStateChanged(items: List<CartItem>) = Unit
 
     override fun onCartCheckoutRequested(items: List<CartItem>) = openCheckoutFromFeature(items)
     override fun wishlistViewModelFactory() = featureContainer.wishlistViewModelFactory()
@@ -307,7 +290,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                         guestOrderTokens.remove(removed)
                     }
                 }
-                cart.clear()
+                activeCheckoutItems = emptyList()
                 lifecycleScope.launch { runCatching { featureContainer.clearCartItems() } }
                 appliedCoupon = ""
                 discountPreview = 0.0
@@ -550,7 +533,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                 .onSuccess(::onCartStateChanged)
         }
     }
-    private fun cartKey(id: String, size: String, color: String) = "$id|$size|$color"
     private fun saveLocal() {
         // Cart persistence belongs exclusively to the Cart feature repository.
         cartSaveJob?.cancel()
@@ -1436,29 +1418,18 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         openCheckoutFeature(items)
     }
 
-    private fun openCheckoutFeature(cartItems: List<CartItem>? = null) {
+    private fun openCheckoutFeature(cartItems: List<CartItem>) {
+        activeCheckoutItems = cartItems
         clearHostedFragments()
         val lines = JSONArray().apply {
-            if (cartItems != null) {
-                cartItems.forEach { item ->
-                    put(JSONObject()
-                        .put("id", item.product.id)
-                        .put("title", item.product.title)
-                        .put("price", item.product.price)
-                        .put("qty", item.quantity)
-                        .put("size", item.size)
-                        .put("color", item.color))
-                }
-            } else {
-                cart.values.forEach { line ->
-                    put(JSONObject()
-                        .put("id", line.product.optString("id"))
-                        .put("title", line.product.optString("title"))
-                        .put("price", line.product.optDouble("price"))
-                        .put("qty", line.qty)
-                        .put("size", line.size)
-                        .put("color", line.color))
-                }
+            cartItems.forEach { item ->
+                put(JSONObject()
+                    .put("id", item.product.id)
+                    .put("title", item.product.title)
+                    .put("price", item.product.price)
+                    .put("qty", item.quantity)
+                    .put("size", item.size)
+                    .put("color", item.color))
             }
         }
         val fragment = CheckoutFragment().apply {
@@ -1492,7 +1463,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         lifecycleScope.launch {
             runCatching { featureContainer.getCartItems() }
                 .onSuccess { items ->
-                    onCartStateChanged(items)
+                    activeCheckoutItems = items
                     val blocked = checkoutBlockReason(items)
                     if (blocked != null) {
                         handleCheckoutBlock(blocked)
@@ -1519,14 +1490,14 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
             return
         }
 
-        val lines = cart.values.map { line ->
+        val lines = activeCheckoutItems.map { item ->
             CheckoutLine(
-                productId = line.product.optString("id"),
-                title = line.product.optString("title"),
-                quantity = line.qty,
-                unitPrice = line.product.optDouble("price"),
-                size = line.size,
-                color = line.color
+                productId = item.product.id,
+                title = item.product.title,
+                quantity = item.quantity,
+                unitPrice = item.product.price,
+                size = item.size,
+                color = item.color
             )
         }
         val quote = CheckoutPricingPolicy.quote(
