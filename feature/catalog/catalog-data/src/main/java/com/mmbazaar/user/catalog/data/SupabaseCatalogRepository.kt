@@ -12,10 +12,7 @@ import org.json.JSONObject
 class SupabaseCatalogRepository(
     private val supabase: Supabase
 ) : CatalogRepository {
-    @Volatile private var cachedProducts: List<CatalogProduct>? = null
-
     override suspend fun getProducts(): List<CatalogProduct> {
-        cachedProducts?.let { return it }
         return withContext(Dispatchers.IO) {
         val categories = supabase.selectAll("categories", "select=id,name,is_active")
         val categoryNames = buildMap {
@@ -36,7 +33,7 @@ class SupabaseCatalogRepository(
                 if (!row.optBoolean("is_active", true)) continue
                 add(row.toCatalogProduct(categoryNames))
             }
-        }.also { cachedProducts = it }
+        }
         }
     }
 
