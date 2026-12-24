@@ -161,13 +161,13 @@ class SupportFragment : Fragment() {
                     replyPreview.visibility = if (state.replyPreview.isBlank()) View.GONE else View.VISIBLE
                     send.isEnabled = !state.sending
                     state.error?.let { toast(it) }
-                    renderMessages(state.messages)
+                    renderMessages(state.messages, state.currentUserId)
                 }
             }
         }
     }
 
-    private fun renderMessages(items: List<SupportMessage>) {
+    private fun renderMessages(items: List<SupportMessage>, currentUserId: String) {
         messages.removeAllViews()
         if (items.isEmpty()) {
             messages.addView(TextView(requireContext()).apply {
@@ -177,12 +177,7 @@ class SupportFragment : Fragment() {
             })
             return
         }
-        val uid = items.lastOrNull()?.let { message ->
-            // Sender ownership is determined by the current session through the activity's auth state.
-            (requireActivity() as? SupportActionsOwner)?.let { owner ->
-                (owner as? SupportSessionOwner)?.supportUserId()
-            }
-        }.orEmpty()
+        val uid = currentUserId
         val byId = items.associateBy { it.id }
         items.forEach { message ->
             val mine = message.senderId == uid
