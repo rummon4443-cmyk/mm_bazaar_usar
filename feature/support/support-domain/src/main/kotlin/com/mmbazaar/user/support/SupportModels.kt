@@ -18,6 +18,7 @@ data class SupportMessage(
 )
 
 interface SupportRepository {
+    fun currentUserId(): String?
     suspend fun getMessages(): List<SupportMessage>
     suspend fun sendMessage(text: String, replyToId: String = "")
     suspend fun sendAttachment(fileName: String, mimeType: String, bytes: ByteArray, messageType: String)
