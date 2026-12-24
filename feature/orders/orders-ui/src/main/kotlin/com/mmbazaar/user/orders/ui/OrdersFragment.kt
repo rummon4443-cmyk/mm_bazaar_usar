@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import java.util.Locale
+import org.json.JSONObject
 
 class OrdersFragment : Fragment() {
     private val viewModel: OrdersViewModel by viewModels {
@@ -42,7 +43,17 @@ class OrdersFragment : Fragment() {
                 }
             }
         }
-        viewModel.refresh()
+        val guestTokens = runCatching {
+            val json = JSONObject(requireArguments().getString(ARG_GUEST_TOKENS, "{}"))
+            buildMap {
+                val keys = json.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    put(key, json.optString(key))
+                }
+            }
+        }.getOrDefault(emptyMap())
+        if (guestTokens.isNotEmpty()) viewModel.refreshGuest(guestTokens) else viewModel.refresh()
     }
 
     private fun render(state: OrdersUiState) {
@@ -96,12 +107,35 @@ class OrdersFragment : Fragment() {
             })
         }
         state.orders.forEach { order ->
-            content.addView(TextView(requireContext()).also { item ->
+            val card = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(10, 12, 10, 12)
+            }
+            card.addView(TextView(requireContext()).also { item ->
+                val itemSummary = order.items.joinToString(", ") { "${it.title} × ${it.quantity}" }
                 item.text = "#${order.orderNumber}\n${order.status}  •  ৳" +
-                    String.format(Locale.US, "%,.0f", order.total) + "\n" + order.createdAt
-                item.setPadding(10, 14, 10, 14)
+                    String.format(Locale.US, "%,.0f", order.total) + "\n" + order.createdAt +
+                    if (itemSummary.isBlank()) "" else "\nআইটেম: $itemSummary"
                 item.setOnClickListener { viewModel.loadDetails(order.id) }
             })
+            order.trackingId?.takeIf { it.isNotBlank() }?.let { tracking ->
+                card.addView(TextView(requireContext()).also {
+                    it.text = "ট্র্যাকিং: ${order.courierService.orEmpty()} - $tracking"
+                })
+            }
+            if (order.status.equals("pending", true)) {
+                card.addView(Button(requireContext()).also { button ->
+                    button.text = "অর্ডার বাতিল করুন"
+                    button.setOnClickListener {
+                        AlertDialog.Builder(requireContext())
+                            .setMessage("আপনি কি এই অর্ডারটি বাতিল করতে চান?")
+                            .setPositiveButton("হ্যাঁ, বাতিল করুন") { _, _ -> viewModel.cancel(order.id) }
+                            .setNegativeButton("ফিরে যান", null)
+                            .show()
+                    }
+                })
+            }
+            content.addView(card)
         }
     }
 }
