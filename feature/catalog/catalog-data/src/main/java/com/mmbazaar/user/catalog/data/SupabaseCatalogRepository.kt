@@ -28,7 +28,7 @@ class SupabaseCatalogRepository(
         }
         val rows = supabase.selectAll(
             "products",
-            "select=id,title,brand,description,category_id,price,created_at,stock,variant_stock,image_url,is_active&order=created_at.desc,id.asc"
+            "select=id,title,brand,description,category_id,price,old_price,created_at,stock,variant_stock,image_url,image_gallery,sizes,colors,avg_rating,review_count,is_active&order=created_at.desc,id.asc"
         )
         buildList {
             for (index in 0 until rows.length()) {
@@ -61,6 +61,13 @@ class SupabaseCatalogRepository(
             }.getOrNull()
         }
 
+    private fun optStringList(array: JSONArray?): List<String> =
+        if (array == null) emptyList() else buildList {
+            for (index in 0 until array.length()) {
+                array.optString(index).takeIf(String::isNotBlank)?.let(::add)
+            }
+        }
+
     private fun JSONObject.toCatalogProduct(categoryNames: Map<String, String>): CatalogProduct {
         val variantStock = optJSONObject("variant_stock")
         val variants = buildMap {
@@ -87,7 +94,13 @@ class SupabaseCatalogRepository(
             availableStock = stock,
             imageUrl = optString("image_url").ifBlank { optString("imageUrl") },
             stock = baseStock,
-            variantStock = variants
+            variantStock = variants,
+            oldPrice = optDouble("old_price", optDouble("oldPrice")),
+            sizes = optStringList(optJSONArray("sizes")),
+            colors = optStringList(optJSONArray("colors")),
+            imageGallery = optStringList(optJSONArray("image_gallery") ?: optJSONArray("imageGallery")),
+            averageRating = optDouble("avg_rating"),
+            reviewCount = optInt("review_count")
         )
     }
 }
