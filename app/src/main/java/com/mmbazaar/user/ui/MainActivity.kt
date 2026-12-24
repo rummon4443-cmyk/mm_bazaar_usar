@@ -138,7 +138,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private var productServerHasMore = true
     private var productServerLoading = false
     private var lastBackPressedAt = 0L
-    private var profileDialog: AlertDialog? = null
     private var activeMainTab = "home"
     private var activePageBack: (() -> Unit)? = null
     private var initialDeepLinkHandled = false
@@ -148,8 +147,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private var currentZone = "in"
     private var selectedPayment = "cod"
     private var activeChatView: View? = null
-    private var activeReviewView: TextView? = null
-    private var activeReviewProductId: String? = null
     private val chatNotificationChannelId = "mmb_customer_chat"
     private val refreshHandler = Handler(Looper.getMainLooper())
     private val searchHandler = Handler(Looper.getMainLooper())
@@ -826,11 +823,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
                         refreshChatBadge()
                         if (activeChatView == null && table == "chat_messages") notifyLatestIncomingChatMessage()
                     }
-                    "reviews" -> {
-                        val productId = activeReviewProductId
-                        val view = activeReviewView
-                        if (productId != null && view != null) loadProductReviews(productId, view)
-                    }
                     else -> refreshChatBadge()
                 }
             }
@@ -850,19 +842,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         }
     }
 
-    private fun loadProductReviews(productId: String, target: TextView) {
-        lifecycleScope.launch {
-            runCatching {
-                val reviews = featureContainer.getProductReviews(productId)
-                target.text = if (reviews.isEmpty()) "এখনো কোনো রিভিউ নেই — প্রথম রিভিউটি আপনিই দিন!" else
-                    reviews.joinToString("\n\n") { review ->
-                        val stars = "★".repeat(review.rating.coerceIn(0, 5))
-                        val reply = review.reply.takeIf { it.isNotBlank() }?.let { "\n🛍️ দোকানের উত্তর: $it" }.orEmpty()
-                        "${review.userName.ifBlank { "গ্রাহক" }}  $stars\n${review.text}$reply"
-                    }
-            }.onFailure { target.text = "রিভিউ লোড করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।" }
-        }
-    }
     private fun renderRecentlyViewed() {
         val target = b.recentContainer; target.removeAllViews()
         val ids = runCatching { val a = JSONArray(prefs.getString("recent_products", "[]")); (0 until a.length()).map { a.optString(it) } }.getOrDefault(emptyList())
@@ -1641,8 +1620,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
             lifecycleScope.launch{runCatching{
                 featureContainer.submitReview(p.optString("id"), rating.rating.toInt(), comment)
                 toast("রিভিউ জমা হয়েছে");dialog.dismiss()
-                val reviewView = activeReviewView
-                if (reviewView != null && activeReviewProductId == p.optString("id")) loadProductReviews(p.optString("id"), reviewView)
             }.onFailure{toast("রিভিউ হয়নি: ${it.message}")}}
         }}
         dialog.show()
