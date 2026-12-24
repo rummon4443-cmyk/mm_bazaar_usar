@@ -95,7 +95,7 @@ class CatalogProductAdapter(
         holder.actions.addView(actionButton("কার্টে", { onQuickAdd(product) }))
         holder.actions.addView(actionButton("কিনুন", { onBuyNow(product) }))
         if (showWishlist()) {
-            holder.actions.addView(actionButton(if (isWishlisted(product.id)) "♥" else "♡") { onWishlist(product) })
+            holder.actions.addView(actionButton(if (isWishlisted(product.id)) "♥" else "♡") { onWishlist(product); notifyItemChanged(position) })
         }
         holder.root.setOnClickListener { onClick(product) }
         holder.image.setOnClickListener { onClick(product) }
