@@ -37,6 +37,8 @@ import com.mmbazaar.user.R
 import com.mmbazaar.user.catalog.CatalogFilterPolicy
 import com.mmbazaar.user.catalog.CatalogQuery
 import com.mmbazaar.user.catalog.CatalogProduct
+import com.mmbazaar.user.catalog.ui.CatalogActionsOwner
+import com.mmbazaar.user.catalog.ui.CatalogFragment
 import com.mmbazaar.user.account.CustomerProfile
 import com.mmbazaar.user.productdetails.ProductDetails
 import com.mmbazaar.user.di.UserFeatureContainer
@@ -93,7 +95,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /** Fully native Kotlin/XML customer UI. No WebView is used. */
-class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, ProductDetailsActionsOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, WishlistActionsOwner, CartActionsOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, AuthActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner, SupportActionsOwner {
+class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, CatalogActionsOwner, ProductDetailsViewModelFactoryOwner, ProductDetailsActionsOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, WishlistActionsOwner, CartActionsOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, AuthActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner, SupportActionsOwner {
     companion object { private const val VOICE_SEARCH_REQUEST = 731 }
     private lateinit var b: ActivityMainBinding
     private lateinit var featureContainer: UserFeatureContainer
@@ -1355,322 +1357,62 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private fun filterCategory(id:String,name:String) { categoryFilter=id; b.tvProductHeading.text=if(id=="all") "সকল পণ্য" else name; applyFilter() }
 
     private fun showCategoryPage() {
-        fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
-        val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(getColor(R.color.surface_sub))
-        }
-
-        val toolbar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            setBackgroundColor(getColor(R.color.surface))
-        }
-        val back = TextView(this).apply {
-            text = ""
-            gravity = Gravity.CENTER
-            setTextColor(getColor(R.color.text_main))
-            setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_action_back, 0, 0, 0)
-            contentDescription = "পেছনে যান"
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(46))
-        }
-        val titles = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        }
-        titles.addView(TextView(this).apply {
-            text = "ক্যাটালগ"
-            textSize = 20f
-            setTypeface(typeface, 1)
-            setTextColor(getColor(R.color.text_main))
-        })
-        titles.addView(TextView(this).apply {
-            text = "আপনার পছন্দের পণ্য খুঁজে নিন"
-            textSize = 11f
-            setTextColor(getColor(R.color.text_secondary))
-        })
-        toolbar.addView(back)
-        toolbar.addView(titles)
-        toolbar.addView(TextView(this).apply {
-            text = cart.values.sumOf { it.qty }.toString()
-            textSize = 13f
-            setTextColor(getColor(R.color.gold_dark))
-            gravity = Gravity.CENTER
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            setCompoundDrawablesWithIntrinsicBounds(R.drawable.ic_header_cart, 0, 0, 0)
-            compoundDrawablePadding = dp(5)
-            contentDescription = "কার্ট খুলুন"
-            setOnClickListener { showCart() }
-        })
-        page.addView(toolbar, LinearLayout.LayoutParams(-1, -2))
-
-        val search = EditText(this).apply {
-            hint = "পণ্য, ব্র্যান্ড বা ক্যাটাগরি খুঁজুন"
-            isSingleLine = true
-            textSize = 14f
-            setPadding(dp(14), 0, dp(14), 0)
-            setTextColor(getColor(R.color.text_main))
-            background = getDrawable(R.drawable.bg_form_field)
-        }
-        val searchBox = LinearLayout(this).apply {
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            addView(search, LinearLayout.LayoutParams(-1, dp(46)))
-            setBackgroundColor(getColor(R.color.surface))
-        }
-        // Search, category chips and filter controls are one virtualized header.
-        val catalogHeader = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(searchBox, LinearLayout.LayoutParams(-1, -2))
-        }
-        val body = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(8), dp(10), dp(8), dp(4))
-        }
-        var selected = categoryFilter
-        val categoryRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val categoryScroller = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(categoryRow, FrameLayout.LayoutParams(-2, -2))
-        }
-        val count = TextView(this).apply {
-            textSize = 12f
-            setTextColor(getColor(R.color.text_secondary))
-            setPadding(dp(4), dp(8), dp(8), dp(8))
-        }
-        val filter = TextView(this).apply {
-            text = "ফিল্টার ও সাজান"
-            textSize = 12f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(getColor(R.color.gold_dark))
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = getDrawable(R.drawable.bg_form_field)
-        }
-        body.addView(categoryScroller, LinearLayout.LayoutParams(-1, -2))
-        val controls = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            addView(count, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(filter, LinearLayout.LayoutParams(-2, -2))
-        }
-        body.addView(controls, LinearLayout.LayoutParams(-1, -2))
-        catalogHeader.addView(body, LinearLayout.LayoutParams(-1, -2))
-
-        val grid = RecyclerView(this).apply {
-            layoutManager = GridLayoutManager(this@MainActivity, 2).apply {
-                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
-                    override fun getSpanSize(position: Int): Int = if (position == 0) 2 else 1
-                }
-            }
-            setHasFixedSize(false)
-            setItemViewCacheSize(4)
-            itemAnimator = null
-            clipToPadding = false
-            setPadding(0, 0, 0, dp(8))
-            overScrollMode = View.OVER_SCROLL_NEVER
-        }
-        val catalogProductAdapter = ProductAdapter(
-            mutableListOf(),
-            { wishlist.contains(it) },
-            ::showProduct,
-            ::quickAdd,
-            ::toggleWish,
-            { toggles.optBoolean("f_p_brand", true) },
-            { toggles.optBoolean("f_p_oldprice", true) },
-            ::buyNow,
-            { toggles.optBoolean("f_s_wishlist", true) }
-        )
-        grid.adapter = androidx.recyclerview.widget.ConcatAdapter(
-            SingleViewAdapter(catalogHeader),
-            catalogProductAdapter
-        )
-        page.addView(grid, LinearLayout.LayoutParams(-1, 0, 1f))
-
-        var query = ""
-        var rows: List<JSONObject> = emptyList()
-        var catalogDisplayedCount = 0
-        val catalogInitialBatchSize = 40
-        val catalogBatchSize = 100
-        var pendingCatalogFilter: Runnable? = null
-
-        fun appendNextCatalogBatch() {
-            if (catalogDisplayedCount >= rows.size) return
-            val start = catalogDisplayedCount
-            val end = minOf(start + catalogBatchSize, rows.size)
-            if (end <= start) return
-            catalogDisplayedCount = end
-            catalogProductAdapter.append(rows.subList(start, end))
-        }
-
-        grid.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                if (dy <= 0 || catalogDisplayedCount >= rows.size) return
-                val last = (recyclerView.layoutManager as? GridLayoutManager)
-                    ?.findLastVisibleItemPosition() ?: return
-                // Adapter position zero belongs to the full-width header.
-                if (last >= catalogDisplayedCount - 6) {
-                    appendNextCatalogBatch()
-                    if (catalogDisplayedCount >= rows.size && productServerHasMore) {
-                        loadNextProductPage()
-                    }
-                }
-            }
-        })
-
-        fun refresh(preservePosition: Boolean = false, preserveCount: Boolean = false) {
-            val previousCount = catalogDisplayedCount
-            rows = products.filter { p ->
-                val catName = categories.firstOrNull {
-                    it.optString("id") == p.optString("category_id")
-                }?.optString("name").orEmpty()
-                val hay = listOf(
-                    p.optString("title"),
-                    p.optString("brand"),
-                    p.optString("description"),
-                    catName
-                ).joinToString(" ").lowercase(Locale.ROOT)
-                (selected == "all" || p.optString("category_id") == selected) &&
-                    (query.isBlank() || hay.contains(query.lowercase(Locale.ROOT))) &&
-                    p.optDouble("price") >= minPrice &&
-                    p.optDouble("price") <= maxPrice &&
-                    (!onlyInStock || availableStock(p, "", "") > 0)
-            }
-            rows = when (sortMode) {
-                "price_asc" -> rows.sortedBy { it.optDouble("price") }
-                "price_desc" -> rows.sortedByDescending { it.optDouble("price") }
-                else -> rows.sortedByDescending { it.optString("created_at") }
-            }
-            catalogDisplayedCount = minOf(
-                rows.size,
-                if (preserveCount) maxOf(previousCount, catalogInitialBatchSize)
-                else catalogInitialBatchSize
-            )
-            catalogProductAdapter.replace(rows.take(catalogDisplayedCount))
-            count.text = rows.size.toString() + " টি পণ্য পাওয়া গেছে"
-            if (!preservePosition) grid.scrollToPosition(0)
-            if (query.isNotBlank() && productServerHasMore && !productServerLoading) {
-                loadNextProductPage()
-            }
-        }
-
-        fun renderCategoryChips() {
-            categoryRow.removeAllViews()
-            val choices = listOf(
-                JSONObject().put("id", "all").put("name", "সব পণ্য")
-            ) + categories
-            choices.forEach { cat ->
-                val id = cat.optString("id")
-                val active = selected == id
-                val chip = TextView(this).apply {
-                    text = cat.optString("name")
-                    textSize = 12f
-                    setTypeface(typeface, 1)
-                    setTextColor(getColor(if (active) android.R.color.white else R.color.text_main))
-                    setPadding(dp(15), dp(10), dp(15), dp(10))
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        setColor(getColor(if (active) R.color.gold else R.color.surface))
-                        cornerRadius = dp(22).toFloat()
-                        if (!active) setStroke(dp(1), getColor(R.color.border))
-                    }
-                    setOnClickListener {
-                        selected = id
-                        renderCategoryChips()
-                        refresh()
-                    }
-                }
-                val lp = LinearLayout.LayoutParams(-2, -2)
-                lp.marginEnd = dp(8)
-                categoryRow.addView(chip, lp)
-            }
-        }
-
-        search.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                query = s?.toString().orEmpty()
-                pendingCatalogFilter?.let { searchHandler.removeCallbacks(it) }
-                val task = Runnable { refresh() }
-                pendingCatalogFilter = task
-                searchHandler.postDelayed(task, 180L)
-            }
-            override fun afterTextChanged(s: android.text.Editable?) {}
-        })
-
-        filter.setOnClickListener {
-            val panel = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(20), dp(8), dp(20), 0)
-            }
-            val min = EditText(this).apply {
-                hint = "সর্বনিম্ন দাম (৳)"
-                inputType = InputType.TYPE_CLASS_NUMBER
-                setText(if (minPrice > 0) minPrice.toInt().toString() else "")
-                styleFormField(this)
-            }
-            val max = EditText(this).apply {
-                hint = "সর্বোচ্চ দাম (৳)"
-                inputType = InputType.TYPE_CLASS_NUMBER
-                setText(if (maxPrice < Double.MAX_VALUE) maxPrice.toInt().toString() else "")
-                styleFormField(this)
-            }
-            val stock = CheckBox(this).apply {
-                text = "শুধু স্টকে থাকা পণ্য"
-                isChecked = onlyInStock
-            }
-            val sort = Spinner(this).apply {
-                adapter = spinnerAdapter(listOf("নতুন আগে", "দাম কম থেকে বেশি", "দাম বেশি থেকে কম"))
-                setSelection(when (sortMode) {
-                    "price_asc" -> 1
-                    "price_desc" -> 2
-                    else -> 0
-                })
-                styleSpinner(this)
-            }
-            panel.addView(min)
-            panel.addView(max)
-            panel.addView(stock)
-            panel.addView(label("পণ্য সাজান"))
-            panel.addView(sort)
-            AlertDialog.Builder(this)
-                .setTitle("ফিল্টার ও সাজান")
-                .setView(panel)
-                .setPositiveButton("প্রয়োগ করুন") { _, _ ->
-                    minPrice = min.text.toString().toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
-                    maxPrice = max.text.toString().toDoubleOrNull()?.takeIf { it > 0 } ?: Double.MAX_VALUE
-                    onlyInStock = stock.isChecked
-                    sortMode = when (sort.selectedItemPosition) {
-                        1 -> "price_asc"
-                        2 -> "price_desc"
-                        else -> "newest"
-                    }
-                    refresh()
-                }
-                .setNeutralButton("রিসেট") { _, _ ->
-                    minPrice = 0.0
-                    maxPrice = Double.MAX_VALUE
-                    onlyInStock = false
-                    sortMode = "newest"
-                    refresh()
-                }
-                .setNegativeButton("বন্ধ", null)
-                .show()
-        }
-
-        renderCategoryChips()
-        refresh()
-        catalogDataChanged = { refresh(preservePosition = true, preserveCount = true) }
-        back.setOnClickListener {
-            pendingCatalogFilter?.let { searchHandler.removeCallbacks(it) }
-            catalogDataChanged = null
-            showHomeTab()
-        }
-        showMainScreen(page, "catalog")
-        activePageBack = {
-            pendingCatalogFilter?.let { searchHandler.removeCallbacks(it) }
-            catalogDataChanged = null
-            showHomeTab()
-        }
+        catalogDataChanged = null
+        showFeaturePage(
+            "ক্যাটালগ",
+            CatalogFragment.newInstance(categoryFilter),
+            "catalog"
+        ) { showHomeTab() }
     }
+
+
+    private fun CatalogProduct.toLegacyJson(): JSONObject {
+        val existing = products.firstOrNull { it.optString("id") == id }
+            ?.let { JSONObject(it.toString()) } ?: JSONObject()
+        val variants = JSONObject().apply {
+            variantStock.forEach { (key, value) -> put(key, value) }
+        }
+        return existing
+            .put("id", id)
+            .put("title", title)
+            .put("brand", brand)
+            .put("description", description)
+            .put("category_id", categoryId)
+            .put("price", price)
+            .put("old_price", oldPrice)
+            .put("created_at", createdAt)
+            .put("stock", stock)
+            .put("variant_stock", variants)
+            .put("image_url", imageUrl)
+            .put("image_gallery", JSONArray(imageGallery))
+            .put("sizes", JSONArray(sizes))
+            .put("colors", JSONArray(colors))
+            .put("avg_rating", averageRating)
+            .put("review_count", reviewCount)
+    }
+
+    override fun onCatalogProductSelected(product: CatalogProduct) {
+        showProduct(product.toLegacyJson())
+    }
+
+    override fun onCatalogQuickAdd(product: CatalogProduct) {
+        quickAdd(product.toLegacyJson())
+    }
+
+    override fun onCatalogBuyNow(product: CatalogProduct) {
+        buyNow(product.toLegacyJson())
+    }
+
+    override fun onCatalogWishlistToggle(product: CatalogProduct) {
+        toggleWish(product.toLegacyJson())
+    }
+
+    override fun isCatalogWishlistEnabled(): Boolean = toggles.optBoolean("f_s_wishlist", true)
+    override fun isCatalogBrandVisible(): Boolean = toggles.optBoolean("f_p_brand", true)
+    override fun isCatalogOldPriceVisible(): Boolean = toggles.optBoolean("f_p_oldprice", true)
+    override fun isCatalogWishlistVisible(): Boolean = toggles.optBoolean("f_s_wishlist", true)
+    override fun isCatalogProductWishlisted(productId: String): Boolean = wishlist.contains(productId)
+
     private fun hasVariantStock(p:JSONObject)=p.optJSONObject("variant_stock")!=null
     private fun availableStock(p:JSONObject,size:String,color:String):Int {
         val total=p.optInt("stock",0).coerceAtLeast(0)
