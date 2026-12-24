@@ -13,6 +13,7 @@ import com.mmbazaar.user.auth.SignUpUseCase
 import com.mmbazaar.user.auth.data.SupabaseAuthRepository
 import com.mmbazaar.user.auth.ui.AuthViewModel
 import com.mmbazaar.user.cart.AddCartItemUseCase
+import com.mmbazaar.user.cart.ReplaceCartItemsUseCase
 import com.mmbazaar.user.cart.GetCartItemsUseCase
 import com.mmbazaar.user.cart.RemoveCartItemUseCase
 import com.mmbazaar.user.cart.UpdateCartQuantityUseCase
@@ -70,6 +71,8 @@ class UserFeatureContainer(context: Context) {
     val currentUserId: String? get() = supabase.userId
     val currentEmail: String? get() = supabase.email
     suspend fun signOut() = SignOutUseCase(authRepository)()
+    suspend fun getCartItems() = GetCartItemsUseCase(cartRepository)()
+    suspend fun saveCartItems(items: List<com.mmbazaar.user.cart.CartItem>) = ReplaceCartItemsUseCase(cartRepository)(items)
 
     fun createStoreRealtime(onChange: (String) -> Unit): StoreRealtime = StoreRealtime(supabase, onChange)
 
