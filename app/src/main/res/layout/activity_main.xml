@@ -10,7 +10,7 @@
     <!-- Premium rounded brand header -->
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="84dp"
+        android:layout_height="80dp"
         android:background="@drawable/bg_app_header"
         android:clipToOutline="true"
         android:elevation="9dp">
@@ -24,8 +24,8 @@
             android:paddingEnd="2dp">
 
             <FrameLayout
-                android:layout_width="58dp"
-                android:layout_height="58dp"
+                android:layout_width="54dp"
+                android:layout_height="54dp"
                 android:layout_marginEnd="8dp"
                 android:background="@drawable/bg_brand_logo"
                 android:padding="3dp">
@@ -53,8 +53,8 @@
                     android:text="MM BAZAAR"
                     android:textColor="#FFFFFF"
                     android:textStyle="bold"
-                    android:letterSpacing="0.055"
-                    android:textSize="18sp"
+                    android:letterSpacing="0.025"
+                    android:textSize="16sp"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:ellipsize="end" />
@@ -75,8 +75,8 @@
 
             <TextView
                 android:id="@+id/tvHeaderChat"
-                android:layout_width="40dp"
-                android:layout_height="42dp"
+                android:layout_width="35dp"
+                android:layout_height="40dp"
                 android:layout_marginStart="2dp"
                 android:layout_gravity="center_vertical"
                 android:gravity="center"
@@ -92,8 +92,8 @@
 
             <TextView
                 android:id="@+id/tvHeaderWhatsApp"
-                android:layout_width="38dp"
-                android:layout_height="42dp"
+                android:layout_width="34dp"
+                android:layout_height="40dp"
                 android:layout_marginStart="4dp"
                 android:layout_gravity="center_vertical"
                 android:gravity="center"
@@ -110,8 +110,8 @@
 
             <TextView
                 android:id="@+id/tvTheme"
-                android:layout_width="36dp"
-                android:layout_height="42dp"
+                android:layout_width="32dp"
+                android:layout_height="40dp"
                 android:layout_marginStart="4dp"
                 android:layout_gravity="center_vertical"
                 android:gravity="center"
@@ -470,7 +470,7 @@
     <!-- Premium floating bottom navigation dock -->
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="52dp"
         android:layout_marginStart="12dp"
         android:layout_marginEnd="12dp"
         android:layout_marginBottom="3dp"
@@ -535,7 +535,7 @@
             <TextView
                 android:id="@+id/navHome"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
+                android:layout_height="42dp"
                 android:layout_weight="1"
                 android:gravity="center"
                 android:includeFontPadding="false"
