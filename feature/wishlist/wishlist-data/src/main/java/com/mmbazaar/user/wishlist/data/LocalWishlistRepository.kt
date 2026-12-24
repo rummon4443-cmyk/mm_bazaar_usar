@@ -26,6 +26,10 @@ class LocalWishlistRepository(context: Context) : WishlistRepository {
         save(getProductIds() - productId)
     }
 
+    override suspend fun replaceProductIds(productIds: Set<String>) {
+        save(productIds)
+    }
+
     private fun save(ids: Set<String>) {
         preferences.putString(WISHLIST_KEY, JSONArray(ids.toList()).toString())
     }
