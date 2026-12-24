@@ -63,8 +63,8 @@ class SupabaseCheckoutRepository(
             val userRows = supabase.select("users", "select=is_blocked&id=eq.$userId")
             userRows.length() > 0 && userRows.getJSONObject(0).optBoolean("is_blocked", false)
         }
-        val quote = quote(request.lines, request.address, request.couponCode)
-        CheckoutSubmissionPolicy.validate(
+        val minimumOrder = config.optDouble("min_order", 0.0)
+        CheckoutSubmissionPolicy.validateEligibility(
             CheckoutSubmissionRules(
                 maintenanceMode = config.optBoolean("maintenance", false),
                 isAuthenticated = !userId.isNullOrBlank(),
@@ -78,10 +78,12 @@ class SupabaseCheckoutRepository(
                 nagadNumberConfigured = config.optString("nagad").isNotBlank(),
                 transactionIdRequired = toggles.optBoolean("f_s_trx_required", true),
                 transactionId = request.transactionId,
-                payableTotal = quote.payableTotal,
-                minimumOrder = config.optDouble("min_order", 0.0)
+                payableTotal = 0.0,
+                minimumOrder = 0.0
             )
         )
+        val quote = quote(request.lines, request.address, request.couponCode)
+        CheckoutSubmissionPolicy.validateMinimumOrder(quote.payableTotal, minimumOrder)
 
         val items = JSONArray().apply {
             request.lines.forEach { line ->
