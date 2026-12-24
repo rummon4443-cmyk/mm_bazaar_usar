@@ -1,6 +1,8 @@
 package com.mmbazaar.user.productdetails.ui
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -64,6 +66,16 @@ class ProductDetailsFragment : Fragment() {
             ?: run { content.addView(TextView(requireContext()).apply { text = "পণ্য ID পাওয়া যায়নি" }) }
     }
 
+
+    private fun shareProduct(product: ProductDetails) {
+        val text = "${product.title}\nমূল্য: ৳${String.format(Locale.US, "%,.0f", product.price)}\n" +
+            "${product.description}\nhttps://mm-bazaar.web.app/?p=${Uri.encode(product.id)}"
+        startActivity(Intent.createChooser(
+            Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
+            "পণ্য শেয়ার করুন"
+        ))
+    }
+
     private fun renderProduct(product: ProductDetails) {
         val context = requireContext()
         val actions = requireActivity() as? ProductDetailsActionsOwner
@@ -77,7 +89,7 @@ class ProductDetailsFragment : Fragment() {
             contentDescription = "পণ্যের ছবি"
             setBackgroundColor(0xFFF2F2F2.toInt())
             load(selectedImage)
-            setOnClickListener { if (selectedImage.isNotBlank()) actions?.zoomProductImage(selectedImage, gallery) }
+            setOnClickListener { if (selectedImage.isNotBlank()) ProductImageZoomDialog.show(requireContext(), selectedImage, gallery) }
         }
         content.addView(image)
         if (gallery.size > 1) {
@@ -162,7 +174,7 @@ class ProductDetailsFragment : Fragment() {
         })
         content.addView(Button(context).apply {
             text = "পণ্য শেয়ার করুন"
-            setOnClickListener { actions?.shareProduct(product) }
+            setOnClickListener { shareProduct(product) }
         })
         content.addView(Button(context).apply {
             text = "রিভিউ দেখুন (${product.reviewCount})"
