@@ -5,38 +5,38 @@
     android:viewportWidth="360"
     android:viewportHeight="84">
 
-    <!-- Opaque midnight body with genuinely curved lower corners. -->
+    <!-- Deep emerald base, coordinated with the app's primary green. -->
     <path
-        android:fillColor="#07162B"
+        android:fillColor="#063B2E"
         android:pathData="M0,0 H360 V64 Q360,84 340,84 H20 Q0,84 0,64 Z" />
 
-    <!-- Raised upper crest: asymmetric deep royal-blue wave. -->
+    <!-- Upper crest in the main brand green family. -->
     <path
-        android:fillColor="#123967"
+        android:fillColor="#075B45"
         android:pathData="M0,0 H360 V31 C329,45 304,48 274,35 C240,20 214,27 183,46 C150,67 119,64 88,47 C55,29 27,34 0,49 Z" />
 
-    <!-- Main sculpted wave with a much deeper trough and crest. -->
+    <!-- Main emerald wave. -->
     <path
-        android:fillColor="#1B4F80"
+        android:fillColor="#087F5B"
         android:pathData="M0,39 C31,24 62,27 91,46 C122,67 151,78 185,60 C219,42 246,24 279,36 C311,48 336,45 360,28 V64 Q360,84 340,84 H20 Q0,84 0,64 Z" />
 
-    <!-- Mid-tone ribbon creates a visible raised fold. -->
+    <!-- Soft green ribbon adds depth without fighting the brand color. -->
     <path
-        android:fillColor="#286493"
+        android:fillColor="#14966D"
         android:pathData="M0,54 C34,38 66,42 98,60 C130,79 159,83 193,68 C226,53 254,39 286,49 C316,59 340,57 360,43 V64 Q360,84 340,84 H20 Q0,84 0,64 Z" />
 
-    <!-- Dark recessed fold: gives the wave a carved 3D edge. -->
+    <!-- Recessed dark-green fold. -->
     <path
-        android:fillColor="#0B294B"
+        android:fillColor="#064333"
         android:pathData="M0,67 C37,53 69,55 103,69 C136,83 164,85 197,73 C231,61 260,51 293,60 C322,68 344,66 360,58 V64 Q360,84 340,84 H20 Q0,84 0,64 Z" />
 
-    <!-- Soft blue top-edge reflection. -->
+    <!-- Subtle mint reflection. -->
     <path
-        android:fillColor="#9CC8E4"
-        android:fillAlpha="0.42"
+        android:fillColor="#B7E4D0"
+        android:fillAlpha="0.30"
         android:pathData="M0,38 C31,23 62,26 91,45 C122,66 151,76 185,58 C219,40 246,22 279,34 C311,46 336,43 360,26 L360,31 C336,48 311,51 279,39 C246,27 219,45 185,63 C151,81 122,70 91,49 C62,30 31,27 0,43 Z" />
 
-    <!-- Champagne gold pinstripe highlights the leading wave. -->
+    <!-- Champagne-gold accent ties the header to the home navigation button. -->
     <path
         android:fillColor="#00000000"
         android:strokeColor="#E7CE91"
@@ -44,19 +44,19 @@
         android:strokeWidth="1.25"
         android:pathData="M0,38 C31,23 62,26 91,45 C122,66 151,76 185,58 C219,40 246,22 279,34 C311,46 336,43 360,26" />
 
-    <!-- Fine lower reflection reinforces the layered depth. -->
+    <!-- Fine lower mint reflection. -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#6FA6CD"
-        android:strokeAlpha="0.45"
+        android:strokeColor="#8BCDB0"
+        android:strokeAlpha="0.42"
         android:strokeWidth="0.9"
         android:pathData="M0,68 C37,54 69,56 103,70 C136,84 164,86 197,74 C231,62 260,52 293,61 C322,69 344,67 360,59" />
 
-    <!-- Subtle upper-right orbital glint. -->
+    <!-- Restrained upper-right glint. -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#B8D9ED"
-        android:strokeAlpha="0.34"
+        android:strokeColor="#D5F0E3"
+        android:strokeAlpha="0.28"
         android:strokeWidth="0.8"
         android:pathData="M245,7 C281,20 321,18 360,3" />
 </vector>
