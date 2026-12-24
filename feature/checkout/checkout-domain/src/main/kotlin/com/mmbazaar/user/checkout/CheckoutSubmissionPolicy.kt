@@ -20,6 +20,11 @@ data class CheckoutSubmissionRules(
 /** Pure submission rules. The data adapter supplies remote settings and account status. */
 object CheckoutSubmissionPolicy {
     fun validate(rules: CheckoutSubmissionRules) {
+        validateEligibility(rules)
+        validateMinimumOrder(rules.payableTotal, rules.minimumOrder)
+    }
+
+    fun validateEligibility(rules: CheckoutSubmissionRules) {
         check(!rules.maintenanceMode) { "দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে" }
         if (!rules.isAuthenticated) {
             check(rules.guestCheckoutEnabled) { "অর্ডার করতে আগে লগইন করুন" }
@@ -38,11 +43,14 @@ object CheckoutSubmissionPolicy {
         if (rules.paymentCode != "cod" && rules.transactionIdRequired) {
             check(rules.transactionId.isNotBlank()) { "TrxID দিন" }
         }
-        require(rules.payableTotal.isFinite() && rules.minimumOrder.isFinite()) {
+    }
+
+    fun validateMinimumOrder(payableTotal: Double, minimumOrder: Double) {
+        require(payableTotal.isFinite() && minimumOrder.isFinite()) {
             "অর্ডারের মোট মূল্য সঠিক নয়"
         }
-        check(rules.payableTotal >= rules.minimumOrder) {
-            "ন্যূনতম অর্ডার ৳${rules.minimumOrder.toLong()}"
+        check(payableTotal >= minimumOrder) {
+            "ন্যূনতম অর্ডার ৳${minimumOrder.toLong()}"
         }
     }
 }
