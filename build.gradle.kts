@@ -49,8 +49,18 @@ tasks.register("verifyFeatureIsolation") {
                             if (group != targetGroup) {
                                 violations += "${source.path} -> ${target.path} (cross-feature Gradle dependency)"
                             }
-                            if ((layer == "domain" || layer == "ui") && target.name.endsWith("-data")) {
-                                violations += "${source.path} -> ${target.path} (domain/UI cannot depend on data)"
+                            if (layer == "domain" && (target.name.endsWith("-data") || target.name.endsWith("-ui"))) {
+                                violations += "${source.path} -> ${target.path} (domain can depend only on shared core contracts)"
+                            }
+                            if (layer == "data" && target.name.endsWith("-ui")) {
+                                violations += "${source.path} -> ${target.path} (data cannot depend on UI)"
+                            }
+                            if (layer == "ui" && target.name.endsWith("-data")) {
+                                violations += "${source.path} -> ${target.path} (UI cannot depend on data)"
+                            }
+                            if ((layer == "domain" || layer == "ui") &&
+                                target.path in setOf(":core:core-network", ":core:core-datastore")) {
+                                violations += "${source.path} -> ${target.path} (domain/UI cannot depend on infrastructure)"
                             }
                         }
                     }
