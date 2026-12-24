@@ -39,7 +39,6 @@ import com.mmbazaar.user.catalog.CatalogQuery
 import com.mmbazaar.user.catalog.CatalogProduct
 import com.mmbazaar.user.account.CustomerProfile
 import com.mmbazaar.user.productdetails.ProductDetails
-import com.mmbazaar.user.core.network.Supabase
 import com.mmbazaar.user.di.UserFeatureContainer
 import com.mmbazaar.user.auth.ui.AuthViewModelFactoryOwner
 import com.mmbazaar.user.auth.ui.AuthActionsOwner
@@ -90,7 +89,6 @@ import kotlin.math.roundToInt
 class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, ProductDetailsViewModelFactoryOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, WishlistActionsOwner, CartActionsOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, AuthActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner, SupportActionsOwner {
     companion object { private const val VOICE_SEARCH_REQUEST = 731 }
     private lateinit var b: ActivityMainBinding
-    private lateinit var api: Supabase
     private lateinit var featureContainer: UserFeatureContainer
     private val products = mutableListOf<JSONObject>()
     private val categories = mutableListOf<JSONObject>()
