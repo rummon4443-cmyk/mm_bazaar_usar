@@ -37,6 +37,8 @@ import com.mmbazaar.user.R
 import com.mmbazaar.user.catalog.CatalogFilterPolicy
 import com.mmbazaar.user.catalog.CatalogQuery
 import com.mmbazaar.user.catalog.CatalogProduct
+import com.mmbazaar.user.account.CustomerProfile
+import com.mmbazaar.user.productdetails.ProductDetails
 import com.mmbazaar.user.core.network.Supabase
 import com.mmbazaar.user.di.UserFeatureContainer
 import com.mmbazaar.user.auth.ui.AuthViewModelFactoryOwner
@@ -624,6 +626,20 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
             put("trackingId", trackingId ?: "")
         })
 
+    private fun CustomerProfile.toLegacyJson() = JSONObject()
+        .put("id", id).put("name", name).put("phone", phone).put("email", email)
+        .put("address", address).put("loyalty_points", loyaltyPoints).put("is_blocked", isBlocked)
+
+    private fun ProductDetails.toLegacyJson() = JSONObject()
+        .put("id", id).put("title", title).put("price", price).put("old_price", oldPrice)
+        .put("brand", brand).put("description", description).put("category_id", categoryId)
+        .put("category_review_status", categoryReviewStatus).put("stock", stock)
+        .put("image_url", imageUrl).put("image_gallery", JSONArray(gallery))
+        .put("sizes", JSONArray(sizes)).put("colors", JSONArray(colors))
+        .put("variant_stock", JSONObject().apply { variantStock.forEach { (key, value) -> put(key, value) } })
+        .put("is_flash_sale", isFlashSale).put("flash_ends_at", flashEndsAt)
+        .put("avg_rating", averageRating).put("review_count", reviewCount)
+        .put("is_active", isActive).put("created_at", createdAt)
     private fun loadStore() {
         if (storeLoadInProgress) { storeReloadPending = true; return }
         storeLoadInProgress = true
@@ -767,8 +783,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private fun refreshUserData() {
         lifecycleScope.launch {
             runCatching {
-                val u = api.select("users", "select=*&id=eq.${api.userId}")
-                if (u.length() > 0) userData = u.getJSONObject(0)
+                featureContainer.getCustomerProfile()?.let { userData = it.toLegacyJson() }
                 if (userData.optBoolean("is_blocked", false)) {
                     api.signOut()
                     userData = JSONObject()
@@ -782,18 +797,16 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     private fun loadProductReviews(productId: String, target: TextView) {
         lifecycleScope.launch {
             runCatching {
-                val rows = api.select("reviews", "select=*&product_id=eq.${Uri.encode(productId)}&order=created_at.desc&limit=10")
-                target.text = if (rows.length() == 0) "এখনো কোনো রিভিউ নেই — প্রথম রিভিউটি আপনিই দিন!" else
-                    (0 until rows.length()).joinToString("\n\n") { index ->
-                        val review = rows.getJSONObject(index)
-                        val stars = "★".repeat(review.optInt("rating").coerceIn(0, 5))
-                        val reply = review.optString("reply").takeIf { it.isNotBlank() }?.let { "\n🛍️ দোকানের উত্তর: $it" }.orEmpty()
-                        "${review.optString("user_name").ifBlank { "গ্রাহক" }}  $stars\n${review.optString("text")}$reply"
+                val reviews = featureContainer.getProductReviews(productId)
+                target.text = if (reviews.isEmpty()) "এখনো কোনো রিভিউ নেই — প্রথম রিভিউটি আপনিই দিন!" else
+                    reviews.joinToString("\n\n") { review ->
+                        val stars = "★".repeat(review.rating.coerceIn(0, 5))
+                        val reply = review.reply.takeIf { it.isNotBlank() }?.let { "\n🛍️ দোকানের উত্তর: $it" }.orEmpty()
+                        "${review.userName.ifBlank { "গ্রাহক" }}  $stars\n${review.text}$reply"
                     }
             }.onFailure { target.text = "রিভিউ লোড করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।" }
         }
     }
-
     private fun renderRecentlyViewed() {
         val target = b.recentContainer; target.removeAllViews()
         val ids = runCatching { val a = JSONArray(prefs.getString("recent_products", "[]")); (0 until a.length()).map { a.optString(it) } }.getOrDefault(emptyList())
@@ -957,8 +970,16 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         when(page){"home"->{categoryFilter="all";applyFilter()};"category","products"->showCategoryPage();"cart"->showCart();"wishlist"->showWishlist();"profile"->showProfile();"product"->if(!pid.isNullOrBlank())openProductById(pid)}
         if(!pid.isNullOrBlank() && page!="product") openProductById(pid)
     }
-    private fun openProductById(id:String) { val p=products.firstOrNull{it.optString("id")==id}; if(p!=null) showProduct(p) else lifecycleScope.launch { runCatching { val a=api.select("products","select=id,title,price,old_price,brand,description,category_id,stock,image_url,image_gallery,sizes,colors,variant_stock,is_flash_sale,flash_ends_at,avg_rating,review_count,is_active,created_at&id=eq.${Uri.encode(id)}&limit=1"); if(a.length()>0) showProduct(a.getJSONObject(0)) else toast("পণ্যটি খুঁজে পাওয়া যায়নি") }.onFailure{toast("পণ্য লোড হয়নি: ${it.message}")} } }
-
+    private fun openProductById(id: String) {
+        val cached = products.firstOrNull { it.optString("id") == id }
+        if (cached != null) { showProduct(cached); return }
+        lifecycleScope.launch {
+            runCatching {
+                val product = featureContainer.getProductDetails(id)
+                if (product != null) showProduct(product.toLegacyJson()) else toast("পণ্যটি খুঁজে পাওয়া যায়নি")
+            }.onFailure { toast("পণ্য লোড হয়নি: ${it.message}") }
+        }
+    }
     private fun showCurrentBanner() {
         val item = banners.getOrNull(bannerIndex) ?: return
         val imageValue = item.optString("image_url").trim()
@@ -2058,8 +2079,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         }
         lifecycleScope.launch {
             runCatching {
-                val rows = api.select("users", "select=*&id=eq.${api.userId}")
-                if (rows.length() > 0) userData = rows.getJSONObject(0)
+                featureContainer.getCustomerProfile()?.let { userData = it.toLegacyJson() }
             }
             profileActions(true)
         }
