@@ -20,5 +20,5 @@ class SupabaseAccountRepository(private val api:Supabase):AccountRepository {
   if(profile.address.isBlank()) return emptyList()
   return listOf(SavedAddress("profile-address","ডিফল্ট ঠিকানা",profile.name,profile.phone,profile.address,true))
  }
- private fun JSONObject.toProfile(id:String)=CustomerProfile(id,optString("name"),optString("phone"),optString("email",api.email.orEmpty()),optString("address"),optInt("loyalty_points"))
+ private fun JSONObject.toProfile(id:String)=CustomerProfile(id,optString("name"),optString("phone"),optString("email",api.email.orEmpty()),optString("address"),optInt("loyalty_points"),optBoolean("is_blocked"))
 }
