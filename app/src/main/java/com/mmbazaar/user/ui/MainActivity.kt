@@ -96,7 +96,6 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.roundToInt
 
 /** Fully native Kotlin/XML customer UI. No WebView is used. */
 class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogViewModelFactoryOwner, CatalogActionsOwner, ProductDetailsViewModelFactoryOwner, ProductDetailsActionsOwner, CartViewModelFactoryOwner, WishlistViewModelFactoryOwner, WishlistActionsOwner, CartActionsOwner, OrdersViewModelFactoryOwner, CheckoutViewModelFactoryOwner, CheckoutActionsOwner, AuthActionsOwner, HomeViewModelFactoryOwner, AccountViewModelFactoryOwner, AccountActionsOwner, ReviewsViewModelFactoryOwner, NotificationsViewModelFactoryOwner, SupportViewModelFactoryOwner, SupportActionsOwner {
@@ -1403,33 +1402,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
 
     private fun dpForMainPage(value: Int) = (value * resources.displayMetrics.density).toInt()
-
-    private fun subtotal()=cart.values.sumOf{it.product.optDouble("price")*it.qty}
-    private fun couponDiscount(code:String, sub:Double, c:JSONObject):Double { var d=if(c.optString("type")=="percent") (sub*c.optDouble("value")/100.0).roundToInt().toDouble() else c.optDouble("value"); if(c.has("max_discount")&&!c.isNull("max_discount")) d=minOf(d,c.optDouble("max_discount")); return d.coerceIn(0.0,sub) }
-    private fun totals(): Triple<Double, Double, Double> {
-        val lines = cart.values.map { line ->
-            CheckoutLine(
-                productId = line.product.optString("id"),
-                title = line.product.optString("title"),
-                quantity = line.qty,
-                unitPrice = line.product.optDouble("price"),
-                size = line.size,
-                color = line.color
-            )
-        }
-        val quote = CheckoutPricingPolicy.quote(
-            lines = lines,
-            deliveryZone = currentZone,
-            discount = if (appliedCoupon.isBlank()) 0.0 else discountPreview,
-            config = CheckoutPricingConfig(
-                deliveryInside = settings.optDouble("del_in", 60.0),
-                deliveryOutside = settings.optDouble("del_out", 120.0),
-                freeDeliveryThreshold = settings.optDouble("free_delivery_threshold", 0.0),
-                taxPercent = settings.optDouble("tax", 0.0)
-            )
-        )
-        return Triple(quote.deliveryFee, quote.tax, quote.payableTotal)
-    }
 
     private fun checkoutBlockReason(items: List<CartItem>): CheckoutBlockReason? =
         CheckoutEligibilityPolicy.evaluate(
