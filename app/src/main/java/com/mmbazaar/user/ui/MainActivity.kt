@@ -75,6 +75,7 @@ import com.mmbazaar.user.account.ui.AccountFragment
 import com.mmbazaar.user.notifications.ui.NotificationsFragment
 import com.mmbazaar.user.orders.OrderSummary
 import com.mmbazaar.user.orders.ui.OrdersFragment
+import com.mmbazaar.user.orders.ui.OrderTrackingFragment
 import com.mmbazaar.user.reviews.ui.ReviewsFragment
 import com.mmbazaar.user.core.network.StoreRealtime
 import com.mmbazaar.user.databinding.ActivityMainBinding
