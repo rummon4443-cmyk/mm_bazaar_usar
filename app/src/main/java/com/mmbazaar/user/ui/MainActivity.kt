@@ -533,8 +533,15 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
             runCatching { featureContainer.getWishlistProductIds() }
                 .onSuccess { ids -> wishlist.clear(); wishlist.addAll(ids) }
         }
-        runCatching { val a = JSONArray(prefs.getString("guest_orders", "[]")); for (i in 0 until a.length()) guestOrderIds.add(a.optString(i)) }
-        runCatching { val o = JSONObject(prefs.getString("guest_order_tokens", "{}")); val k = o.keys(); while (k.hasNext()) { val id = k.next(); guestOrderTokens[id] = o.optString(id) } }
+        lifecycleScope.launch {
+            runCatching { featureContainer.getGuestOrderAccess() }
+                .onSuccess { access ->
+                    guestOrderIds.clear()
+                    guestOrderIds.addAll(access.orderIds)
+                    guestOrderTokens.clear()
+                    guestOrderTokens.putAll(access.accessTokens)
+                }
+        }
         lifecycleScope.launch {
             runCatching { featureContainer.getCartItems() }
                 .onSuccess(::onCartStateChanged)
@@ -542,7 +549,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
     private fun cartKey(id: String, size: String, color: String) = "$id|$size|$color"
     private fun saveLocal() {
-        prefs.edit().putString("guest_orders", JSONArray(guestOrderIds).toString()).putString("guest_order_tokens", JSONObject().apply { guestOrderTokens.forEach { (id, token) -> put(id, token) } }.toString()).apply()
+        
         val snapshot = cart.values.map { line ->
             val variants = line.product.optJSONObject("variant_stock") ?: JSONObject()
             val stock = buildMap {
@@ -571,6 +578,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         cartSaveJob = lifecycleScope.launch {
             runCatching { featureContainer.saveCartItems(snapshot) }
             runCatching { featureContainer.saveWishlistProductIds(wishlist.toSet()) }
+            runCatching { featureContainer.saveGuestOrderAccess(guestOrderIds.toList(), guestOrderTokens.toMap()) }
         }
         updateHeaderCartCount()
     }
