@@ -425,7 +425,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateHeaderCartCount() {
         if (!::b.isInitialized) return
-        b.navWishlist.text = "পছন্দ (${wishlist.size})"
+        b.navWishlist.text = ""
     }
 
     private fun openStoreWhatsApp() {
