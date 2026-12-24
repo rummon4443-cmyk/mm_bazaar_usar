@@ -5,6 +5,8 @@ import com.mmbazaar.user.checkout.CheckoutQuote
 import com.mmbazaar.user.checkout.CheckoutRepository
 import com.mmbazaar.user.checkout.CheckoutRequest
 import com.mmbazaar.user.checkout.CheckoutSubmission
+import com.mmbazaar.user.checkout.CheckoutPricingConfig
+import com.mmbazaar.user.checkout.CheckoutPricingPolicy
 import com.mmbazaar.user.checkout.DeliveryAddress
 import com.mmbazaar.user.core.network.Supabase
 import org.json.JSONArray
@@ -13,7 +15,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import kotlin.math.roundToInt
 
 /**
  * Supabase adapter for the legacy checkout contract.
@@ -35,15 +36,17 @@ class SupabaseCheckoutRepository(
         require(subtotal.isFinite() && subtotal >= 0.0) { "পণ্যের মোট মূল্য সঠিক নয়" }
         val config = loadStoreSettings()
         val discount = if (couponCode.isBlank()) 0.0 else calculateCouponDiscount(couponCode, subtotal)
-        val afterDiscount = (subtotal - discount).coerceAtLeast(0.0)
-        val freeThreshold = config.optDouble("free_delivery_threshold", 0.0)
-        val freeDelivery = freeThreshold > 0.0 && afterDiscount >= freeThreshold
-        val delivery = if (freeDelivery) 0.0 else config.optDouble(
-            if (address.deliveryZone == "in") "del_in" else "del_out",
-            if (address.deliveryZone == "in") 60.0 else 120.0
+        return CheckoutPricingPolicy.quote(
+            lines = lines,
+            deliveryZone = address.deliveryZone,
+            discount = discount,
+            config = CheckoutPricingConfig(
+                deliveryInside = config.optDouble("del_in", 60.0),
+                deliveryOutside = config.optDouble("del_out", 120.0),
+                freeDeliveryThreshold = config.optDouble("free_delivery_threshold", 0.0),
+                taxPercent = config.optDouble("tax", 0.0)
+            )
         )
-        val tax = (afterDiscount * config.optDouble("tax", 0.0) / 100.0).roundToInt().toDouble()
-        return CheckoutQuote(subtotal, delivery, discount, tax)
     }
 
     override suspend fun submit(request: CheckoutRequest): CheckoutSubmission {
