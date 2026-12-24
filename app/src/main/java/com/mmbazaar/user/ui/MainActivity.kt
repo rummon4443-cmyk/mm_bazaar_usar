@@ -50,6 +50,9 @@ import com.mmbazaar.user.checkout.ui.CheckoutViewModelFactoryOwner
 import com.mmbazaar.user.checkout.ui.CheckoutActionsOwner
 import com.mmbazaar.user.checkout.ui.CheckoutFragment
 import com.mmbazaar.user.checkout.CheckoutLine
+import com.mmbazaar.user.checkout.CheckoutEligibility
+import com.mmbazaar.user.checkout.CheckoutEligibilityPolicy
+import com.mmbazaar.user.checkout.CheckoutBlockReason
 import com.mmbazaar.user.checkout.CheckoutPricingConfig
 import com.mmbazaar.user.checkout.CheckoutPricingPolicy
 import com.mmbazaar.user.catalog.ui.CatalogViewModelFactoryOwner
@@ -1428,20 +1431,32 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         return Triple(quote.deliveryFee, quote.tax, quote.payableTotal)
     }
 
+    private fun checkoutBlockReason(items: List<CartItem>): CheckoutBlockReason? =
+        CheckoutEligibilityPolicy.evaluate(
+            CheckoutEligibility(
+                maintenanceMode = settings.optBoolean("maintenance", false),
+                itemSubtotal = items.sumOf { it.lineTotal },
+                minimumOrder = settings.optDouble("min_order", 0.0),
+                hasItems = items.isNotEmpty(),
+                guestCheckoutEnabled = toggles.optBoolean("f_s_guest_checkout", true),
+                isAuthenticated = !featureContainer.currentUserId.isNullOrBlank()
+            )
+        )
+
+    private fun handleCheckoutBlock(reason: CheckoutBlockReason?) {
+        when (reason) {
+            CheckoutBlockReason.MAINTENANCE -> toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে")
+            CheckoutBlockReason.EMPTY_CART, null -> Unit
+            CheckoutBlockReason.MINIMUM_ORDER ->
+                toast("ন্যূনতম ৳${money(settings.optDouble("min_order", 0.0))} অর্ডার করুন")
+            CheckoutBlockReason.LOGIN_REQUIRED -> showAuth()
+        }
+    }
+
     private fun openCheckoutFromFeature(items: List<CartItem>) {
-        if (settings.optBoolean("maintenance", false)) {
-            toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে")
-            return
-        }
-        if (items.isEmpty()) return
-        val minimum = settings.optDouble("min_order", 0.0)
-        val subtotal = items.sumOf { it.lineTotal }
-        if (subtotal < minimum) {
-            toast("ন্যূনতম ৳${money(minimum)} অর্ডার করুন")
-            return
-        }
-        if (!toggles.optBoolean("f_s_guest_checkout", true) && featureContainer.currentUserId == null) {
-            showAuth()
+        val blocked = checkoutBlockReason(items)
+        if (blocked != null) {
+            handleCheckoutBlock(blocked)
             return
         }
         openCheckoutFeature(items)
@@ -1500,34 +1515,108 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     }
 
     private fun showCheckout() {
+        val items = cart.values.map { line ->
+            val variants = line.product.optJSONObject("variant_stock") ?: JSONObject()
+            val stock = buildMap {
+                val keys = variants.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    put(key, variants.optInt(key, 0))
+                }
+            }
+            CartItem(
+                product = CartProductSnapshot(
+                    id = line.product.optString("id"),
+                    title = line.product.optString("title"),
+                    price = line.product.optDouble("price"),
+                    imageUrl = line.product.optString("image_url"),
+                    stock = line.product.optInt("stock", 0),
+                    variantStock = stock,
+                    dataSnapshot = line.product.toString()
+                ),
+                quantity = line.qty,
+                size = line.size,
+                color = line.color
+            )
+        }
+        val blocked = checkoutBlockReason(items)
+        if (blocked != null) {
+            handleCheckoutBlock(blocked)
+            return
+        }
+        openCheckoutFeature(items)
+    }
+
+    private fun openWhatsApp(name: String, phone: String, address: String, notes: String) {
         if (settings.optBoolean("maintenance", false)) {
             toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে")
             return
         }
-        if (cart.isEmpty()) return
-        if (!toggles.optBoolean("f_s_guest_checkout", true) && featureContainer.currentUserId == null) {
-            showAuth()
+        if (!toggles.optBoolean("f_s_wa_checkout", true)) {
+            toast("WhatsApp checkout Admin থেকে বন্ধ রাখা হয়েছে")
             return
         }
-        openCheckoutFeature()
-    }
+        val number = settings.optString("whatsapp").ifBlank { settings.optString("phone") }.filter { it.isDigit() }
+        if (number.isBlank()) {
+            toast("WhatsApp নম্বর সেট করা নেই")
+            return
+        }
 
-        private fun openWhatsApp(name:String,phone:String,address:String,notes:String) {
-        if (settings.optBoolean("maintenance", false)) { toast("দোকানটি সাময়িক রক্ষণাবেক্ষণে আছে"); return }
-        if (!toggles.optBoolean("f_s_wa_checkout", true)) { toast("WhatsApp checkout Admin থেকে বন্ধ রাখা হয়েছে"); return }
-        val number=settings.optString("whatsapp").ifBlank{settings.optString("phone")}.filter{it.isDigit()};if(number.isBlank()){toast("WhatsApp নম্বর সেট করা নেই");return}
-        val sub=subtotal()
-        val discount=discountPreview.coerceIn(0.0,sub)
-        val afterDiscount=(sub-discount).coerceAtLeast(0.0)
-        val threshold=settings.optDouble("free_delivery_threshold",0.0)
-        val freeDelivery=threshold>0.0 && afterDiscount>=threshold
-        val zoneDel=if(freeDelivery)0.0 else settings.optDouble(if(currentZone=="in")"del_in" else "del_out",if(currentZone=="in")60.0 else 120.0)
-        val tax=(afterDiscount*settings.optDouble("tax",0.0)/100.0).roundToInt().toDouble()
-        val total=afterDiscount+zoneDel+tax
-        val paymentLabel=when(selectedPayment){"bkash"->"বিকাশ";"nagad"->"নগদ";else->"ক্যাশ অন ডেলিভারি"}
-        val lines=cart.values.mapIndexed{i,l->"${i+1}. ${l.product.optString("title")}${if(l.size.isNotBlank())" | সাইজ: ${l.size}" else ""}${if(l.color.isNotBlank())" | কালার: ${l.color}" else ""} × ${l.qty} = ৳${money(l.product.optDouble("price")*l.qty)}"}
-        val msg=(listOf("নতুন অর্ডার — ${settings.optString("store_name","MM BAZAAR")}","")+lines+listOf("","সাবটোটাল: ৳${money(sub)}")+(if(discount>0)listOf("ডিসকাউন্ট: -৳${money(discount)}")else emptyList())+listOf("ডেলিভারি: ${if(freeDelivery)"ফ্রি" else "৳${money(zoneDel)}"}","ট্যাক্স: ৳${money(tax)}","সর্বমোট: ৳${money(total)}","","নাম: $name","মোবাইল: $phone","ঠিকানা: $address",if(notes.isNotBlank())"নোট: $notes" else "","পেমেন্ট: $paymentLabel")).filter{it.isNotBlank()}.joinToString("\n")
-        val uri=Uri.parse("https://wa.me/88${number.removePrefix("88")}?text=${URLEncoder.encode(msg,"UTF-8")}");runCatching{startActivity(Intent(Intent.ACTION_VIEW,uri))}.onFailure{toast("WhatsApp খোলা যায়নি")}
+        val lines = cart.values.map { line ->
+            CheckoutLine(
+                productId = line.product.optString("id"),
+                title = line.product.optString("title"),
+                quantity = line.qty,
+                unitPrice = line.product.optDouble("price"),
+                size = line.size,
+                color = line.color
+            )
+        }
+        val quote = CheckoutPricingPolicy.quote(
+            lines = lines,
+            deliveryZone = currentZone,
+            discount = discountPreview.coerceAtLeast(0.0),
+            config = CheckoutPricingConfig(
+                deliveryInside = settings.optDouble("del_in", 60.0),
+                deliveryOutside = settings.optDouble("del_out", 120.0),
+                freeDeliveryThreshold = settings.optDouble("free_delivery_threshold", 0.0),
+                taxPercent = settings.optDouble("tax", 0.0)
+            )
+        )
+        val paymentLabel = when (selectedPayment) {
+            "bkash" -> "বিকাশ"
+            "nagad" -> "নগদ"
+            else -> "ক্যাশ অন ডেলিভারি"
+        }
+        val itemLines = lines.mapIndexed { index, line ->
+            "${index + 1}. ${line.title}${if (line.size.isNotBlank()) " | সাইজ: ${line.size}" else ""}${if (line.color.isNotBlank()) " | কালার: ${line.color}" else ""} × ${line.quantity} = ৳${money(line.lineTotal)}"
+        }
+        val deliveryLabel = if (quote.deliveryFee == 0.0 &&
+            settings.optDouble("free_delivery_threshold", 0.0) > 0.0 &&
+            (quote.itemSubtotal - quote.discount) >= settings.optDouble("free_delivery_threshold", 0.0)
+        ) "ফ্রি" else "৳${money(quote.deliveryFee)}"
+        val message = (
+            listOf("নতুন অর্ডার — ${settings.optString("store_name", "MM BAZAAR")}", "") +
+                itemLines +
+                listOf("", "সাবটোটাল: ৳${money(quote.itemSubtotal)}") +
+                (if (quote.discount > 0.0) listOf("ডিসকাউন্ট: -৳${money(quote.discount)}") else emptyList()) +
+                listOf(
+                    "ডেলিভারি: $deliveryLabel",
+                    "ট্যাক্স: ৳${money(quote.tax)}",
+                    "সর্বমোট: ৳${money(quote.payableTotal)}",
+                    "",
+                    "নাম: $name",
+                    "মোবাইল: $phone",
+                    "ঠিকানা: $address",
+                    if (notes.isNotBlank()) "নোট: $notes" else "",
+                    "পেমেন্ট: $paymentLabel"
+                )
+            ).filter { it.isNotBlank() }.joinToString("\n")
+        val uri = Uri.parse(
+            "https://wa.me/88${number.removePrefix("88")}?text=${URLEncoder.encode(message, "UTF-8")}"
+        )
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
+            .onFailure { toast("WhatsApp খোলা যায়নি") }
     }
 
     private fun showOrders() {
