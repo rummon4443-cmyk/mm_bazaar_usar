@@ -35,6 +35,7 @@ import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.mmbazaar.user.R
 import com.mmbazaar.user.catalog.CatalogFilterPolicy
+import com.mmbazaar.user.core.model.VariantStockPolicy
 import com.mmbazaar.user.catalog.CatalogQuery
 import com.mmbazaar.user.catalog.CatalogProduct
 import com.mmbazaar.user.catalog.ui.CatalogActionsOwner
@@ -1253,20 +1254,16 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     override fun isCatalogProductWishlisted(productId: String): Boolean = wishlist.contains(productId)
 
     private fun hasVariantStock(p:JSONObject)=p.optJSONObject("variant_stock")!=null
-    private fun availableStock(p:JSONObject,size:String,color:String):Int {
-        val total=p.optInt("stock",0).coerceAtLeast(0)
-        val vs=p.optJSONObject("variant_stock") ?: return total
-        if (vs.length() == 0) return total
-        if (size.isBlank() && color.isBlank()) {
-            var available = 0
-            val keys = vs.keys()
-            while (keys.hasNext()) available += vs.optInt(keys.next(), 0).coerceAtLeast(0)
-            return available
+    private fun availableStock(p: JSONObject, size: String, color: String): Int {
+        val variantObject = p.optJSONObject("variant_stock") ?: JSONObject()
+        val variants = buildMap {
+            val keys = variantObject.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                put(key, variantObject.optInt(key, 0))
+            }
         }
-        listOf("$size|$color","$size|","|$color","|").forEach { key ->
-            if (vs.has(key)) return vs.optInt(key,0).coerceAtLeast(0)
-        }
-        return 0
+        return VariantStockPolicy.availableStock(p.optInt("stock", 0), variants, size, color)
     }
     private fun addLine(p: JSONObject, size: String, color: String, qty: Int = 1, checkoutAfterAdd: Boolean = false) {
         if (settings.optBoolean("maintenance", false)) {
