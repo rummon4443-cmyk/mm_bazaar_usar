@@ -44,7 +44,7 @@ class OrdersFragment : Fragment() {
             }
         }
         val guestTokens = runCatching {
-            val json = JSONObject(requireArguments().getString(ARG_GUEST_TOKENS, "{}"))
+            val json = JSONObject(arguments?.getString(ARG_GUEST_TOKENS, "{}") ?: "{}")
             buildMap {
                 val keys = json.keys()
                 while (keys.hasNext()) {
