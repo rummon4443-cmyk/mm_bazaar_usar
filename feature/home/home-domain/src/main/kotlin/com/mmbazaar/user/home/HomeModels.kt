@@ -61,6 +61,7 @@ data class StoreSettings(val globalConfigJson: String, val featureTogglesJson: S
 interface HomeRepository {
     suspend fun load(): HomeContent
     suspend fun loadStoreSettings(): StoreSettings
+    suspend fun loadProductPage(offset: Int, limit: Int): List<HomeProduct>
 }
 
 class GetHomeContentUseCase(private val repository: HomeRepository) {
