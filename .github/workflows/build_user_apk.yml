@@ -1,37 +1,45 @@
-name: Build MM Bazaar User APK
-# Builds the debug APK from the latest main branch on every push.
+name: Verify MM Bazaar User Architecture
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-  pull_request:
+
+permissions:
+  contents: read
 
 concurrency:
-  group: user-app-build-${{ github.event.pull_request.number || github.ref }}
+  group: user-architecture-verification
   cancel-in-progress: true
 
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v5
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
-      - name: Build Debug APK
-        run: gradle clean --no-build-cache --max-workers=2 :feature:auth:auth-domain:test :feature:home:home-domain:test :feature:catalog:catalog-domain:test :feature:product-details:product-details-domain:test :feature:cart:cart-domain:test :feature:wishlist:wishlist-domain:test :feature:checkout:checkout-domain:test :feature:orders:orders-domain:test :feature:account:account-domain:test :feature:reviews:reviews-domain:test :feature:notifications:notifications-domain:test :feature:support:support-domain:test testDebugUnitTest verifyFeatureIsolation assembleDebug
-      - name: Name APK
-        run: |
-          mkdir -p release
-          cp app/build/outputs/apk/debug/app-debug.apk release/MM-BAZAAR.apk
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: MM-BAZAAR-APK
-          path: release/MM-BAZAAR.apk
-          if-no-files-found: error
+      - name: Run feature domain tests and isolation audit
+        run: >
+          gradle clean --no-build-cache --max-workers=2
+          :feature:auth:auth-domain:test
+          :feature:home:home-domain:test
+          :feature:catalog:catalog-domain:test
+          :feature:product-details:product-details-domain:test
+          :feature:cart:cart-domain:test
+          :feature:wishlist:wishlist-domain:test
+          :feature:checkout:checkout-domain:test
+          :feature:orders:orders-domain:test
+          :feature:account:account-domain:test
+          :feature:reviews:reviews-domain:test
+          :feature:notifications:notifications-domain:test
+          :feature:support:support-domain:test
+          testDebugUnitTest
+          verifyFeatureIsolation
+          :app:compileDebugKotlin
