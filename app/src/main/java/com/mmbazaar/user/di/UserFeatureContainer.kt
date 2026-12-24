@@ -25,6 +25,7 @@ import com.mmbazaar.user.catalog.data.SupabaseCatalogRepository
 import com.mmbazaar.user.catalog.ui.CatalogViewModel
 import com.mmbazaar.user.core.network.Supabase
 import com.mmbazaar.user.home.GetHomeContentUseCase
+import com.mmbazaar.user.home.GetStoreSettingsUseCase
 import com.mmbazaar.user.home.HomeContent
 import com.mmbazaar.user.home.data.SupabaseHomeRepository
 import com.mmbazaar.user.home.ui.HomeViewModel
