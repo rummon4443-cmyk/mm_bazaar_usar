@@ -65,7 +65,10 @@ import com.mmbazaar.user.wishlist.ui.WishlistViewModel
 class UserFeatureContainer(context: Context) {
     private val appContext = context.applicationContext
 
-    val supabase = Supabase(appContext)
+    private val supabase = Supabase(appContext)
+    val currentUserId: String? get() = supabase.userId
+    val currentEmail: String? get() = supabase.email
+    suspend fun signOut() = SignOutUseCase(authRepository)()
 
     private val authRepository = SupabaseAuthRepository(supabase)
     private val catalogRepository = SupabaseCatalogRepository(supabase)
