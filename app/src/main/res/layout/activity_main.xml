@@ -527,7 +527,7 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="10sp"
                 android:drawableTop="@drawable/ic_nav_catalog"
-                android:drawablePadding="4dp"
+                android:drawablePadding="0dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:clickable="true"
                 android:focusable="true" />
@@ -535,8 +535,9 @@
             <TextView
                 android:id="@+id/navHome"
                 android:layout_width="0dp"
-                android:layout_height="42dp"
+                android:layout_height="match_parent"
                 android:layout_weight="1"
+                android:layout_gravity="center_vertical"
                 android:gravity="center"
                 android:includeFontPadding="false"
                 android:text=""
@@ -547,8 +548,7 @@
                 android:drawablePadding="0dp"
                 android:drawableTint="#FFFFFF"
                 android:background="@drawable/bg_nav_cart_button"
-                android:translationY="-2dp"
-                android:elevation="7dp"
+                android:elevation="3dp"
                 android:clickable="true"
                 android:focusable="true" />
 
