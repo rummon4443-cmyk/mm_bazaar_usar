@@ -166,9 +166,6 @@ class UserFeatureContainer(context: Context) {
         GetSavedAddressesUseCase(accountRepository)
     )
 
-    suspend fun submitReview(productId: String, rating: Int, text: String) =
-        SubmitProductReviewUseCase(reviewsRepository)(productId, rating, text)
-
     fun createReviewsViewModel() = ReviewsViewModel(
         GetProductReviewsUseCase(reviewsRepository), SubmitProductReviewUseCase(reviewsRepository)
     )
