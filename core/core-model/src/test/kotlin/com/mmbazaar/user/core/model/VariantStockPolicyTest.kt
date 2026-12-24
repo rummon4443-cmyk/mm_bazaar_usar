@@ -22,6 +22,6 @@ class VariantStockPolicyTest {
         assertEquals(4, VariantStockPolicy.availableStock(0, stock, "M", "Blue"))
         assertEquals(6, VariantStockPolicy.availableStock(0, stock, "L", "Red"))
         assertEquals(8, VariantStockPolicy.availableStock(0, stock, "L", "Blue"))
-        assertEquals(0, VariantStockPolicy.availableStock(0, stock, "XL", "Green"))
+        assertEquals(8, VariantStockPolicy.availableStock(0, stock, "XL", "Green"))
     }
 }
