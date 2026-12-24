@@ -750,7 +750,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
 
     private fun startRealtime() {
         activeRealtime?.close()
-        activeRealtime = StoreRealtime(api) { table ->
+        activeRealtime = featureContainer.createStoreRealtime { table ->
             runOnUiThread {
                 when (table) {
                     "products", "categories", "banners", "coupons", "settings" -> loadStore()
