@@ -15,7 +15,13 @@ data class CatalogProduct(
     val availableStock: Int,
     val imageUrl: String = "",
     val stock: Int = 0,
-    val variantStock: Map<String, Int> = emptyMap()
+    val variantStock: Map<String, Int> = emptyMap(),
+    val oldPrice: Double = 0.0,
+    val sizes: List<String> = emptyList(),
+    val colors: List<String> = emptyList(),
+    val imageGallery: List<String> = emptyList(),
+    val averageRating: Double = 0.0,
+    val reviewCount: Int = 0
 )
 
 /** Pure customer-catalog search, filtering and ordering rules. */
