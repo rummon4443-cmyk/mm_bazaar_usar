@@ -203,7 +203,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
     override fun onSupportOpened(messageContainer: LinearLayout) {
         activeChatView = messageContainer
         requestChatNotificationPermission()
-        val uid = api.userId ?: return
+        val uid = featureContainer.currentUserId ?: return
         refreshChatBadge()
     }
 
@@ -288,7 +288,6 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
         ViewCompat.requestApplyInsets(b.root)
         createChatNotificationChannel()
         featureContainer = UserFeatureContainer(this)
-        api = featureContainer.supabase
         supportFragmentManager.setFragmentResultListener(CheckoutFragment.RESULT_ORDER, this) { _, result ->
             val orderId = result.getString(CheckoutFragment.KEY_ORDER_ID).orEmpty()
             if (orderId.isNotBlank()) {
@@ -778,7 +777,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
             runCatching {
                 featureContainer.getCustomerProfile()?.let { userData = it.toLegacyJson() }
                 if (userData.optBoolean("is_blocked", false)) {
-                    api.signOut()
+                    featureContainer.signOut()
                     userData = JSONObject()
                     b.tvHeaderChat.text = ""
                     toast("আপনার অ্যাকাউন্টটি Admin থেকে ব্লক করা হয়েছে")
@@ -2091,7 +2090,7 @@ class MainActivity : AppCompatActivity(), AuthViewModelFactoryOwner, CatalogView
             setPadding(dp(18), dp(18), dp(18), dp(18))
             background = getDrawable(R.drawable.bg_card)
         }
-        val displayName = if (loggedIn) userData.optString("name").ifBlank { api.email ?: "আমার অ্যাকাউন্ট" } else "স্বাগতম"
+        val displayName = if (loggedIn) userData.optString("name").ifBlank { featureContainer.currentEmail ?: "আমার অ্যাকাউন্ট" } else "স্বাগতম"
         identity.addView(TextView(this).apply {
             text = if (loggedIn) "আপনার অ্যাকাউন্ট" else "MM BAZAAR অ্যাকাউন্ট"
             textSize = 12f
