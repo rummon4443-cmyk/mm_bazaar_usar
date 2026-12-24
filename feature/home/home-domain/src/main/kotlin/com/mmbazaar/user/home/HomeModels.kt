@@ -56,10 +56,17 @@ data class HomeContent(
     val categories: List<HomeCategory>
 )
 
+data class StoreSettings(val globalConfigJson: String, val featureTogglesJson: String)
+
 interface HomeRepository {
     suspend fun load(): HomeContent
+    suspend fun loadStoreSettings(): StoreSettings
 }
 
 class GetHomeContentUseCase(private val repository: HomeRepository) {
     suspend operator fun invoke() = repository.load()
+}
+
+class GetStoreSettingsUseCase(private val repository: HomeRepository) {
+    suspend operator fun invoke() = repository.loadStoreSettings()
 }
