@@ -121,6 +121,8 @@ class UserFeatureContainer(context: Context) {
 
     suspend fun loadHomeContent(): HomeContent = GetHomeContentUseCase(homeRepository)()
 
+    suspend fun loadStoreSettings() = GetStoreSettingsUseCase(homeRepository)()
+
     fun createHomeViewModel() = HomeViewModel(GetHomeContentUseCase(homeRepository))
 
     suspend fun getCustomerProfile() = GetCustomerProfileUseCase(accountRepository)()
