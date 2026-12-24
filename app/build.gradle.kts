@@ -25,6 +25,7 @@ android {
 
 dependencies {
     implementation(project(":core:core-network"))
+    implementation(project(":core:core-model"))
     implementation(project(":core:core-datastore"))
     implementation(project(":feature:catalog:catalog-domain"))
     implementation(project(":feature:catalog:catalog-data"))
