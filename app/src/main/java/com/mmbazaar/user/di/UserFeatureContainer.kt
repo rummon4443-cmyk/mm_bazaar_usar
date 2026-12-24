@@ -13,6 +13,7 @@ import com.mmbazaar.user.auth.SignUpUseCase
 import com.mmbazaar.user.auth.data.SupabaseAuthRepository
 import com.mmbazaar.user.auth.ui.AuthViewModel
 import com.mmbazaar.user.cart.AddCartItemUseCase
+import com.mmbazaar.user.cart.CartItem
 import com.mmbazaar.user.cart.ReplaceCartItemsUseCase
 import com.mmbazaar.user.cart.GetCartItemsUseCase
 import com.mmbazaar.user.cart.RemoveCartItemUseCase
@@ -78,6 +79,8 @@ class UserFeatureContainer(context: Context) {
     suspend fun signOut() = SignOutUseCase(authRepository)()
     suspend fun getCartItems() = GetCartItemsUseCase(cartRepository)()
     suspend fun saveCartItems(items: List<com.mmbazaar.user.cart.CartItem>) = ReplaceCartItemsUseCase(cartRepository)(items)
+    suspend fun addCartItem(item: CartItem) = AddCartItemUseCase(cartRepository)(item)
+    suspend fun clearCartItems() = ReplaceCartItemsUseCase(cartRepository)(emptyList())
     suspend fun getWishlistProductIds() = GetWishlistUseCase(wishlistRepository)()
     suspend fun saveWishlistProductIds(ids: Set<String>) = ReplaceWishlistProductIdsUseCase(wishlistRepository)(ids)
 
