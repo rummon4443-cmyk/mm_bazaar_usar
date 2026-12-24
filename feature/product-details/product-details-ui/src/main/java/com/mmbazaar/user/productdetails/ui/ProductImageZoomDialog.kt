@@ -123,7 +123,7 @@ object ProductImageZoomDialog {
                         previousTap = now
                         val dx = event.x - downX
                         if (scale <= 1.01f && urls.size > 1 && abs(dx) > 70f) {
-                            index = (index + if (dx < 0) 1 else -1 + urls.size) % urls.size
+                            index = (index + (if (dx < 0) 1 else -1) + urls.size) % urls.size
                             showIndex()
                         }
                     }
